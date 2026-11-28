@@ -279,6 +279,36 @@ body[data-booting] { overflow: hidden; }
   position: fixed; inset: 0; z-index: var(--z-scene); pointer-events: none;
   transition: opacity 1.2s var(--ease-out);
 }
+/* The no-scene still (index.html .scene-still; the site audit, 2.8). Where the live scene cannot run, the hero was
+   its copy on plain dark with the Earth's place empty. This is the scene's own frame (dusk over Japan, drawn by
+   the scene itself: tools/build-scene-still.mjs), in the hero's place and scrolling away with it. Two compositions,
+   as the scene has: wide (the Earth to the right of the copy) and tall (the phone's: the Earth above it). The
+   picture is named only in the rule that shows it, so a visit with a running scene never asks for it; AVIF where
+   the browser takes it, JPEG otherwise. Its left and lower edges fade into the page. Between the phone's width and
+   1100 px the wide picture stands behind the copy, so it is held well under half strength there. */
+.scene-still { display: none; position: absolute; top: 0; right: 0; z-index: var(--z-scene); pointer-events: none;
+  height: max(620px, 100vh); height: max(620px, 100svh); aspect-ratio: 8 / 5;
+  background-repeat: no-repeat; background-size: 100% 100%; opacity: var(--still-o, 1);
+  animation: stillIn 0.8s var(--ease-out) 0.25s backwards; }
+.scene-still.is-on, body[data-scene="unavailable"] .scene-still, body[data-scene-lost] .scene-still { display: block;
+  background-image: linear-gradient(to right, var(--void), transparent 24%), linear-gradient(to bottom, transparent 80%, var(--void)),
+    url(../images/still/earth-wide.jpg);
+  background-image: linear-gradient(to right, var(--void), transparent 24%), linear-gradient(to bottom, transparent 80%, var(--void)),
+    image-set(url(../images/still/earth-wide.avif) type("image/avif"), url(../images/still/earth-wide.jpg) type("image/jpeg")); }
+@media (min-width: 761px) and (max-width: 1100px) { .scene-still { --still-o: 0.42; } }
+@media (max-width: 760px) {
+  .scene-still { left: 0; height: auto; aspect-ratio: 390 / 844; }
+  .scene-still.is-on, body[data-scene="unavailable"] .scene-still, body[data-scene-lost] .scene-still {
+    background-image: linear-gradient(to bottom, transparent 86%, var(--void)), url(../images/still/earth-tall.jpg);
+    background-image: linear-gradient(to bottom, transparent 86%, var(--void)),
+      image-set(url(../images/still/earth-tall.avif) type("image/avif"), url(../images/still/earth-tall.jpg) type("image/jpeg")); }
+}
+@keyframes stillIn { from { opacity: 0; } }
+/* a lost context: the dead canvas, and the scene's own labels and level buttons that would stand over nothing, are
+   out of sight until the context is back (js/scene/next.mjs sets and clears the attribute) */
+body[data-scene-lost] #scene-root { visibility: hidden; }
+body[data-scene-lost] :is(.scene-labels, .scene-targets, .scene-instrument, .scene-levels, .scene-map-labels, .scene-city-labels) { display: none !important; }   /* (their own rules set display and visibility: this has to win; the last two are the Japan and Tokyo levels' names, which stood over the still when the context went at a level) */
+@media print { .scene-still { display: none !important; } }
 .scene-debug {
   position: fixed; right: 18px; bottom: 18px; z-index: 220;
   max-width: min(360px, calc(100vw - 36px)); padding: 10px 12px;
@@ -1184,6 +1214,11 @@ section[id] { scroll-margin-top: clamp(64px, 10vh, 96px); }
   z-index: var(--z-deck); width: 42px; height: 42px; border: 1px solid var(--line-2); background: var(--panel-solid);
   backdrop-filter: blur(8px); display: grid; place-items: center; cursor: none; transition: .25s; }
 .motion-toggle[hidden] { display: none; }
+/* Paused with that control (html[data-motion="paused"]): every loop of the page's own holds where it is. Named one
+   by one, not `*`: a one-shot entrance paused half-way would leave its element half shown.
+   tests/browser/scene-pause.spec.mjs reads every endless animation in the page, so a new loop has to be added here. */
+html[data-motion="paused"] :is(.brand .dia, .hero-sub .typ-caret, .sys-online, .live-tag .dot),
+html[data-motion="paused"] .scroll-cue .track::after { animation-play-state: paused; }
 .motion-toggle:hover, .motion-toggle:focus-visible { border-color: var(--cyan); box-shadow: var(--glow-signal); }
 .motion-toggle svg { width: 18px; height: 18px; stroke: var(--cyan); }
 .motion-toggle .motion-play, .motion-toggle[aria-pressed="true"] .motion-pause { display: none; }

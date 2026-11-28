@@ -32,13 +32,13 @@
    the wheel and vertical swipes always stay the page's). */
 import * as THREE from 'three';
 import { classifyTier } from '../quality-policy.mjs?v=5';
-import { composition, isPhone, pixelRatioFor, readHeroAnchors, PIXEL_BUDGET, STAGE } from './layout.mjs?v=1';
-import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=8';
+import { composition, isPhone, pixelRatioFor, readHeroAnchors, PIXEL_BUDGET, PIXEL_BUDGET_SHARP, STAGE } from './layout.mjs?v=2';
+import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=9';
 import { createStars } from './stars.mjs?v=2';
 import { createWeather, LIGHTS, LIGHT_FEATHER } from './weather.mjs?v=3';
-import { createEye } from './eye.mjs?v=7';
+import { createEye } from './eye.mjs?v=8';
 import { createOverlay } from './overlay.mjs?v=2';
-import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=8';
+import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=9';
 import { PHOTO_PLACES } from './data/places.mjs?v=2';
 import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';   // M3
 
@@ -55,7 +55,7 @@ const scriptStart = performance.now();
    GV4: ladder = what the speed governor may take away when frames drop, in this order, one step at a time. */
 const LADDER = ['resolution', 'glow', 'dots', 'clouds', 'rain'];
 const PROFILES = {
-  high: { candidates: 60000, restStars: 2564, streaks: 6000, ripples: 160, dprCap: 2, beam: true, detail: 'desktop', glow: 'desktop', ladder: LADDER },
+  high: { candidates: 60000, restStars: 2564, streaks: 6000, ripples: 160, dprCap: 2, beam: true, detail: 'desktop', glow: 'desktop', ladder: LADDER, sharp: true },
   'mobile-rich': { candidates: 22000, restStars: 632, streaks: 2400, ripples: 64, dprCap: 1.5, beam: true, detail: 'phone', glow: 'phone', ladder: LADDER },
   lite: { candidates: 12000, restStars: 0, streaks: 1200, ripples: 48, dprCap: 1, beam: false, detail: null, glow: null, ladder: ['rain'] },
 };
@@ -93,7 +93,8 @@ export function mountScene({ probe = null } = {}) {
   const MOTION_KEY = 'scene.motion';
   let motionAsk = null;
   try { motionAsk = sessionStorage.getItem(MOTION_KEY); } catch { /* privacy modes: nothing is kept */ }
-  const systemReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const systemReduced = mqReduce.matches;
   const reduced = systemReduced && motionAsk !== 'play';
   /* <<< P6 */
   const coarse = matchMedia('(hover: none), (pointer: coarse)').matches;
@@ -203,10 +204,38 @@ export function mountScene({ probe = null } = {}) {
   } catch { /* privacy modes: the address alone chooses */ }
   let governor = null, govLevel = 0, govFed = false, govDprK = 1, govCloudsOff = false;
   const ladder = still ? [] : profile.ladder;
-  /** Put the scene at a level of the ladder: everything up to it taken away, everything past it given back. */
+  /* P7 >>> the sharp level (the site audit, 2.3). The pixel budget was a ceiling set in advance: 3.2 million pixels
+     whatever the machine could do, so on a Retina laptop the scene was drawn 1.3 to 1.6 times softer than the page's
+     own text, and under one drawn pixel a css pixel on a 27-inch or an ultrawide. The desktop tier now has one level
+     ABOVE the ladder's top, level -1: the device's own ratio (2 at most) inside PIXEL_BUDGET_SHARP, and never under
+     one drawn pixel a css pixel. The governor starts at level 0, today's budget, exactly as before, and steps up to
+     the sharp level only after its ten good seconds; a device that then drops frames is stepped back to today's
+     budget (its ordinary rules: two reversals and it stays). So no first frame costs more than it did.
+     IT IS OFF UNLESS ASKED FOR, for now: ?sharp=earn lets the governor earn it as described, ?sharp=1 starts on it,
+     ?sharp=0 puts it away again (kept for the tab: sessionStorage['scene.sharp']). Why not by default yet: at the
+     Tokyo level the extra pixels do more than sharpen. Many more of the city's lit windows resolve, so the city
+     grows visibly brighter at the step (the track's note has the crops), a look nobody has looked at and passed.
+     To make it the default, treat a missing choice as 'earn' on the line that sets sharpUp below.
+     Under reduced motion (the still scene) nothing earns it; it is there only with ?sharp=1. Phones keep their
+     budget. */
+  const SHARP_KEY = 'scene.sharp';
+  let sharpAsk = query.get('sharp');
+  try {
+    if (sharpAsk === '0' || sharpAsk === '1' || sharpAsk === 'earn') sessionStorage.setItem(SHARP_KEY, sharpAsk);
+    sharpAsk = sessionStorage.getItem(SHARP_KEY);
+  } catch { /* privacy modes: the address alone chooses */ }
+  if (sharpAsk !== '0' && sharpAsk !== '1' && sharpAsk !== 'earn') sharpAsk = null;
+  const sharpUp = !still && profile.sharp && (sharpAsk === 'earn' || sharpAsk === '1') ? 1 : 0;   // the governor's levels above the ladder's top (none unless asked for)
+  let sharpNow = Boolean(profile.sharp) && sharpAsk === '1';
+  if (sharpNow) govLevel = -sharpUp;
+  /* <<< P7 */
+  /** Put the scene at a level of the ladder: everything up to it taken away, everything past it given back
+      (level -1, where the tier has it: the sharp level on top of everything). */
   function applyGovernor(level) {
     govLevel = level;
     const taken = name => { const i = ladder.indexOf(name); return i >= 0 && level > i; };
+    const sharp = sharpUp === 1 && level < 0;
+    if (sharp !== sharpNow) { sharpNow = sharp; needsLayout = true; }   // P7
     const dprK = taken('resolution') ? GOV.dprK : 1;
     if (dprK !== govDprK) { govDprK = dprK; needsLayout = true; }
     glow?.setEvery(taken('glow') ? GOV.glowEvery : 1);
@@ -397,7 +426,7 @@ export function mountScene({ probe = null } = {}) {
        centre). It is one moving band: its laid-out box, read back from the painted one at this scroll position. */
     stage.moving = [];
     for (const el of main.querySelectorAll('[data-parallax]')) {
-      const k = systemReduced ? 0 : parseFloat(el.getAttribute('data-parallax')) || 0.1, hgt = el.offsetHeight;   // the page's own motion follows the system's preference, whatever the scene was asked
+      const k = mqReduce.matches ? 0 : parseFloat(el.getAttribute('data-parallax')) || 0.1, hgt = el.offsetHeight;   // the page's own motion follows the system's preference, whatever the scene was asked
       if (hgt < 2) continue;
       /* its laid-out place from the offsets, which no transform moves (the drift may not have been applied yet:
          effects.js writes it on the first scroll, a scroll timeline once it has resolved) */
@@ -473,7 +502,7 @@ export function mountScene({ probe = null } = {}) {
 
   function layout() {
     const w = innerWidth, h = innerHeight;
-    const base = pixelRatioFor(w, h, profile.dprCap);
+    const base = sharpNow ? pixelRatioFor(w, h, profile.dprCap, undefined, PIXEL_BUDGET_SHARP, 1) : pixelRatioFor(w, h, profile.dprCap);   // P7
     const dpr = govDprK < 1 ? Math.min(base, Math.max(GOV.dprMin, base * govDprK)) : base;   // GV4: the governor's resolution step
     const svh = svhProbe.getBoundingClientRect().height || h;
     comp = composition(w, h, isPhone(w, h) ? readHeroAnchors() : null, { stage: stageOn, svh });
@@ -706,7 +735,8 @@ export function mountScene({ probe = null } = {}) {
   /* GV4: the governor, after the first frame, once. */
   function loadGovernor() {
     if (still || !governWanted || governor || !ladder.length) return;
-    import('./governor.mjs?v=1').then(m => { governor = m.createGovernor({ levels: ladder.length }); governor.start(performance.now()); }).catch(() => { governor = null; });
+    /* P7: where the tier has the sharp level the governor has one more level, on top; its own level 0 is that one */
+    import('./governor.mjs?v=1').then(m => { governor = m.createGovernor({ levels: ladder.length + sharpUp }); governor.reset(govLevel + sharpUp); governor.start(performance.now()); }).catch(() => { governor = null; });
   }
   /* E2: the Moon, after the first frame, once, on the tiers that load the detail. */
   function loadMoon() {
@@ -747,7 +777,7 @@ export function mountScene({ probe = null } = {}) {
   function loadAurora() {
     if (!profile.detail || auroraOff || auroraState.state !== 'off') return;
     auroraState.state = 'loading';
-    import('./aurora.mjs?v=3').then(m => { aurora = m.createAurora({ globe, still }); aurora.update(0); auroraState.state = 'on'; glow?.adopt(); redraw(); })
+    import('./aurora.mjs?v=4').then(m => { aurora = m.createAurora({ globe, still }); aurora.update(0); auroraState.state = 'on'; glow?.adopt(); redraw(); })
       .catch(() => { aurora = null; auroraState.state = 'off'; });
   }
   /* CL2: the live clouds, after the first frame, once, on the tiers that load the detail. Missing, malformed or stale:
@@ -761,7 +791,7 @@ export function mountScene({ probe = null } = {}) {
         Object.assign(cloudState, { state: read.state === 'on' ? 'loading' : read.state, t: read.t, ageH: read.ageH });
         if (read.state !== 'on') return null;
         /* LV1d: the Japan level's ink globe washes the same field in (if the map has landed; else loadMap passes it on) */
-        return import('./clouds.mjs?v=4').then(m => m.createClouds({ globe, data: read })).then(c => { clouds = c; clouds.setOn(!govCloudsOff); clouds.update(); cloudState.state = 'on'; map?.setClouds(c.field); redraw(); });
+        return import('./clouds.mjs?v=5').then(m => m.createClouds({ globe, data: read })).then(c => { clouds = c; clouds.setOn(!govCloudsOff); clouds.update(); cloudState.state = 'on'; map?.setClouds(c.field); redraw(); });
       })
       .catch(() => { clouds = null; if (cloudState.state === 'loading') cloudState.state = 'missing'; });
   }
@@ -813,7 +843,7 @@ export function mountScene({ probe = null } = {}) {
   function loadControls() {
     if (late.controls !== 'waiting') return;
     late.controls = 'loading';
-    import('./controls.mjs?v=9').then(m => {
+    import('./controls.mjs?v=10').then(m => {
       controls = m.createControls({ story, globe, overlay, onChange: redraw, follow: true });
       controls.place(comp, W, H);
       controls.setLevel(story.level());
@@ -974,7 +1004,7 @@ export function mountScene({ probe = null } = {}) {
     if (needsLayout) { needsLayout = false; layout(); }
     step(Math.min(elapsed, 0.05));
     draw();
-    if (governor && !govFed) { const change = governor.frame(now); if (change) applyGovernor(change.level); }   // GV4
+    if (governor && !govFed) { const change = governor.frame(now); if (change) applyGovernor(change.level - sharpUp); }   // GV4 (P7: the governor's level 0 is the scene's top level)
   }
   function start() {
     if (still || paused || running || lost || !started || document.hidden) return;
@@ -1029,22 +1059,46 @@ export function mountScene({ probe = null } = {}) {
   }
   const motionBtn = document.querySelector('.motion-toggle');
   function syncMotion() {
-    if (!motionBtn) return;
     const on = still || paused;
+    /* the page's own loops and its ads follow the same switch: css/site.css holds them under
+       html[data-motion="paused"], js/own-ads.mjs and js/app.js hear motion:change. Only a PAUSE sets it, not the
+       still scene of a visitor who prefers reduced motion: for them the page's own reduced-motion rules already
+       hold every loop, and each ad must be told to run to show its finished still (tests/browser/own-ads.spec.mjs). */
+    const root = document.documentElement;
+    if ((root.dataset.motion === 'paused') !== paused) {
+      if (paused) root.dataset.motion = 'paused'; else delete root.dataset.motion;
+      document.dispatchEvent(new CustomEvent('motion:change', { detail: { paused } }));
+    }
+    if (!motionBtn) return;
     motionBtn.hidden = false;
     motionBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     motionBtn.dataset.cursor = on ? 'play' : 'pause';
   }
-  function setPaused(v) {
+  /** keep: the visitor's own press is remembered for the tab; a pause the system's setting asked for is not. */
+  function setPaused(v, keep = true) {
     if (still || v === paused) return;
     paused = v;
-    try { sessionStorage.setItem(MOTION_KEY, v ? 'paused' : 'play'); } catch { /* not kept: it still holds for this page */ }
+    if (keep) {
+      motionAsk = v ? 'paused' : 'play'; bySystem = false;
+      try { sessionStorage.setItem(MOTION_KEY, motionAsk); } catch { /* not kept: it still holds for this page */ }
+    }
     story.setStill(v);
     settleLevel();   // P6b
     if (v) { stop(); oneFrame(); } else start();
     syncMotion();
   }
+  /* the reduced-motion setting switched while the page is open: on, the running scene holds still at once (measured
+     before this: 64 frames in the half second after); off again, it plays again if the setting was what held it.
+     A visitor who pressed play in this tab keeps their choice. (A scene that STARTED still stays the still scene.) */
+  let bySystem = false;
+  mqReduce.addEventListener?.('change', event => {
+    if (still) return;
+    if (event.matches) { if (!paused && motionAsk !== 'play') { setPaused(true, false); bySystem = true; } }
+    else if (bySystem) { bySystem = false; setPaused(false, false); }
+    if (paused) oneFrame();   // the page's own drift (data-parallax) follows the setting: the veil is drawn for it
+  });
   motionBtn?.addEventListener('click', () => {
+    if (!started) return;   // a scene that failed part-way never began: the page's own handler has the control (js/app.js)
     if (!still) { setPaused(!paused); return; }
     /* the still scene of a visitor who prefers reduced motion: playing it is their choice for this tab, and the
        running scene is built differently from the still one, so the page loads again with it */
@@ -1151,10 +1205,11 @@ export function mountScene({ probe = null } = {}) {
       ...story.debug(), arrivals: [...arrivals], veilMask: veil.debug(), controls: controls?.debug() ?? null, late: { ...late }, cities: globe.citiesSet(), clouds: { ...cloudState, lines: clouds ? clouds.lines() : 0, zoomK: clouds ? +clouds.zoomK().toFixed(3) : 0, buildMs: clouds ? clouds.buildMs : null },
       aurora: aurora ? (({ dark, zoomK }) => ({ state: auroraState.state, dark, zoomK }))(aurora.debug()) : { state: auroraState.state, dark: 0, zoomK: 0 },
       moon: { state: moonState.state, ...(moon ? moon.debug() : {}) },   // E2
-      governor: governor ? { ...governor.debug(), wanted: governWanted, ladder: [...ladder], taken: ladder.slice(0, govLevel), dprK: govDprK, drawn: weather.drawn(), cloudsOff: govCloudsOff }
-        : { wanted: governWanted, level: 0, state: 'off', ladder: [...ladder] },   // GV4
+      governor: governor ? (g => ({ ...g, level: g.level - sharpUp, changes: g.changes.map(c => ({ ...c, level: c.level - sharpUp, from: c.from - sharpUp })), wanted: governWanted, ladder: [...ladder], taken: ladder.slice(0, Math.max(0, govLevel)), dprK: govDprK, drawn: weather.drawn(), cloudsOff: govCloudsOff }))(governor.debug())
+        : { wanted: governWanted, level: govLevel, state: 'off', ladder: [...ladder] },   // GV4 (P7: level -1 is the sharp level)
+      sharp: { has: Boolean(profile.sharp), ask: sharpAsk, earns: sharpUp === 1, on: sharpNow, budget: sharpNow ? PIXEL_BUDGET_SHARP : PIXEL_BUDGET },   // P7
       glow: { state: glowState.state, wanted: glowWanted, ...(glow ? { ...glow.debug(), veilOrder: veil.mesh.renderOrder } : {}) },   // GP1
-      canvas: [canvas.width, canvas.height], pixels: canvas.width * canvas.height, pixelBudget: PIXEL_BUDGET,
+      canvas: [canvas.width, canvas.height], pixels: canvas.width * canvas.height, pixelBudget: sharpNow ? PIXEL_BUDGET_SHARP : PIXEL_BUDGET,
       presence: { e: +PRES.e.toFixed(4), y: Math.round(PRES.y), closeAt: Math.round(PRES.closeAt), disc: { cx: Math.round(disc.cx), cy: Math.round(disc.cy), r: Math.round(disc.r) } },
       stageBands: (() => { const out = [], zt = scrollY + stage.zone[0] + PRES.dy, zb = scrollY + stage.zone[1] + PRES.dy + PRES.dr * 2; for (let i = 0; i < stage.n && out.length < 8; i++) if (stage.bands[2 * i + 1] > zt && stage.bands[2 * i] < zb) out.push([Math.round(stage.bands[2 * i]), Math.round(stage.bands[2 * i + 1])]); return { zone: [Math.round(zt), Math.round(zb)], in: out, moving: stage.moving.map(m => [Math.round(m.top), Math.round(m.bottom), m.k]) }; })(),
       stage: { strength: +stage.k.toFixed(4), zone: stage.zone.map(v => +v.toFixed(1)), phone: comp.phone, y: stage.y, bands: stage.n, measures: stage.measures },
@@ -1221,13 +1276,15 @@ export function mountScene({ probe = null } = {}) {
     let fedClock = 0;
     window.__sceneGovernorFeed = (fps, seconds) => {
       if (!governor) return null;
-      if (!govFed) { govFed = true; governor.reset(govLevel); fedClock = 0; governor.start(0); }
+      if (!govFed) { govFed = true; governor.reset(govLevel + sharpUp); fedClock = 0; governor.start(0); }
       const end = fedClock + seconds * 1000;
       while (fedClock < end) {
-        const f = Array.isArray(fps) ? fps[Math.min(governor.level(), fps.length - 1)] : fps;
+        /* P7: a number, one per level of the ladder, or { sharp, levels } with the speed at the sharp level too */
+        const lv = governor.level() - sharpUp, per = Array.isArray(fps) ? fps : fps && fps.levels;
+        const f = per ? (lv < 0 ? (fps.sharp ?? per[0]) : per[Math.min(lv, per.length - 1)]) : fps;
         fedClock += 1000 / f;
         const change = governor.frame(fedClock);
-        if (change) applyGovernor(change.level);
+        if (change) applyGovernor(change.level - sharpUp);
       }
       if (needsLayout) { needsLayout = false; layout(); }
       draw();
@@ -1268,8 +1325,10 @@ export function mountScene({ probe = null } = {}) {
   addEventListener('scroll', stageScrolled, { passive: true });
   veil.onCollect(redrawVeil);
   veil.invalidate();
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stop(); });
-  canvas.addEventListener('webglcontextrestored', () => { lost = false; if (still) { if (started) stillFrame(true); } else if (paused) oneFrame(); else start(); });   // P6: paused, the restored canvas gets its one frame
+  /* P5: while the context is lost the page shows the scene's still in its place and hides the scene's labels
+     (css/site.css body[data-scene-lost]) */
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stop(); document.body.setAttribute('data-scene-lost', ''); });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; document.body.removeAttribute('data-scene-lost'); if (still) { if (started) stillFrame(true); } else if (paused) oneFrame(); else start(); });   // P6: paused, the restored canvas gets its one frame
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
   const relayout = () => { if (still) { if (started) stillFrame(); } else { needsLayout = true; if (paused) oneFrame(); } };
   addEventListener('resize', relayout, { passive: true });

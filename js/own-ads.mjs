@@ -29,7 +29,10 @@ if (block) {
   }));
   const byWindow = win => tiles.find(t => t.frame && t.frame.contentWindow === win);
   const shown = t => t.frame && t.frame.getClientRects().length > 0;
-  const runs = t => t.near && shown(t) && document.visibilityState === 'visible';
+  /* the page's pause control holds the ads too: html[data-motion="paused"], set by the scene (js/scene/next.mjs) or,
+     without a scene, by js/app.js; either says motion:change when it flips */
+  const held = () => document.documentElement.dataset.motion === 'paused';
+  const runs = t => t.near && shown(t) && document.visibilityState === 'visible' && !held();
 
   const tell = t => {
     const go = runs(t);
@@ -50,6 +53,7 @@ if (block) {
     tiles.forEach(t => t.frame && watch.observe(t.frame));
   }
   document.addEventListener('visibilitychange', () => tiles.forEach(tell));
+  document.addEventListener('motion:change', () => tiles.forEach(tell));
 
   window.addEventListener('message', event => {
     /* only our own frames' windows; a sandboxed ad's origin reads 'null' */

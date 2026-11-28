@@ -18,10 +18,16 @@ export const PIXEL_BUDGET = 3.2e6;
 /** Phone composition: narrow or portrait. */
 export function isPhone(w, h) { return w / h < 0.7 || w < 700 || h > w; }
 
-/** min(devicePixelRatio, cap), lowered so w * h * dpr^2 <= PIXEL_BUDGET. */
-export function pixelRatioFor(w, h, cap, deviceRatio = globalThis.devicePixelRatio || 1) {
+/** P7: the sharp budget, one step of the speed governor's resolution rung (three quarters of the pixel ratio) above
+    the budget: a slow device that is stepped down from it lands on the budget above, to the pixel. */
+export const PIXEL_BUDGET_SHARP = PIXEL_BUDGET / (0.75 * 0.75);
+
+/** min(devicePixelRatio, cap), lowered so w * h * dpr^2 <= budget, but never under `floor` (itself never over the
+    device's ratio or the cap: a floor of 1 means "a css pixel is at least one drawn pixel wherever the screen has
+    one"). The defaults are the scene's first rule: PIXEL_BUDGET and no floor. */
+export function pixelRatioFor(w, h, cap, deviceRatio = globalThis.devicePixelRatio || 1, budget = PIXEL_BUDGET, floor = 0) {
   let dpr = Math.min(deviceRatio, cap);
-  if (w * h * dpr * dpr > PIXEL_BUDGET) dpr = Math.sqrt(PIXEL_BUDGET / (w * h));
+  if (w * h * dpr * dpr > budget) dpr = Math.max(Math.sqrt(budget / (w * h)), Math.min(floor, deviceRatio, cap));
   return dpr;
 }
 

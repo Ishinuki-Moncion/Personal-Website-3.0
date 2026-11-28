@@ -5,6 +5,36 @@
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
 
+  /* ---------------- THE PAUSE CONTROL'S PAGE SIDE ----------------
+     html[data-motion="paused"] holds the page's own loops (css/site.css), the name's glitch below and the ads
+     (js/own-ads.mjs). The scene sets it with its control (js/scene/next.mjs). Here: a tab that was paused starts
+     paused, before the scene is there; and when there is NO scene (no WebGL, a module that failed) the control is
+     shown and worked from here, since the loops and the ads still move by themselves. */
+  const MOTION_KEY = 'scene.motion';
+  const rootEl = document.documentElement;
+  const motionHeld = () => rootEl.dataset.motion === 'paused';
+  /* (not under the reduced-motion setting: it already holds every loop, and the ads then show their finished stills) */
+  try { if (!reduced && sessionStorage.getItem(MOTION_KEY) === 'paused') rootEl.dataset.motion = 'paused'; } catch { /* nothing kept */ }
+  document.addEventListener('scene:ready', event => {
+    const btn = $('.motion-toggle');
+    if (!btn || (event.detail && event.detail.ok)) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      btn.hidden = mq.matches;   // with the setting on nothing here moves by itself: nothing to pause
+      btn.setAttribute('aria-pressed', motionHeld() ? 'true' : 'false');
+      btn.dataset.cursor = motionHeld() ? 'play' : 'pause';
+    };
+    btn.addEventListener('click', () => {
+      const on = !motionHeld();
+      if (on) rootEl.dataset.motion = 'paused'; else delete rootEl.dataset.motion;
+      try { sessionStorage.setItem(MOTION_KEY, on ? 'paused' : 'play'); } catch { /* it still holds for this page */ }
+      document.dispatchEvent(new CustomEvent('motion:change', { detail: { paused: on } }));
+      sync();
+    });
+    if (mq.addEventListener) mq.addEventListener('change', sync);
+    sync();
+  }, { once: true });
+
   /* ---------------- HERO ENTRANCE ---------------- */
   const hero = $('.hero');
   const titleLines = $$('.hero h1 .line');
@@ -749,7 +779,7 @@
   if (!reduced) {
     const h1 = $('.hero h1');
     setInterval(() => {
-      if (!h1 || document.hidden || !heroStarted) return;
+      if (!h1 || document.hidden || !heroStarted || motionHeld()) return;
       if (Math.random() < 0.55) { h1.classList.add('glx'); setTimeout(() => h1.classList.remove('glx'), 420); }
     }, 5200);
   }

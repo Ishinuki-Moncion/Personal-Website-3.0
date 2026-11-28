@@ -47,8 +47,11 @@ const glf = v => v.toFixed(2);
 /* E2, the Earth's second pass, each set on real renders (the track's note has the rounds): the glint's three lobes and
    the twilight band's strength on the sea. Two more were built and came out on the renders: a wider halo from the
    back-side shell (it thickened the ring's crisp edge on the lit side: the ring already is the limb's halo) and a
-   warm tint in the air where the day/night line meets the edge (amber over the cyan ring reads pink-white). */
-export const GLINT = { core: 0.42, patch: 0.16, sheen: 0.03 }, TWILIGHT = { sea: 0.016 };
+   warm tint in the air where the day/night line meets the edge (amber over the cyan ring reads pink-white).
+   The dusk band (the site audit, 2.11): its width in the sine of the sun's height, on land and sea alike, and its
+   strength on the land's dots. It was 0.065 wide at 0.75: where the winter line grazes Siberia, fifteen degrees of
+   amber land in the colour of city lights. Now a line. */
+export const GLINT = { core: 0.42, patch: 0.16, sheen: 0.03 }, TWILIGHT = { sea: 0.016, land: 0.6, width: 0.034 };
 const SWAY_SPIN = 8 * Math.PI / 180, SWAY_TILT = 2.5 * Math.PI / 180, SWAY_S = 32;   // the idle sway round the rest pose
 const IDLE_MAX = (2 * Math.PI) / 180;       // rad/s: the idle never moves faster than the old full turn did
 /* MAX blending: the small Tokyo pieces (markers, pillar, halo sprites) were additive and stacked into a
@@ -163,6 +166,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
       #define GLINT_PATCH ${GLINT.patch.toFixed(3)}
       #define GLINT_SHEEN ${GLINT.sheen.toFixed(3)}
       #define TWILIGHT_SEA ${TWILIGHT.sea.toFixed(4)}
+      #define TWILIGHT_W ${TWILIGHT.width.toFixed(4)}
       uniform vec3 uSun, cSignal, cIce, cEvent, cEventHot; uniform float uReveal, uDpr, uOcean; uniform sampler2D uLand;
       varying vec3 vW; varying vec3 vN; varying vec3 vO;
       void main(){
@@ -190,7 +194,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
           /* E2: the day/night line on the sea: a faint warm band just on the night side of it (the afterglow), so the
              line the land's dots draw in amber runs on across the water (after three.js's webgpu_tsl_earth twilight
              colour). Round 1 had it wider and centred nearer the day: a slow polar line stained a whole sea brown. */
-          c += cEvent * TWILIGHT_SEA * exp(-pow((ndl + 0.05) / 0.06, 2.0)) * sea * uOcean * uReveal;
+          c += cEvent * TWILIGHT_SEA * exp(-pow((ndl + 0.05) / TWILIGHT_W, 2.0)) * sea * uOcean * uReveal;
         }
         vec3 outc = toSRGB(c);
         // graticule, 30 deg, composited in display space: a crisp 1 css-px core with a short falloff
@@ -379,8 +383,8 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
         vec3 nightCol = cTeal * 0.30;
         vec3 base = mix(nightCol, dayCol, smoothstep(-0.10, 0.10, ndl));
         // the one sanctioned cyan->warm transition: a narrow dusk band at the terminator, on the land
-        float dusk = exp(-pow((ndl + 0.03) / 0.065, 2.0));
-        base = mix(base, cEvent * 0.42, dusk * 0.75);
+        float dusk = exp(-pow((ndl + 0.03) / ${TWILIGHT.width.toFixed(4)}, 2.0));
+        base = mix(base, cEvent * 0.42, dusk * ${TWILIGHT.land.toFixed(3)});
         base *= 1.0 + 0.30 * aAux.z;                                                  // relief: the same dot, a little brighter
         base *= far ? 0.0 : mix(0.75, 1.55, pow(1.0 - clamp(ndv, 0.0, 1.0), 2.2));   // light gathers at the silhouette
         // F1a: full brightness inside the eye's footprint, falling off smoothly outside it (Japan is the brightest

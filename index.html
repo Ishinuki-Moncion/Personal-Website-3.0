@@ -50,7 +50,7 @@
   if (next) document.documentElement.dataset.scene = 'next';
 })();
 </script>
-<link rel="stylesheet" href="css/site.css?v=3.50" />
+<link rel="stylesheet" href="css/site.css?v=3.51" />
 <noscript>
   <style>
     /* No-JS truth: kill the boot screen and reveal everything the engine would */
@@ -200,6 +200,12 @@
 
 <!-- ============ SCENE + OVERLAYS ============ -->
 <div id="scene-root" aria-hidden="true"></div>
+<!-- The no-scene still (the site audit, 2.8): the scene's own picture in the hero's place when the live scene cannot
+     run: no WebGL or a scene module that failed (body[data-scene="unavailable"]), a lost context
+     (body[data-scene-lost]), or no scripting (the copy inside noscript). css/site.css .scene-still; the picture is
+     made by tools/build-scene-still.mjs and is never asked for while the scene runs. -->
+<div class="scene-still" aria-hidden="true"></div>
+<noscript><div class="scene-still is-on" aria-hidden="true"></div></noscript>
 <div class="scene-debug" aria-hidden="true"></div>
 <div class="scene-atmosphere" aria-hidden="true">
   <div class="scene-glass"></div>
@@ -725,7 +731,7 @@
      (the owner, 2026-11-29: short labels for new controls may be written and flagged). It is kana only, so the font
      guard (which reads every character in this file) needs no new glyph; a fuller wording with kanji is in the
      track's note, and would need the Japanese faces rebuilt. -->
-<button class="motion-toggle" type="button" lang="en" aria-label="Pause the background animation" data-ja-label="アニメーションをとめる" aria-pressed="false" data-cursor="pause" hidden>
+<button class="motion-toggle" type="button" lang="en" aria-label="Pause animations" data-ja-label="アニメーションをとめる" aria-pressed="false" data-cursor="pause" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="motion-pause" d="M9 6v12M15 6v12"/><path class="motion-play" d="M9 6l9 6-9 6z"/></svg>
 </button>
 <!-- (after the deck's panel in the page's order: Tab from the deck's open button goes into the deck, then here) -->
@@ -800,7 +806,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 
-<script type="module" src="js/boot.mjs?v=58"></script>
-<script type="module" src="js/own-ads.mjs?v=1"></script>
+<script type="module" src="js/boot.mjs?v=59"></script>
+<script type="module" src="js/own-ads.mjs?v=2"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@ window.__SCENE_READY_FIRED = false;
    js/app.js (ownership-scoped inert + per-photo lightbox sizing). Without
    these, a returning visitor keeps the CACHED module and none of the fixes —
    including the Critical inert lockout — ever reach them. */
-const V = { bg: '8.0', boot: '3.4', cursor: '3.2', fx: '3.9', app: '5.4', probe: '6', next: '12' };
+const V = { bg: '8.0', boot: '3.4', cursor: '3.2', fx: '3.9', app: '5.5', probe: '6', next: '13' };
 
 /* v3.4b: this is a COORDINATOR, not a serial dependency chain (spec 2026-07-21
    §A3). It shipped as four unguarded sequential `await import()` calls, so a
@@ -75,6 +75,27 @@ if (!effectsOk) {
 }
 
 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+/* P5 (the site audit, 2.7): the scene's modules were found one after another: scene-bootstrap, then the probe, then
+   next.mjs, then three, then three's core. Five round trips, about a second on a slow phone, with the Earth waiting
+   at the end. They are now all asked for at this moment, together, as module preloads: AFTER the two frames above,
+   so this file's rule holds (nothing of the scene before the page has painted;
+   tests/browser/boot-isolation.spec.mjs). A preload is fetched and compiled, not run: the probe still decides, and
+   bootstrapScene's own imports below find each module already there (the same addresses, to the character:
+   tests/browser/first-view.spec.mjs counts every one once). Only for the new scene, only where a WebGL2 context
+   can exist at all, and not for a visitor whose browser asks to save data. */
+try {
+  if (document.documentElement.dataset.scene === 'next' && 'WebGL2RenderingContext' in window && !navigator.connection?.saveData) {
+    const ahead = [`./scene/next.mjs?v=${V.next}`, './vendor/three-0.187.0/three.module.min.js', './vendor/three-0.187.0/three.core.min.js'];
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) ahead.push(`./gpu-probe.mjs?v=${V.probe}`);   // the still scene never asks the probe
+    for (const specifier of ahead) {
+      const link = document.createElement('link');
+      link.rel = 'modulepreload';
+      link.href = new URL(specifier, import.meta.url).href;
+      document.head.append(link);
+    }
+  }
+} catch { /* a hint only: the scene loads the way it always did */ }
 
 /* The failure boundary lives INSIDE scene-bootstrap.mjs, so it cannot cover its
    own module fetch: a 404 on that one file (a deploy-artifact allowlist miss, a
