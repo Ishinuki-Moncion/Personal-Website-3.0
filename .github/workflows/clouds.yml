@@ -11,7 +11,7 @@ name: Cloud map
 
 on:
   schedule:
-    - cron: '17 */3 * * *'   # the source refreshes every 3 hours; 17 past avoids the top-of-hour queue
+    - cron: '43 */3 * * *'   # the source refreshes every 3 hours; off the top of the hour. Moved from 17 to 43 on 2026-11-29: no scheduled run had fired in 8 hours, and a change to this line makes GitHub register the schedule again
   workflow_dispatch:
 
 permissions:
