@@ -26,8 +26,13 @@
      (tools/build-fonts.mjs); the retired Google Fonts stylesheet was render-blocking
      and its late arrival reflowed JP text into a failing 0.172 CLS. Only the M PLUS
      400 face paints on the English page — Zen Kaku is scoped to html[lang="ja"]
-     (site.css) and stays unfetched here, so it is deliberately not preloaded. -->
+     (site.css) and stays unfetched here, so it is deliberately not preloaded.
+     P5: the English page renders twenty Japanese characters; they are a 5 KB face of their own
+     (fonts/mplus-rounded-1c-400-en.woff2, tools/build-font-en.py), preloaded here in place of the full 78 KB
+     face, which this page asks for only if it comes to show another (the lightbox's captions).
+     tools/build-locale.mjs adds the full face's preload on the Japanese page, which needs both at once. -->
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<link rel="preload" href="../fonts/mplus-rounded-1c-400-en.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <link rel="preload" href="../fonts/mplus-rounded-1c-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <!-- Step L2: the page's layout follows the scene engine, and on phones it moves whole sections, so the switch is
      set here, before the stylesheet and the first paint. The same rule as chooseEngine() in js/scene-bootstrap.mjs
@@ -46,7 +51,7 @@
   if (next) document.documentElement.dataset.scene = 'next';
 })();
 </script>
-<link rel="stylesheet" href="../css/site.css?v=3.48" />
+<link rel="stylesheet" href="../css/site.css?v=3.49" />
 <noscript>
   <style>
     /* No-JS truth: kill the boot screen and reveal everything the engine would */
@@ -339,7 +344,7 @@
           </div>
         </div>
         <div class="about-portrait clip-reveal" data-parallax="0.06">
-          <div class="media" style="background-image:url('../images/about.jpg')"></div>
+          <div class="media" data-bg-src="../images/about.jpg"><noscript><img src="../images/about.jpg" alt="" /></noscript></div>
           <div class="duo"></div>
           <div class="scanmask"></div>
           <span class="pcorner pc1"></span><span class="pcorner pc2"></span>
@@ -504,18 +509,18 @@
     </div>
     <div class="shell">
       <div class="gallery-grid" data-stagger>
-        <button class="shot feature" data-reveal="scale" data-src="../images/gallery-07.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 1 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-07.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_01</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-03.jpg" data-w="1920" data-h="1280" data-title="SOUTHERN KYUSHU // 南九州" data-meta="ƒ/16 · 1/50s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 2 — SOUTHERN KYUSHU // 南九州 full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-03.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_02</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-08.jpg" data-w="1417" data-h="2000" data-title="COLORADO SPRINGS // コロラドスプリングス" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 3 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-08.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_03</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-16.jpg" data-w="1080" data-h="720" data-title="NEW YORK // ニューヨーク" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 4 — NEW YORK // ニューヨーク full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-16.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_04</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-04.jpg" data-w="2000" data-h="1249" data-title="SHIBUYA, TOKYO // 東京・渋谷" data-meta="ƒ/10 · 1/50s · ISO 1600 · 50mm" data-cursor="expand" aria-label="View photograph 5 — SHIBUYA, TOKYO // 東京・渋谷 full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-04.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_05</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-13.jpg" data-w="1080" data-h="1350" data-title="KYOTO // 京都" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 6 — KYOTO // 京都 full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-13.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_06</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-01.jpg" data-w="1920" data-h="1280" data-title="KINKAKU-JI, KYOTO // 京都・金閣寺" data-meta="ƒ/10 · 1/160s · ISO 100 · 35mm" data-cursor="expand" aria-label="View photograph 7 — KINKAKU-JI, KYOTO // 京都・金閣寺 full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-01.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_07</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-02.jpg" data-w="1920" data-h="1080" data-title="KYOTO // 京都" data-meta="ƒ/1.8 · 1s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 8 — KYOTO // 京都 full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-02.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_08</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-05.jpg" data-w="2000" data-h="1333" data-title="DALLAS // ダラス" data-meta="ƒ/1.8 · 1/100s · ISO 320 · 35mm" data-cursor="expand" aria-label="View photograph 9 — DALLAS // ダラス full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-05.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_09</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-09.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 10 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-09.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_10</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-10.jpg" data-w="2000" data-h="1028" data-title="DENVER // デンバー" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 11 — DENVER // デンバー full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-10.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_11</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="../images/gallery-11.jpg" data-w="1080" data-h="697" data-title="FUKUOKA // 福岡" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 12 — FUKUOKA // 福岡 full screen"><span class="media" style="background-image:url('../images/thumbs/gallery-11.jpg')"></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_12</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot feature" data-reveal="scale" data-src="../images/gallery-07.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 1 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="../images/thumbs/gallery-07.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_01</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-03.jpg" data-w="1920" data-h="1280" data-title="SOUTHERN KYUSHU // 南九州" data-meta="ƒ/16 · 1/50s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 2 — SOUTHERN KYUSHU // 南九州 full screen"><span class="media"><img src="../images/thumbs/gallery-03.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_02</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-08.jpg" data-w="1417" data-h="2000" data-title="COLORADO SPRINGS // コロラドスプリングス" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 3 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="../images/thumbs/gallery-08.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_03</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-16.jpg" data-w="1080" data-h="720" data-title="NEW YORK // ニューヨーク" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 4 — NEW YORK // ニューヨーク full screen"><span class="media"><img src="../images/thumbs/gallery-16.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_04</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-04.jpg" data-w="2000" data-h="1249" data-title="SHIBUYA, TOKYO // 東京・渋谷" data-meta="ƒ/10 · 1/50s · ISO 1600 · 50mm" data-cursor="expand" aria-label="View photograph 5 — SHIBUYA, TOKYO // 東京・渋谷 full screen"><span class="media"><img src="../images/thumbs/gallery-04.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_05</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-13.jpg" data-w="1080" data-h="1350" data-title="KYOTO // 京都" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 6 — KYOTO // 京都 full screen"><span class="media"><img src="../images/thumbs/gallery-13.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_06</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-01.jpg" data-w="1920" data-h="1280" data-title="KINKAKU-JI, KYOTO // 京都・金閣寺" data-meta="ƒ/10 · 1/160s · ISO 100 · 35mm" data-cursor="expand" aria-label="View photograph 7 — KINKAKU-JI, KYOTO // 京都・金閣寺 full screen"><span class="media"><img src="../images/thumbs/gallery-01.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_07</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-02.jpg" data-w="1920" data-h="1080" data-title="KYOTO // 京都" data-meta="ƒ/1.8 · 1s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 8 — KYOTO // 京都 full screen"><span class="media"><img src="../images/thumbs/gallery-02.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_08</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-05.jpg" data-w="2000" data-h="1333" data-title="DALLAS // ダラス" data-meta="ƒ/1.8 · 1/100s · ISO 320 · 35mm" data-cursor="expand" aria-label="View photograph 9 — DALLAS // ダラス full screen"><span class="media"><img src="../images/thumbs/gallery-05.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_09</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-09.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 10 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="../images/thumbs/gallery-09.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_10</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-10.jpg" data-w="2000" data-h="1028" data-title="DENVER // デンバー" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 11 — DENVER // デンバー full screen"><span class="media"><img src="../images/thumbs/gallery-10.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_11</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="../images/gallery-11.jpg" data-w="1080" data-h="697" data-title="FUKUOKA // 福岡" data-meta="EXIF//REDACTED" data-cursor="expand" aria-label="View photograph 12 — FUKUOKA // 福岡 full screen"><span class="media"><img src="../images/thumbs/gallery-11.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_12</span><span class="plus" aria-hidden="true">＋</span></button>
       </div>
     </div>
   </section>
@@ -720,6 +725,16 @@
     <button class="hud-btn deck-reboot" style="width:100%;text-align:center" data-cursor="reboot" data-en="↻ Reboot sequence" data-ja="↻ 再起動">↻ 再起動</button>
   </div>
 </div>
+<!-- P6: pause the scene's motion (WCAG 2.2.2: motion that starts by itself, lasts and sits beside the content can be
+     paused). Shown by the scene once it runs (js/scene/next.mjs); kept for the tab. Its name: English here; on the
+     Japanese page tools/build-locale.mjs puts data-ja-label in its place. THE JAPANESE IS A DRAFT FOR THE NATIVE READ
+     (the owner, 2026-11-29: short labels for new controls may be written and flagged). It is kana only, so the font
+     guard (which reads every character in this file) needs no new glyph; a fuller wording with kanji is in the
+     track's note, and would need the Japanese faces rebuilt. -->
+<button class="motion-toggle" type="button" aria-label="アニメーションをとめる" aria-pressed="false" data-cursor="pause" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="motion-pause" d="M9 6v12M15 6v12"/><path class="motion-play" d="M9 6l9 6-9 6z"/></svg>
+</button>
+<!-- (after the deck's panel in the page's order: Tab from the deck's open button goes into the deck, then here) -->
 
 <template id="bundler-thumbnail">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#05060a"/><text x="50" y="60" font-family="monospace" font-size="38" fill="#39f0ff" text-anchor="middle">◆</text></svg>
@@ -791,7 +806,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 
-<script type="module" src="../js/boot.mjs?v=56"></script>
+<script type="module" src="../js/boot.mjs?v=57"></script>
 <script type="module" src="../js/own-ads.mjs?v=1"></script>
 </body>
 </html>

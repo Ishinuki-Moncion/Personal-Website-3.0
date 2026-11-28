@@ -130,16 +130,13 @@
 /* v3.2j — self-hosted Latin instrument faces (Google Fonts CDN retired for
    Latin). css2 serves one variable woff2 per family for both requested weights;
    the font-weight descriptor selects the instance. */
-@font-face { font-family: 'Hanken Grotesk'; font-style: normal; font-weight: 200; font-display: swap;
+/* P5: one rule a family, with the weights as a range (200 to 400; 400 to 500), not one rule a weight. Two rules
+   naming one file are two font resources: where the file cannot be kept in memory between them (a no-store
+   response: the QA server's, a privacy mode's) it was fetched twice, the second time on the page's critical path. */
+@font-face { font-family: 'Hanken Grotesk'; font-style: normal; font-weight: 200 400; font-display: swap;
   src: url('../fonts/hanken-grotesk-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: 'Hanken Grotesk'; font-style: normal; font-weight: 400; font-display: swap;
-  src: url('../fonts/hanken-grotesk-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap;
-  src: url('../fonts/jetbrains-mono-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap;
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 500; font-display: swap;
   src: url('../fonts/jetbrains-mono-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
@@ -160,10 +157,19 @@
    the shipped bytes. Regenerate both together with `npm run fonts:build`. */
 @font-face { font-family: 'M PLUS Rounded 1c'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('../fonts/mplus-rounded-1c-400.woff2') format('woff2');
-  unicode-range: U+0020-007E, U+00A0-00FF, U+0192, U+03B1, U+2010-2027, U+2030-205E, U+2190, U+2192-2193, U+2197, U+21B5, U+21BB, U+2212, U+2248, U+25C6, U+25CF, U+2713, U+2715, U+3000-30FF, U+4E00, U+4E0A-4E0B, U+4E26, U+4E2D, U+4E5D, U+4E86, U+4E8B, U+4EAC, U+4ED5, U+4ED8, U+4EF6, U+4EFB, U+4F1A, U+4F34, U+4F4D, U+4F4F, U+4F5C, U+4F7F, U+4F8B, U+4F9D, U+4FA1, U+4FDD, U+4FEE, U+50CD, U+5100, U+5171, U+518D, U+5199, U+51FA, U+5206, U+521D, U+5236, U+523B, U+5275, U+529B, U+52D5, U+52D9, U+5316, U+5352, U+5354, U+5357, U+53B3, U+5408, U+540C, U+5411, U+544A, U+54C1, U+554F, U+56FD, U+570F, U+5728, U+5730, U+578B, U+5831, U+5834, U+58EB, U+5909, U+591A, U+591C, U+5927, U+5931, U+59D4, U+5B66, U+5B88, U+5B9F, U+5BB6, U+5BB9, U+5BFA, U+5BFE, U+5C0E, U+5C65, U+5CA1, U+5DDE, U+5DE5, U+5E2B, U+5E38, U+5E74, U+5E83, U+5F53, U+5F62, U+5F71, U+5F8C, U+5FC3, U+5FDC, U+6027, U+60F3, U+610F, U+6210, U+6240, U+624B, U+62C5, U+62E0, U+6307, U+63A2, U+63A5, U+63CF, U+63DB, U+64AE, U+6557, U+6587, U+65B9, U+65E5, U+6642, U+66F8, U+6700, U+6708-6709, U+671D, U+671F, U+672B-672C, U+6765, U+6771, U+67FB, U+6821, U+691C, U+696D, U+6982, U+69CB, U+69D8, U+6A5F, U+6B74, U+6C7A, U+6CBF, U+6E08, U+6E0B, U+6E21, U+6F14, U+70B9, U+73FE, U+7403, U+7406, U+751F, U+7528, U+753B, U+767A, U+7684, U+76E3, U+76F4, U+76F8, U+771F, U+7814, U+78BA, U+793A, U+798F, U+7A0B, U+7A76, U+7AEF, U+7B97, U+7BC9, U+7C73, U+7D0D, U+7D42, U+7D4C, U+7D61, U+7D99-7D9A, U+7DD2, U+7DE8, U+8077, U+80FD, U+81EA, U+82F1, U+8868, U+8907, U+8981, U+898B, U+89A7, U+8A00, U+8A08, U+8A17, U+8A2D, U+8A3C, U+8A71, U+8A8D, U+8A9E, U+8AC7, U+8B1B, U+8C37, U+8D70, U+8D77, U+8D85, U+8D8A, U+9001, U+9023, U+904B, U+9053, U+90E8, U+90FD, U+91CD, U+91CF, U+91D1, U+958B, U+95A3, U+9650, U+9678, U+96C6, U+983C, U+9A13, U+9AD8, U+FF01-FF5E, U+FFE0-FFE6; }
+  unicode-range: U+0021-007E, U+00A0-00FF, U+0192, U+03B1, U+2010-2027, U+2030-205E, U+2190, U+2192-2193, U+2197, U+21B5, U+21BB, U+2212, U+2248, U+25C6, U+25CF, U+2713, U+2715, U+3000-30DA, U+30DC-30DF, U+30E1-30FB, U+30FD-30FF, U+4E00, U+4E0A-4E0B, U+4E26, U+4E2D, U+4E5D, U+4E86, U+4E8B, U+4ED5, U+4ED8, U+4EF6, U+4EFB, U+4F1A, U+4F34, U+4F4D, U+4F4F, U+4F7F, U+4F8B, U+4F9D, U+4FA1, U+4FDD, U+4FEE, U+50CD, U+5100, U+5171, U+518D, U+51FA, U+5206, U+521D, U+523B, U+5275, U+529B, U+52D5, U+52D9, U+5316, U+5352, U+5354, U+5357, U+53B3, U+5408, U+540C, U+5411, U+544A, U+54C1, U+554F, U+56FD, U+570F, U+5728, U+5730, U+578B, U+5831, U+5834, U+58EB, U+5909, U+591A, U+591C, U+5927, U+5931, U+59D4, U+5B66, U+5B88, U+5B9F, U+5BB9, U+5BFA, U+5BFE, U+5C0E, U+5C65, U+5CA1, U+5DDE, U+5DE5, U+5E2B, U+5E38, U+5E74, U+5E83, U+5F53, U+5F62, U+5F71, U+5F8C, U+5FC3, U+5FDC, U+6027, U+60F3, U+610F, U+6210, U+6240, U+624B, U+62C5, U+62E0, U+6307, U+63A2, U+63A5, U+63CF, U+63DB, U+64AE, U+6557, U+6587, U+65B9, U+6642, U+66F8, U+6700, U+6708-6709, U+671D, U+671F, U+672B, U+6765, U+67FB, U+6821, U+691C, U+696D, U+69CB, U+69D8, U+6A5F, U+6C7A, U+6CBF, U+6E08, U+6E0B, U+6E21, U+6F14, U+70B9, U+73FE, U+7403, U+7406, U+751F, U+7528, U+753B, U+767A, U+7684, U+76E3, U+76F4, U+76F8, U+7814, U+78BA, U+793A, U+798F, U+7A0B, U+7A76, U+7AEF, U+7B97, U+7BC9, U+7C73, U+7D0D, U+7D42, U+7D99-7D9A, U+7DD2, U+7DE8, U+8077, U+80FD, U+81EA, U+82F1, U+8868, U+8907, U+898B, U+89A7, U+8A00, U+8A08, U+8A17, U+8A2D, U+8A3C, U+8A71, U+8A8D, U+8AC7, U+8B1B, U+8C37, U+8D70, U+8D77, U+8D85, U+8D8A, U+9001, U+904B, U+9053, U+90E8, U+90FD, U+91CD, U+91CF, U+91D1, U+958B, U+95A3, U+9650, U+9678, U+96C6, U+983C, U+9A13, U+9AD8, U+FF01-FF0A, U+FF0C-FF5E, U+FFE0-FFE6; }
 @font-face { font-family: 'M PLUS Rounded 1c'; font-style: normal; font-weight: 500; font-display: swap;
   src: url('../fonts/mplus-rounded-1c-500.woff2') format('woff2');
   unicode-range: U+0020-007E, U+00A0-00FF, U+0192, U+03B1, U+2010-2027, U+2030-205E, U+2190, U+2192-2193, U+2197, U+21B5, U+21BB, U+2212, U+2248, U+25C6, U+25CF, U+2713, U+2715, U+3000-30FF, U+4E00, U+4E0A-4E0B, U+4E26, U+4E2D, U+4E5D, U+4E86, U+4E8B, U+4EAC, U+4ED5, U+4ED8, U+4EF6, U+4EFB, U+4F1A, U+4F34, U+4F4D, U+4F4F, U+4F5C, U+4F7F, U+4F8B, U+4F9D, U+4FA1, U+4FDD, U+4FEE, U+50CD, U+5100, U+5171, U+518D, U+5199, U+51FA, U+5206, U+521D, U+5236, U+523B, U+5275, U+529B, U+52D5, U+52D9, U+5316, U+5352, U+5354, U+5357, U+53B3, U+5408, U+540C, U+5411, U+544A, U+54C1, U+554F, U+56FD, U+570F, U+5728, U+5730, U+578B, U+5831, U+5834, U+58EB, U+5909, U+591A, U+591C, U+5927, U+5931, U+59D4, U+5B66, U+5B88, U+5B9F, U+5BB6, U+5BB9, U+5BFA, U+5BFE, U+5C0E, U+5C65, U+5CA1, U+5DDE, U+5DE5, U+5E2B, U+5E38, U+5E74, U+5E83, U+5F53, U+5F62, U+5F71, U+5F8C, U+5FC3, U+5FDC, U+6027, U+60F3, U+610F, U+6210, U+6240, U+624B, U+62C5, U+62E0, U+6307, U+63A2, U+63A5, U+63CF, U+63DB, U+64AE, U+6557, U+6587, U+65B9, U+65E5, U+6642, U+66F8, U+6700, U+6708-6709, U+671D, U+671F, U+672B-672C, U+6765, U+6771, U+67FB, U+6821, U+691C, U+696D, U+6982, U+69CB, U+69D8, U+6A5F, U+6B74, U+6C7A, U+6CBF, U+6E08, U+6E0B, U+6E21, U+6F14, U+70B9, U+73FE, U+7403, U+7406, U+751F, U+7528, U+753B, U+767A, U+7684, U+76E3, U+76F4, U+76F8, U+771F, U+7814, U+78BA, U+793A, U+798F, U+7A0B, U+7A76, U+7AEF, U+7B97, U+7BC9, U+7C73, U+7D0D, U+7D42, U+7D4C, U+7D61, U+7D99-7D9A, U+7DD2, U+7DE8, U+8077, U+80FD, U+81EA, U+82F1, U+8868, U+8907, U+8981, U+898B, U+89A7, U+8A00, U+8A08, U+8A17, U+8A2D, U+8A3C, U+8A71, U+8A8D, U+8A9E, U+8AC7, U+8B1B, U+8C37, U+8D70, U+8D77, U+8D85, U+8D8A, U+9001, U+9023, U+904B, U+9053, U+90E8, U+90FD, U+91CD, U+91CF, U+91D1, U+958B, U+95A3, U+9650, U+9678, U+96C6, U+983C, U+9A13, U+9AD8, U+FF01-FF5E, U+FFE0-FFE6; }
+/* P5: the twenty Japanese characters the ENGLISH page renders, and the space (the family's metrics are taken from
+   the face that has it), as a face of their own (tools/build-font-en.py, 5 KB).
+   Declared after the full 400 face, so these characters come from the small file on every page, and a page asks
+   for the full 78 KB face only when it shows another Japanese character (the Japanese page does, and preloads
+   both). The same outlines and metrics: nothing moves. tests/unit/font-en-subset.test.mjs holds this range to
+   fonts/en-subset-manifest.json. */
+@font-face { font-family: 'M PLUS Rounded 1c'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('../fonts/mplus-rounded-1c-400-en.woff2') format('woff2');
+  unicode-range: U+0020, U+30DB, U+30E0, U+30FC, U+4EAC, U+4F5C, U+5199, U+5236, U+5BB6, U+65E5, U+672C, U+6771, U+6982, U+6B74, U+771F, U+7D4C, U+7D61, U+8981, U+8A9E, U+9023, U+FF0B; }
 @font-face { font-family: 'Zen Kaku Gothic New'; font-style: normal; font-weight: 500; font-display: swap;
   src: url('../fonts/zen-kaku-gothic-new-500.woff2') format('woff2');
   unicode-range: U+0020-007E, U+00A0-00FF, U+0192, U+03B1, U+2010-2027, U+2030-205E, U+2190, U+2192-2193, U+2197, U+21B5, U+21BB, U+2212, U+2248, U+25C6, U+25CF, U+2713, U+2715, U+3000-30FF, U+4E00, U+4E0A-4E0B, U+4E26, U+4E2D, U+4E5D, U+4E86, U+4E8B, U+4EAC, U+4ED5, U+4ED8, U+4EF6, U+4EFB, U+4F1A, U+4F34, U+4F4D, U+4F4F, U+4F5C, U+4F7F, U+4F8B, U+4F9D, U+4FA1, U+4FDD, U+4FEE, U+50CD, U+5100, U+5171, U+518D, U+5199, U+51FA, U+5206, U+521D, U+5236, U+523B, U+5275, U+529B, U+52D5, U+52D9, U+5316, U+5352, U+5354, U+5357, U+53B3, U+5408, U+540C, U+5411, U+544A, U+54C1, U+554F, U+56FD, U+570F, U+5728, U+5730, U+578B, U+5831, U+5834, U+58EB, U+5909, U+591A, U+591C, U+5927, U+5931, U+59D4, U+5B66, U+5B88, U+5B9F, U+5BB6, U+5BB9, U+5BFA, U+5BFE, U+5C0E, U+5C65, U+5CA1, U+5DDE, U+5DE5, U+5E2B, U+5E38, U+5E74, U+5E83, U+5F53, U+5F62, U+5F71, U+5F8C, U+5FC3, U+5FDC, U+6027, U+60F3, U+610F, U+6210, U+6240, U+624B, U+62C5, U+62E0, U+6307, U+63A2, U+63A5, U+63CF, U+63DB, U+64AE, U+6557, U+6587, U+65B9, U+65E5, U+6642, U+66F8, U+6700, U+6708-6709, U+671D, U+671F, U+672B-672C, U+6765, U+6771, U+67FB, U+6821, U+691C, U+696D, U+6982, U+69CB, U+69D8, U+6A5F, U+6B74, U+6C7A, U+6CBF, U+6E08, U+6E0B, U+6E21, U+6F14, U+70B9, U+73FE, U+7403, U+7406, U+751F, U+7528, U+753B, U+767A, U+7684, U+76E3, U+76F4, U+76F8, U+771F, U+7814, U+78BA, U+793A, U+798F, U+7A0B, U+7A76, U+7AEF, U+7B97, U+7BC9, U+7C73, U+7D0D, U+7D42, U+7D4C, U+7D61, U+7D99-7D9A, U+7DD2, U+7DE8, U+8077, U+80FD, U+81EA, U+82F1, U+8868, U+8907, U+8981, U+898B, U+89A7, U+8A00, U+8A08, U+8A17, U+8A2D, U+8A3C, U+8A71, U+8A8D, U+8A9E, U+8AC7, U+8B1B, U+8C37, U+8D70, U+8D77, U+8D85, U+8D8A, U+9001, U+9023, U+904B, U+9053, U+90E8, U+90FD, U+91CD, U+91CF, U+91D1, U+958B, U+95A3, U+9650, U+9678, U+96C6, U+983C, U+9A13, U+9AD8, U+FF01-FF5E, U+FFE0-FFE6; }
@@ -729,6 +735,9 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .about-portrait { position: relative; aspect-ratio: 3 / 4; }
 /* v3.1 — same dim-at-rest treatment as the gallery tiles (duotone layer stays);
    hover restores the photograph. */
+/* P5: the portrait's picture (216 KB, below the fold) is set by app.js when it nears the screen (data-bg-src); with
+   no script, the noscript image inside it fills the same box */
+.about-portrait .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .about-portrait .media { width: 100%; height: 100%; background-size: cover; background-position: center;
   filter: brightness(.58) saturate(.45) contrast(1.05); /* v3.1f: rest grade one notch deeper for the black floor */
   transition: filter .45s var(--ease-out); }
@@ -881,6 +890,9 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 /* v3.1 — photos join the world: dim-at-rest (sunk into the noir frame),
    full-on-demand (hover/keyboard focus lifts the filter entirely; the lightbox
    is the full-color payoff). Transition covered by the reduced-motion kill-switch. */
+/* P5: the placeholder is a lazy image inside .media (the browser asks for it only as the gallery nears); app.js gives
+   it the sharper tile's address when the shot nears the screen */
+.shot .media img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .shot .media { position: absolute; inset: 0; background-size: cover; background-position: center;
   filter: brightness(.58) saturate(.45) contrast(1.05); /* v3.1f: rest grade one notch deeper for the black floor */
   transition: transform .9s cubic-bezier(0.22,1,0.36,1), filter .45s var(--ease-out); transform: scale(1.04); }
@@ -1166,6 +1178,18 @@ section[id] { scroll-margin-top: clamp(64px, 10vh, 96px); }
   padding-top: max(18px, env(safe-area-inset-top)); }
 .nav.scrolled { padding-top: max(14px, env(safe-area-inset-top)); }
 .deck-toggle { bottom: calc(22px + env(safe-area-inset-bottom)); left: calc(22px + env(safe-area-inset-left)); }
+/* P6: the pause control for the scene's motion, beside the deck's button and in its style (a fixed square, the same
+   line, panel and glow). Pressed = paused: the bars give way to the play mark. */
+.motion-toggle { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom)); left: calc(70px + env(safe-area-inset-left));
+  z-index: var(--z-deck); width: 42px; height: 42px; border: 1px solid var(--line-2); background: var(--panel-solid);
+  backdrop-filter: blur(8px); display: grid; place-items: center; cursor: none; transition: .25s; }
+.motion-toggle[hidden] { display: none; }
+.motion-toggle:hover, .motion-toggle:focus-visible { border-color: var(--cyan); box-shadow: var(--glow-signal); }
+.motion-toggle svg { width: 18px; height: 18px; stroke: var(--cyan); }
+.motion-toggle .motion-play, .motion-toggle[aria-pressed="true"] .motion-pause { display: none; }
+.motion-toggle[aria-pressed="true"] .motion-play { display: inline; }
+@media (hover: none), (pointer: coarse) { .motion-toggle { width: 44px; height: 44px; cursor: auto; } }
+@media print { .motion-toggle { display: none !important; } }
 .deck { bottom: calc(74px + env(safe-area-inset-bottom)); left: calc(22px + env(safe-area-inset-left)); }
 .mobile-menu { padding-bottom: max(clamp(20px, 6vw, 40px), env(safe-area-inset-bottom)); }
 

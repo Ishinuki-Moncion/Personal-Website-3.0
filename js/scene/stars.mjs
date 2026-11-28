@@ -42,7 +42,7 @@ function bake(t, n, group) {
   return { pos, col, aux };
 }
 
-const GLSL_SKY = /* glsl */`
+export const GLSL_SKY = /* glsl */`   // E2: the Moon (moon.mjs) is drawn through the same frame and masks
   uniform mat3 uR; uniform mat4 uP; uniform vec2 uRes; uniform vec4 uDisc; uniform float uHorizon, uReveal;
   // TRIAL (the stars answer the camera's travel): uMove = how far forward the camera has gone, as a share of a
   // star's distance from the vanishing point; uVP = the floor's vanishing point (ndc), where the camera is heading
@@ -219,8 +219,23 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
     };
   }
 
+  /** E2 (the Moon): an equatorial direction on screen (css px, y down) through the frame the shader uses; size: its
+      drawn size as the stars' nearness reads it (0: the farthest). open: on screen, off the opaque disc, above the floor. */
+  function screenOfDir(x, y, z, size = 0) {
+    tv.set(x, y, z).applyMatrix3(R);
+    t4.set(tv.x, tv.y, tv.z, 0).applyMatrix4(P);
+    if (t4.w <= 0) return { x: null, y: null, front: false, open: false };
+    const near = 0.25 + 0.75 * Math.min(1, Math.max(0, (size - 2.2) / 4.8)), k = 1 + U.uMove.value * near, vp = U.uVP.value;
+    const sx = ((vp.x + (t4.x / t4.w - vp.x) * k) * 0.5 + 0.5) * L.w, sy = (0.5 - (vp.y + (t4.y / t4.w - vp.y) * k) * 0.5) * L.h;
+    const dk = U.uDisc.value, dpr = L.dpr;
+    const open = sx >= 0 && sx <= L.w && sy >= 0 && sy <= L.h
+      && !(dk.w > 0.5 && Math.hypot(sx - dk.x / dpr, (L.h - sy) - dk.y / dpr) < dk.z / dpr)
+      && (L.h - sy) * dpr >= U.uHorizon.value;
+    return { x: +sx.toFixed(2), y: +sy.toFixed(2), front: true, open };
+  }
+
   return {
-    mesh, U, resize, setDisc, setHorizon, update, loadRest, debug,
+    mesh, U, resize, setDisc, setHorizon, update, loadRest, debug, screenOfDir,
     /** TRIAL: g, the camera's forward travel as the stars see it; vx, vy, the floor's vanishing point in ndc. */
     setMove(g, vx, vy) { U.uMove.value = g; U.uVP.value.set(vx, vy); },
     get count() { return count; },

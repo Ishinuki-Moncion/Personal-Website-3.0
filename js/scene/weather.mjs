@@ -85,6 +85,13 @@ vec3 encode(vec3 c) {               // roll hot values off by the brightest chan
   c = m > 1e-6 ? c * ((1.0 - exp(-m)) / m) : c;
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
+// The ring's hot line: a Gaussian across it, sigma^2 = 0.7 device px^2. GP1 (glow.mjs): the glow's source draws it
+// wide px^2 wider with the same light, so a coarser target cannot alias it; the backdrop passes 0.
+vec3 ringCore(float dpx, float wide) { return mix(CYAN, HOT, 0.85) * exp(-dpx * dpx / (1.4 + wide)) * 3.2 * sqrt(1.4 / (1.4 + wide)); }
+// its uneven strength round the disc (u: the unit direction from the disc's centre), and F1a, the sun: the ring
+// brightens on the sun's side by at most a quarter, and is never dimmer than before anywhere
+float ringSide(vec2 u) { return 0.72 + 0.28 * dot(u, normalize(vec2(0.55, 0.83))); }
+float ringSun(vec2 u) { return 1.0 + 0.25 * max(0.0, dot(u, uSunQ.xy)) * uSunQ.z; }
 // screen distance from the disc centre in disc radii
 float discDist(vec2 nd) { return length(vec2((nd.x - uGlobeS.x) * uAspect, nd.y - uGlobeS.y)) / uGlobeSR; }
 // TRIAL T2, the middle sections' light (?light=a|b|c, LIGHTS below): with the Earth away, a dusk of the owner's Tokyo Bay
@@ -171,6 +178,19 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         }
         return acc;
       }
+      #ifdef GLOW
+      // GP1 (glow.mjs): the glow's source: the ring's hot line and the pure ring's amber point, linear, nothing else
+      uniform float uGlowPx, uGlowGain;
+      void main() {
+        vec2 q = vec2((vNdc.x - uGlobeS.x) * uAspect, vNdc.y - uGlobeS.y) / uGlobeSR;
+        float pxR = uGlobeSR * uRes.y * 0.5, r = length(q), wide = uGlowPx * uGlowPx;
+        vec2 u = q / max(r, 1e-4);
+        vec3 g = ringCore((r - 1.0) * pxR - uRimMode.z, wide) * ringSide(u) * uRim * ringSun(u);
+        float dt = length(q - uTokyoQ) * pxR;
+        g += AMBERHOT * exp(-dt * dt / (2.6 + wide)) * 4.0 * (2.6 / (2.6 + wide)) * uTokyoK * uRimMode.y;
+        fragColor = vec4(g * uGlowGain, 1.0);
+      }
+      #else
       void main() {
         vec2 n = vNdc;
         float dyH = n.y - uShift;
@@ -293,14 +313,13 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         // a steeper inside edge once the Earth is inside, so it never lands on the amber limb dots (cyan over
         // amber would add up to white)
         float dpx = (r - 1.0) * pxR - uRimMode.z;
-        float side = 0.72 + 0.28 * dot(q / max(r, 1e-4), normalize(vec2(0.55, 0.83)));
-        vec3 rc = mix(CYAN, HOT, 0.85) * exp(-dpx * dpx / 1.4) * 3.2;
+        float side = ringSide(q / max(r, 1e-4));
+        vec3 rc = ringCore(dpx, 0.0);
         rc += CYAN * (dpx > 0.0 ? exp(-dpx / 5.0) : exp(dpx / mix(0.9, 2.2, uRimMode.x))) * 0.9;
         float out1 = max(r - 1.0, 0.0);
         rc += CYAN * (0.10 * exp(-out1 * 8.0) + 0.016 * exp(-out1 * 2.2) + 0.002 * exp(-out1 * 0.8)) * uHaze * step(1.0, r);
         rc += CYAN * 0.10 * pow(clamp(r, 0.0, 1.0), 14.0) * cover * uRimMode.x;
-        // F1a, the sun: the ring brightens on the sun's side by at most a quarter, and is never dimmer than before anywhere
-        float sunLift = 1.0 + 0.25 * max(0.0, dot(q / max(r, 1e-4), uSunQ.xy)) * uSunQ.z;
+        float sunLift = ringSun(q / max(r, 1e-4));
         col += rc * side * uRim * sunLift;
         float dt = length(q - uTokyoQ) * pxR;
         col += (AMBERHOT * exp(-dt * dt / 2.6) * 4.0 + AMBER * (exp(-dt / 6.0) * 0.45 + exp(-dt / 30.0) * 0.035 * uHaze)) * uTokyoK * uRimMode.y;
@@ -311,7 +330,8 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         outc += base * (1.0 - outc);
         outc += (hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;   // dither the gradients
         fragColor = vec4(outc, 1.0);
-      }`,
+      }
+      #endif`,
   });
   add(new THREE.PlaneGeometry(2, 2), backdropMat, 0);
 
@@ -580,6 +600,13 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     return { variant: lightKey, lit: U.uLit.value, away: +U.uAway.value.toFixed(4), sky: L?.sky ?? null, band: L?.band ?? null,
       k: U.uLightK.value.toArray().map(v => +v.toFixed(4)), bandW: U.uBandW.value, glow: AWAY_GLOW, rain: AWAY_RAIN };
   }
+  /** GV4, the speed governor's last saving: this share of the streaks, the ripples and the splashes. Their seeds are
+      random, so the first share of each is an even thinning of the whole. */
+  function setDensity(k) {
+    const s = Math.max(0.1, Math.min(1, k));
+    streakGeo.instanceCount = Math.max(1, Math.round(nStreaks * s));
+    rippleGeo.instanceCount = splashGeo.instanceCount = Math.max(1, Math.round(nRipples * s));
+  }
   function setRing(solid, rim, outPx) { U.uSolid.value = solid; U.uRim.value = rim; U.uRimMode.value.set(solid, solid, outPx); }
 
   // ---------------------------------------------------------------- clock: the wind leans, with slow gusts
@@ -593,5 +620,5 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     U.uTime.value = time;
   }
 
-  return { meshes, U, streaks: nStreaks, ripples: nRipples, place, setTokyo, setRing, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
+  return { meshes, U, streaks: nStreaks, ripples: nRipples, setDensity, drawn: () => ({ streaks: streakGeo.instanceCount, ripples: rippleGeo.instanceCount }), place, setTokyo, setRing, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
 }

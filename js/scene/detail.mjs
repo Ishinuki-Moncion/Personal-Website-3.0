@@ -55,6 +55,54 @@ export async function loadDetail() {
   return { land05, japan, coastW, coastJ, lights, lightsW, lightsJ };
 }
 
+/** GP1: an image's pixels as { data (RGBA bytes), width, height }, or null where a canvas cannot be read. */
+export function pixelsOf(img) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height);
+    return { data: d.data, width: d.width, height: d.height };
+  } catch { return null; }
+}
+
+/** GP1 (glow.mjs): the fine dots that the night-light images can light at all, as arrays of their own (pos, aux, geo,
+    count): the glow's source draws these alone, a small share of the land's dots, instead of running every dot
+    through its shader a second time. A dot is kept if any texel a bilinear read at its place could touch (the 3 x 3
+    round the nearest one) is lit, in the image the dot shader reads there (the Japan image inside its box, else
+    the world's): never fewer than the shader lights. world, japan: { data (RGBA bytes), width, height }. */
+export function buildLitDots(dots, world, japan) {
+  const lit = (im, u, v, wrap) => {
+    const x = Math.floor(u * im.width), y = Math.floor(v * im.height);
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = Math.min(im.height - 1, Math.max(0, y + dy));
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = wrap ? ((x + dx) % im.width + im.width) % im.width : Math.min(im.width - 1, Math.max(0, x + dx));
+        if (im.data[(yy * im.width + xx) * 4] > 0) return true;
+      }
+    }
+    return false;
+  };
+  const keep = new Uint32Array(dots.count);
+  let n = 0;
+  for (let i = 0; i < dots.count; i++) {
+    const u = dots.geo[i * 2], v = dots.geo[i * 2 + 1];
+    const ju = (u * 360 - 302) / 24, jv = (v * 180 - 44) / 22;   // the Japan image's box, as the dot shader maps it
+    const inJ = ju >= 0 && ju <= 1 && jv >= 0 && jv <= 1;
+    /* at the box's edge the shader's choice of image can differ by a rounding: keep the dot if either lights it */
+    const edge = Math.min(Math.abs(ju), Math.abs(ju - 1), Math.abs(jv), Math.abs(jv - 1)) < 0.01;
+    if ((inJ || edge) && lit(japan, Math.min(1, Math.max(0, ju)), Math.min(1, Math.max(0, jv)), false)) keep[n++] = i;
+    else if ((!inJ || edge) && lit(world, u, v, true)) keep[n++] = i;
+  }
+  const pos = new Float32Array(n * 4), aux = new Float32Array(n * 3), geo = new Float32Array(n * 2);
+  for (let k = 0; k < n; k++) {
+    const i = keep[k];
+    pos.set(dots.pos.subarray(i * 4, i * 4 + 4), k * 4); aux.set(dots.aux.subarray(i * 3, i * 3 + 3), k * 3); geo.set(dots.geo.subarray(i * 2, i * 2 + 2), k * 2);
+  }
+  return { pos, aux, geo, count: n, of: dots.count };
+}
+
 /** A slicer: resolves at once while the slice has time left, otherwise after yielding to the page. */
 export function slicer(budgetMs = 6) {
   let t0 = performance.now();

@@ -232,7 +232,9 @@
       const t = document.createElement('button');
       // 140px derivatives — the strip used to decode the multi-MB originals
       t.className = 'lb-thumb';
-      t.style.backgroundImage = `url("${src.replace('images/', 'images/thumbs/')}")`;
+      /* P5: the strip is hidden until the lightbox opens, yet a background set here was fetched at start-up
+         (twelve pictures in the page's first moments): the address waits in data-bg and fillStrip() sets it */
+      t.dataset.bg = src.replace('images/', 'images/thumbs/');
       t.setAttribute('data-cursor', 'VIEW');
       t.setAttribute('aria-label', 'Show photograph ' + (i + 1));
       t.addEventListener('click', () => show(i));
@@ -241,26 +243,44 @@
   }
   buildStrip();
   const thumbs = strip ? [...strip.children] : [];
+  let stripFilled = false;
+  function fillStrip() {
+    if (stripFilled) return;
+    stripFilled = true;
+    thumbs.forEach(t => { if (t.dataset.bg) t.style.backgroundImage = `url("${t.dataset.bg}")`; });
+    /* P5: the lightbox's captions carry Japanese the page has not shown yet; on the English page that is the first
+       need of the full Japanese face (the first view has a 5 KB face of its own): ask for it now, as the lightbox
+       opens, so the caption does not wait on it */
+    try { document.fonts.load("400 1em 'M PLUS Rounded 1c'", '\u30b3\u30c7'); } catch { /* no font loading API: the caption asks for it itself */ }
+  }
 
-  /* Image strategy: inline styles ship 140px thumbs as instant placeholders;
-     the 640px tile swaps in when a shot nears the viewport; only the lightbox
-     ever touches the full-size originals. */
+  /* Image strategy: each shot carries a 140px thumb as a lazy image (P5: until
+     the gallery nears, the browser does not ask for it; as inline backgrounds
+     the twelve were fetched in the page's first moments); the 640px tile swaps
+     in when a shot nears the viewport (the image keeps showing the thumb until
+     the tile has arrived); only the lightbox ever touches the full-size originals. */
   shots.forEach((s, i) => {
     const t = s.getAttribute('data-title');
     s.setAttribute('aria-label', 'View photograph ' + (i + 1) + (t ? ' — ' + t : '') + ' full screen');
   });
   const upgradeTile = s => {
     const m = s.querySelector('.media'), src = s.getAttribute('data-src');
-    if (m && src) m.style.backgroundImage = `url("${src.replace('images/', 'images/tiles/')}")`;
+    if (!m || !src) return;
+    const tile = src.replace('images/', 'images/tiles/'), img = m.querySelector('img');
+    if (img) { img.loading = 'eager'; img.src = tile; } else m.style.backgroundImage = `url("${tile}")`;
   };
   // rAF + rect check, NOT IntersectionObserver — same reasoning as effects.js
   // (IO misbehaves in scaled/preview iframes). Self-prunes to zero work.
-  const pendingTiles = [...shots];
+  /* P5: a picture that is below the fold when the page opens and is not a small placeholder (the About portrait,
+     216 KB) carries its address in data-bg-src and is asked for here, a screen ahead of the scroll: on a slow
+     connection it no longer takes the line from the fonts and scripts of the first view. */
+  const pendingTiles = [...shots, ...$$('[data-bg-src]')];
   function checkTiles() {
     for (let i = pendingTiles.length - 1; i >= 0; i--) {
-      const r = pendingTiles[i].getBoundingClientRect();
-      if (r.top < innerHeight + 400 && r.bottom > -400) {
-        upgradeTile(pendingTiles[i]);
+      const el = pendingTiles[i], bg = el.getAttribute('data-bg-src');
+      const r = el.getBoundingClientRect(), ahead = bg ? innerHeight : 400;
+      if (r.top < innerHeight + ahead && r.bottom > -ahead) {
+        if (bg) el.style.backgroundImage = `url("${bg}")`; else upgradeTile(el);
         pendingTiles.splice(i, 1);
       }
     }
@@ -337,6 +357,7 @@
   }
 
   function show(i) {
+    fillStrip();   // P5: the strip's pictures, the first time anything is shown
     lbIndex = (i + sources.length) % sources.length;
     if (lbImg) {
       lbImg.classList.add('swapping');

@@ -10,7 +10,7 @@
    with the draw set, fades out between zoom 1.6 and 2.6 (the Japan and Tokyo levels are clear) and toward the poles
    from 60 to 72 degrees (the source mirrors its polar data there). On a small Earth (the phone) the outer line goes. */
 import * as THREE from 'three';
-import { GLSL_GLOBE } from './globe.mjs?v=7';
+import { GLSL_GLOBE } from './globe.mjs?v=8';
 
 const FW = 1024, FH = 512;          // the working field (the trial's r4 look was tuned at this size)
 const ZOOM_IN = 1.6, ZOOM_OUT = 2.6;
@@ -138,12 +138,14 @@ export async function createClouds({ globe, data }) {
   globe.earth.add(mesh);
 
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let on = true;   // GV4: the speed governor can take the lines out
   return {
     mesh,
     update() {
       U.uZoomK.value = 1 - smooth(ZOOM_IN, ZOOM_OUT, globe.zoom());
-      mesh.visible = U.uZoomK.value > 0.002;
+      mesh.visible = on && U.uZoomK.value > 0.002;
     },
+    setOn(v) { on = v; mesh.visible = on && U.uZoomK.value > 0.002; },
     /** lines: how many iso-lines are drawn now (0 when the layer is faded out). */
     lines: () => (!mesh.visible ? 0 : (U.uObjPx.value / U.uDpr.value > 150 ? 3 : 2)),
     zoomK: () => U.uZoomK.value,

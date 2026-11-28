@@ -15,7 +15,7 @@
    along the oval and the curtain breathes (tens of seconds); under reduced motion the clock is not advanced.
    One mesh, one draw call; update() writes three numbers, no allocation. */
 import * as THREE from 'three';
-import { GLSL_GLOBE } from './globe.mjs?v=7';
+import { GLSL_GLOBE } from './globe.mjs?v=8';
 import { OVAL_R, OVAL_SHIFT, DARK_FULL, DARK_GONE, poleVec, ovalFrame, ovalPoint, darkness } from './aurora-math.mjs?v=1';
 
 const SEG = 720;                       // segments round each oval
@@ -159,6 +159,10 @@ export function createAurora({ globe, still = false }) {
         col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), uDesat);   // kept low in saturation for this scene
         k *= vDark * vSide * along * breath * uGain;
         vec3 c = col * k * smallK * uReveal * vRev * uZoomK;
+        #ifdef GLOW
+        gl_FragColor = vec4(c * globeK() * uGlowGain, 1.0);   // GP1 (glow.mjs): its light alone, linear
+        return;
+        #endif
         gl_FragColor = vec4(toSRGB(tonemap(c)) * globeK(), 1.0);
       }`,
     transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,

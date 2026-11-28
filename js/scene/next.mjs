@@ -33,13 +33,14 @@
 import * as THREE from 'three';
 import { classifyTier } from '../quality-policy.mjs?v=5';
 import { composition, isPhone, pixelRatioFor, readHeroAnchors, PIXEL_BUDGET, STAGE } from './layout.mjs?v=1';
-import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=7';
-import { createStars } from './stars.mjs?v=1';
-import { createWeather, LIGHTS, LIGHT_FEATHER } from './weather.mjs?v=2';
-import { createEye } from './eye.mjs?v=6';
+import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=8';
+import { createStars } from './stars.mjs?v=2';
+import { createWeather, LIGHTS, LIGHT_FEATHER } from './weather.mjs?v=3';
+import { createEye } from './eye.mjs?v=7';
 import { createOverlay } from './overlay.mjs?v=2';
-import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=6';
+import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=7';
 import { PHOTO_PLACES } from './data/places.mjs?v=2';
+import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';   // M3
 
 const scriptStart = performance.now();
 
@@ -50,11 +51,18 @@ const scriptStart = performance.now();
    phone counts at 1.5x; lite = fewer dots and streaks, no beam, 1x. Every tier also obeys the pixel budget. */
 /* F1a: detail = the Earth's detail loaded after the first view (detail.mjs): 'desktop' the 0.5-degree world, 'phone'
    a 1-degree world; both with the Japan tile, the coasts and the night-light images. The lite tier loads none. */
+/* GP1: glow = the glow pass's profile (glow.mjs GLOW_PROFILES); the lite tier has none.
+   GV4: ladder = what the speed governor may take away when frames drop, in this order, one step at a time. */
+const LADDER = ['resolution', 'glow', 'dots', 'clouds', 'rain'];
 const PROFILES = {
-  high: { candidates: 60000, restStars: 2564, streaks: 6000, ripples: 160, dprCap: 2, beam: true, detail: 'desktop' },
-  'mobile-rich': { candidates: 22000, restStars: 632, streaks: 2400, ripples: 64, dprCap: 1.5, beam: true, detail: 'phone' },
-  lite: { candidates: 12000, restStars: 0, streaks: 1200, ripples: 48, dprCap: 1, beam: false, detail: null },
+  high: { candidates: 60000, restStars: 2564, streaks: 6000, ripples: 160, dprCap: 2, beam: true, detail: 'desktop', glow: 'desktop', ladder: LADDER },
+  'mobile-rich': { candidates: 22000, restStars: 632, streaks: 2400, ripples: 64, dprCap: 1.5, beam: true, detail: 'phone', glow: 'phone', ladder: LADDER },
+  lite: { candidates: 12000, restStars: 0, streaks: 1200, ripples: 48, dprCap: 1, beam: false, detail: null, glow: null, ladder: ['rain'] },
 };
+/* GV4: what each step saves. The resolution: three quarters of the pixel ratio (never under 0.75 of a css px). The glow:
+   its source and blur redrawn every second frame. The dots: 65% of the fine set (GitHub's globe: 0.65). The clouds:
+   the contour lines out. The rain: half the streaks, ripples and splashes. */
+const GOV = { dprK: 0.75, dprMin: 0.75, glowEvery: 2, dots: 0.65, rain: 0.5 };
 const FOOT_DIM = 0.3;    // the land outside the eye's footprint dims by this much at most (not on lite)
 const ARRIVED_KEY = 'scene.next.arrived';
 const RING_IN = 0.45;    // s: the ring comes up from the first frame
@@ -65,7 +73,10 @@ const RIM = 0.8;         // the ring's strength (the study's default)
 /* The amount is the owner's (2026-11-27): 3.5 and 2.5 degrees "feels too little"; he chose three times that on a real screen. */
 const FOLLOW_YAW = 10.5;     // degrees of turn (left-right) at orbit with the cursor half a viewport from the Earth's centre
 const FOLLOW_PITCH = 7.5;    // degrees of tilt (up-down) at orbit, the same way; both are divided by the zoom below orbit
-const FOLLOW_RATE = 3;       // 1/s: how fast it eases after the cursor, the floor's lean (LEAN_RATE)
+/* M3: the follow and the floor's lean are critically damped springs (spring.mjs): the Earth starts after the cursor
+   gently and turns round without a corner, and it is nine tenths of the way after 0.78 s, as the lerp it replaces
+   (rate 3 a second) was after 0.77 s. One frequency for both, so the Earth and the floor answer the pointer together. */
+const FOLLOW_W = 5;          // 1/s: the spring's natural frequency, the floor's lean too (LEAN_W)
 const FOLLOW_EPS = 1e-4;     // degrees: nearer its target than this it lands on it exactly, so the scene comes to rest
 const FOLLOW_BLEND_S = 0.6;  // s: it fades out under a drag and back in after the drag's take-over, over this long
 
@@ -74,7 +85,17 @@ export function mountScene({ probe = null } = {}) {
   if (!mount) throw new Error('#scene-root is missing');
   const query = new URLSearchParams(location.search);
   const sceneDebug = query.get('sceneDebug') === '1';
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* P6 >>> the pause control (index.html .motion-toggle): the scene's motion can be paused and played, kept for the
+     tab in sessionStorage['scene.motion'] ('paused' | 'play'). A visitor who prefers reduced motion gets the still
+     scene by default, as before; pressing play is their own choice for this tab (the page loads again with the
+     running scene). Paused, the scene draws a frame only when the page itself changes it (a scroll, a resize, a
+     level button, something that has just loaded): nothing moves by itself. */
+  const MOTION_KEY = 'scene.motion';
+  let motionAsk = null;
+  try { motionAsk = sessionStorage.getItem(MOTION_KEY); } catch { /* privacy modes: nothing is kept */ }
+  const systemReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = systemReduced && motionAsk !== 'play';
+  /* <<< P6 */
   const coarse = matchMedia('(hover: none), (pointer: coarse)').matches;
   const small = matchMedia('(max-width: 760px)').matches;
   const tier = classifyTier({
@@ -138,6 +159,62 @@ export function mountScene({ probe = null } = {}) {
   } catch { /* privacy modes: the address alone chooses */ }
   let aurora = null;
   const auroraState = { state: 'off' };
+  /* GP1 >>> the glow pass (glow.mjs): selective bloom over the ring's hot line, the city lights, the aurora, Tokyo's
+     point and the arc. On by default, loaded after the first frame on the tiers that load the detail (never on lite)
+     and faded in over GLOW_IN_S. ?glow=0 turns it off for the tab (sessionStorage['scene.glow'] = '0'; ?glow=1 on). Under
+     ?sceneDebug=1: glowTone=neutral|aces, glowK=<strength>, glowSpread=<0..1.5>, glowGain=ring:1,city:2 (comparing). */
+  const GLOW_KEY = 'scene.glow', GLOW_DEFAULT = true, GLOW_IN_S = 0.8;
+  let glowWanted = query.get('glow') === '1' || (GLOW_DEFAULT && query.get('glow') !== '0');
+  try {
+    const asked = query.get('glow');
+    if (asked === '0' || asked === '1') sessionStorage.setItem(GLOW_KEY, asked);
+    const kept = sessionStorage.getItem(GLOW_KEY);
+    glowWanted = kept === '1' || (GLOW_DEFAULT && kept !== '0');
+  } catch { /* privacy modes: the address alone chooses */ }
+  let glow = null, glowK = 0;
+  const glowState = { state: 'off' };
+  /* <<< GP1 */
+  /* E2 >>> the Moon (moon.mjs, moon-math.mjs): where it really stands among the stars, lit as it really is; loaded
+     after the first frame on the tiers that load the detail (never on lite). ?moon=0 turns it off for the tab
+     (sessionStorage['scene.moon'] = '0'; ?moon=1 back on). A failure to load leaves the sky as it was, silently. */
+  const MOON_KEY = 'scene.moon';
+  let moonOff = query.get('moon') === '0';
+  try {
+    const asked = query.get('moon');
+    if (asked === '0' || asked === '1') sessionStorage.setItem(MOON_KEY, asked);
+    moonOff = sessionStorage.getItem(MOON_KEY) === '0';
+  } catch { /* privacy modes: the address alone chooses */ }
+  let moon = null;
+  const moonState = { state: 'off' };
+  /* <<< E2 */
+  /* GV4 >>> the live speed governor (governor.mjs, pure and unit tested): it watches the frames this visitor's device
+     really draws and, when they drop under 50 a second for two and a half seconds, takes one thing away (the tier's
+     ladder, above); it gives it back only after ten good seconds, and settles after two reversals. Loaded after the
+     first frame; never under reduced motion (one still frame has no rate). ?govern=0 turns it off for the tab
+     (sessionStorage['scene.govern'] = '0'; ?govern=1 on). Under ?sceneDebug=1 it is OFF unless ?govern=1 is given:
+     the tests read sizes and counts that a step of the governor would change on a busy machine. */
+  const GOVERN_KEY = 'scene.govern';
+  let governWanted = sceneDebug ? query.get('govern') === '1' : query.get('govern') !== '0';
+  try {
+    const asked = query.get('govern');
+    if (asked === '0' || asked === '1') sessionStorage.setItem(GOVERN_KEY, asked);
+    const kept = sessionStorage.getItem(GOVERN_KEY);
+    governWanted = sceneDebug ? kept === '1' : kept !== '0';
+  } catch { /* privacy modes: the address alone chooses */ }
+  let governor = null, govLevel = 0, govFed = false, govDprK = 1, govCloudsOff = false;
+  const ladder = still ? [] : profile.ladder;
+  /** Put the scene at a level of the ladder: everything up to it taken away, everything past it given back. */
+  function applyGovernor(level) {
+    govLevel = level;
+    const taken = name => { const i = ladder.indexOf(name); return i >= 0 && level > i; };
+    const dprK = taken('resolution') ? GOV.dprK : 1;
+    if (dprK !== govDprK) { govDprK = dprK; needsLayout = true; }
+    glow?.setEvery(taken('glow') ? GOV.glowEvery : 1);
+    globe.setDensity(taken('dots') ? GOV.dots : 1);
+    govCloudsOff = taken('clouds'); clouds?.setOn(!govCloudsOff);
+    weather.setDensity(taken('rain') ? GOV.rain : 1);
+  }
+  /* <<< GV4 */
   const eye =createEye({ globe, detail: tier !== 'lite' });   // lite: a point and its label
   globe.root.add(eye.mesh);
   const veil = createVeil(light && LIGHTS[light].feather !== false ? { feather: LIGHT_FEATHER } : {});   // step 2: copy always wins (story.mjs); T2: softer edges when lit
@@ -174,6 +251,10 @@ export function mountScene({ probe = null } = {}) {
     globe.setStandIn(map ? japanA * stage.k : 0);
   }
   const mapFade = () => (map ? map.fade() : 0);
+  /* P6b: paused, a level is never left half-drawn. The Japan map draws itself in (its ink, then its plate and its
+     names) on the frame loop, and paused there is no loop: asked for while paused, it showed blank paper. So while
+     paused the map at the Japan level is given its finished state before the frame is drawn. */
+  const settleLevel = () => { if (paused && map && story.viewLevel() === 'japan') map.finish(); };
   const drawSets = {
     globe: { set(a) { drawA = a; applyDraw(); } },
     japan: { set(a) { japanA = a; applyDraw(); } },
@@ -191,7 +272,8 @@ export function mountScene({ probe = null } = {}) {
     onLevel(level) { controls?.setLevel(level); },
     onArrive({ level, cause, section }) {
       arrivals.push(`${section}:${level}:${cause}`); if (arrivals.length > 20) arrivals.shift();
-      if (still) redraw();
+      settleLevel();                   // P6b: paused, the level arrived at is shown finished
+      if (still || paused) redraw();   // P6: paused, a cut (a level button, the take-over lapsing) is drawn at once
     },
   });
   /* effects.js leaves the page's boxed state word to the scene, and the scene announces nothing: the journey
@@ -306,7 +388,7 @@ export function mountScene({ probe = null } = {}) {
        centre). It is one moving band: its laid-out box, read back from the painted one at this scroll position. */
     stage.moving = [];
     for (const el of main.querySelectorAll('[data-parallax]')) {
-      const k = reduced ? 0 : parseFloat(el.getAttribute('data-parallax')) || 0.1, hgt = el.offsetHeight;
+      const k = systemReduced ? 0 : parseFloat(el.getAttribute('data-parallax')) || 0.1, hgt = el.offsetHeight;   // the page's own motion follows the system's preference, whatever the scene was asked
       if (hgt < 2) continue;
       /* its laid-out place from the offsets, which no transform moves (the drift may not have been applied yet:
          effects.js writes it on the first scroll, a scroll timeline once it has resolved) */
@@ -358,7 +440,7 @@ export function mountScene({ probe = null } = {}) {
   function presence() {
     const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - PRES.t) / 1000));
     PRES.t = now;
-    PRES.y = still ? scrollY : PRES.y + (scrollY - PRES.y) * (1 - Math.exp(-dt * EXIT_RATE));
+    PRES.y = still || paused ? scrollY : PRES.y + (scrollY - PRES.y) * (1 - Math.exp(-dt * EXIT_RATE));   // P6: paused, it is where the scroll puts it
     if (Math.abs(scrollY - PRES.y) < 0.5) PRES.y = scrollY;
     /* the scroll it takes to leave: a little less than the distance it has to go, so it stays ahead of the page */
     const span = Math.max(0.35 * H, (comp.cy + comp.r * (1 + EXIT_GROW) + 0.06 * H) / EXIT_LEAD);
@@ -373,7 +455,7 @@ export function mountScene({ probe = null } = {}) {
   /* Reduced motion: the still frame is drawn again when the strength changes */
   let stageQueued = false;
   function stageScrolled() {
-    if (!still) return;
+    if (!still && !paused) return;
     stage.y = scrollY;
     if (!started || stageQueued || lost) return;
     stageQueued = true;
@@ -382,13 +464,15 @@ export function mountScene({ probe = null } = {}) {
 
   function layout() {
     const w = innerWidth, h = innerHeight;
-    const dpr = pixelRatioFor(w, h, profile.dprCap);
+    const base = pixelRatioFor(w, h, profile.dprCap);
+    const dpr = govDprK < 1 ? Math.min(base, Math.max(GOV.dprMin, base * govDprK)) : base;   // GV4: the governor's resolution step
     const svh = svhProbe.getBoundingClientRect().height || h;
     comp = composition(w, h, isPhone(w, h) ? readHeroAnchors() : null, { stage: stageOn, svh });
     measureStage();
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h);
     renderer.getDrawingBufferSize(buffer);
+    glow?.resize(buffer.x, buffer.y);   // GP1
     globe.resize({ w, h, cx: comp.cx, cy: comp.cy, r: comp.r, dpr });
     globe.U.uRes.value.copy(buffer);
     stars.resize(w, h, dpr, comp.cx, comp.cy);
@@ -447,7 +531,7 @@ export function mountScene({ probe = null } = {}) {
                     a 1440 px screen, the far ground less, the globe not at all, the stars never. Mouse and pen only.
      Timed by the clock, not by scene steps (those are capped at 50 ms a frame, which is what made the stars' fade
      crawl on a slow renderer). Off under reduced motion; ?motion=0 turns it off for comparison. */
-  const SCROLL_M = 0.007, PUSH_M = 2.6, LEAN_M = 0.085, GROUND_K = 0.12, PAY_RATE = 5, LEAN_RATE = 3;
+  const SCROLL_M = 0.007, PUSH_M = 2.6, LEAN_M = 0.085, GROUND_K = 0.12, PAY_RATE = 5, LEAN_W = FOLLOW_W;
   /* TRIAL (the owner, 2026-11-26: "Should the stars and the background galaxy move in the same direction as the
      floor. backwards and forwards? have that space movement feeling"). The stars become the farthest layer of the
      same camera move: going forward (down a level, down the page) they spread from the floor's vanishing point,
@@ -459,7 +543,7 @@ export function mountScene({ probe = null } = {}) {
      pointer, never the Earth's turning. ?skymove=0 turns it off; ?skymove=2 doubles it, to judge the amount. */
   const SKY_PUSH = 0.09, SKY_SCROLL = 0.005, SKY_SCROLL_MAX = 0.3;
   const motionOn = !still && query.get('motion') !== '0';
-  const M = { lean: 0, ptr: 0, travel: 0, owed: 0, vel: 0, lastY: scrollY, lastLz: 0, t: performance.now(), sky: 0, skyM: 0, skyMOwed: 0, skyLz: 0, skyLzOwed: 0 };
+  const M = { lean: 0, leanS: spring(0), ptr: 0, travel: 0, owed: 0, vel: 0, lastY: scrollY, lastLz: 0, t: performance.now(), sky: 0, skyM: 0, skyMOwed: 0, skyLz: 0, skyLzOwed: 0 };
   const skyK = motionOn ? Math.max(0, Math.min(4, Number(query.get('skymove') ?? 1) || 0)) : 0;
   if (motionOn) {
     addEventListener('pointermove', e => {
@@ -467,7 +551,7 @@ export function mountScene({ probe = null } = {}) {
     }, { passive: true });
   }
   function motion() {
-    if (!motionOn) return;
+    if (!motionOn || paused) return;
     const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - M.t) / 1000));
     M.t = now;
     const y = scrollY, lz = Math.log(globe.zoom());
@@ -486,8 +570,8 @@ export function mountScene({ probe = null } = {}) {
     stars.setMove(M.sky, 0, weather.U.uShift.value);
     M.vel = dt > 0 ? pay / dt : 0;
     const lean = M.ptr * LEAN_M;
-    M.lean += (lean - M.lean) * (1 - Math.exp(-dt * LEAN_RATE));
-    if (Math.abs(lean - M.lean) < 1e-4) M.lean = lean;
+    springStep(M.leanS, lean, LEAN_W, dt); springLand(M.leanS, lean, 1e-4, LEAN_W);   // M3: lands exactly, so the scene comes to rest
+    M.lean = M.leanS.x;
     weather.U.uCam.value.set(M.lean, M.travel, Math.exp(-GROUND_K * lz));
     weather.U.uCamV.value.set(M.vel, Math.max(-10, Math.min(10, M.vel)));
   }
@@ -495,23 +579,23 @@ export function mountScene({ probe = null } = {}) {
      normalised by half the viewport; below orbit the angles are divided by the zoom (the magnification of the ground
      under the viewer), so the face shifts about as far on screen at Japan and Tokyo as at orbit. A turn of the Earth's
      group about the screen's own axes (globe.setFollow), outside the story's pose: the story's targets and the
-     stars' rest pose never see it; the orbit ring and the eye do not hang from it. Eased like the floor's lean and
-     landing exactly, so the scene still comes to rest. A drag has priority: under its take-over the strength (k)
+     stars' rest pose never see it; the orbit ring and the eye do not hang from it. A spring, as the floor's lean
+     (M3, spring.mjs), landing exactly, so the scene still comes to rest. A drag has priority: under its take-over the strength (k)
      goes to 0, and comes back over FOLLOW_BLEND_S once the take-over lapses or is released.
      Nothing at all on touch (a finger has no resting place), under reduced motion (no listener) and before any
      mouse or pen has moved: F.live stays false and the frame returns at once. While the Earth is away (presence.e
      at 1) it is zeroed once and then skipped; it blends back in when the Earth returns. */
   const DEG = Math.PI / 180;
-  const F = { live: false, on: false, x: 0, y: 0, yaw: 0, pitch: 0, kLin: 1, k: 0, outYaw: 0, outPitch: 0, t: 0 };
+  const F = { live: false, on: false, x: 0, y: 0, yaw: spring(0), pitch: spring(0), kLin: 1, k: 0, outYaw: 0, outPitch: 0, t: 0 };
   if (!still) {
     addEventListener('pointermove', e => {
       if (e.pointerType !== 'touch') { F.x = e.clientX; F.y = e.clientY; F.live = true; }
     }, { passive: true });
   }
   function follow() {
-    if (!F.live) return;
+    if (!F.live || paused) return;
     if (PRES.e >= 1) {
-      if (F.on) { F.on = false; F.yaw = F.pitch = F.outYaw = F.outPitch = F.k = F.kLin = 0; globe.setFollow(0, 0); }
+      if (F.on) { F.on = false; springSet(F.yaw, 0); springSet(F.pitch, 0); F.outYaw = F.outPitch = F.k = F.kLin = 0; globe.setFollow(0, 0); }
       return;
     }
     const now = performance.now();
@@ -522,13 +606,12 @@ export function mountScene({ probe = null } = {}) {
     const nx = Math.max(-1, Math.min(1, (F.x - disc.cx) / Math.max(1, W / 2)));
     const ny = Math.max(-1, Math.min(1, (disc.cy - F.y) / Math.max(1, H / 2)));   // up is positive
     const ty = nx * FOLLOW_YAW / z, tp = ny * FOLLOW_PITCH / z;
-    const a = 1 - Math.exp(-dt * FOLLOW_RATE);
-    F.yaw += (ty - F.yaw) * a; if (Math.abs(ty - F.yaw) < FOLLOW_EPS) F.yaw = ty;
-    F.pitch += (tp - F.pitch) * a; if (Math.abs(tp - F.pitch) < FOLLOW_EPS) F.pitch = tp;
+    springStep(F.yaw, ty, FOLLOW_W, dt); springLand(F.yaw, ty, FOLLOW_EPS, FOLLOW_W);       // M3
+    springStep(F.pitch, tp, FOLLOW_W, dt); springLand(F.pitch, tp, FOLLOW_EPS, FOLLOW_W);
     const handled = story.handled();
     F.kLin = Math.max(0, Math.min(1, F.kLin + (handled ? -dt : dt) / FOLLOW_BLEND_S));
     F.k = smooth(0, 1, F.kLin);
-    F.outYaw = F.yaw * F.k; F.outPitch = F.pitch * F.k;
+    F.outYaw = F.yaw.x * F.k; F.outPitch = F.pitch.x * F.k;
     globe.setFollow(F.outYaw * DEG, F.outPitch * DEG);
   }
   function step(dt) {
@@ -559,6 +642,8 @@ export function mountScene({ probe = null } = {}) {
     if (clouds) clouds.update();   // CL2: the zoom fade
     map?.update(dt);         // LV1: after the globe has posed the Earth (the follow included): the map is fixed to it
     if (aurora) aurora.update(dt); // EB2: its clock and the zoom fade
+    if (moon) moon.update(H);      // E2: its place and phase, once a minute
+    if (glow) { glowK = still || paused ? 1 : Math.min(1, glowK + dt / GLOW_IN_S); glow.set(stage.k > 0.002, glowK); }   // GP1: nothing glows while the Earth and the ring are away
     eye.update(dt, !still && story.eyeDrifts());
     weather.update(dt);
     motion();
@@ -599,17 +684,58 @@ export function mountScene({ probe = null } = {}) {
        a 600 ms wait on the link status (getProgramInfoLog) on the phone profile. */
     const primeVeil = frames === 0 && !veil.mesh.visible;   // and restored after, so the veil's own state is unchanged
     if (primeVeil) veil.mesh.visible = true;
+    if (glow) glow.render(!running);   // GP1: the glow's source and its blur, before the frame they are laid over (a frame outside the loop, paused or still, never reuses an older blur)
     renderer.render(scene, globe.camera);
     if (primeVeil) veil.mesh.visible = false;
     drawCalls = renderer.info.render.calls;
     frames++;
-    if (firstFrameAt === null) { firstFrameAt = performance.now(); starsAtFirstFrame = stars.count; scheduleDetail(); scheduleRestStars(); scheduleLate(); loadClouds(); loadAurora(); }
+    if (firstFrameAt === null) { firstFrameAt = performance.now(); starsAtFirstFrame = stars.count; scheduleDetail(); scheduleRestStars(); scheduleLate(); loadClouds(); loadAurora(); loadGlow(); loadMoon(); loadGovernor(); }
   }
+  /* GV4: the governor, after the first frame, once. */
+  function loadGovernor() {
+    if (still || !governWanted || governor || !ladder.length) return;
+    import('./governor.mjs?v=1').then(m => { governor = m.createGovernor({ levels: ladder.length }); governor.start(performance.now()); }).catch(() => { governor = null; });
+  }
+  /* E2: the Moon, after the first frame, once, on the tiers that load the detail. */
+  function loadMoon() {
+    if (!profile.detail || moonOff || moonState.state !== 'off') return;
+    moonState.state = 'loading';
+    import('./moon.mjs?v=1').then(m => {
+      moon = m.createMoon({ stars, sizeK: profile.detail === 'phone' ? 0.8 : 1 });
+      moon.update(H, true); scene.add(moon.mesh); moonState.state = 'on'; redraw();
+    }).catch(() => { moon = null; moonState.state = 'off'; });
+  }
+  /* GP1 >>> the glow pass, after the first frame, once. Its programs are compiled off the frame (prepare) before it is
+     switched on. A failure, or a GPU that cannot draw to half-float targets, leaves the scene as it was, silently. */
+  function glowSources() {
+    return [{ mesh: backdrop, key: 'ring', blend: 'add' }, ...globe.glow.sources(), aurora && { mesh: aurora.mesh, key: 'aurora', blend: 'add' }];
+  }
+  function loadGlow() {
+    if (!profile.glow || !glowWanted || glowState.state !== 'off') return;
+    glowState.state = 'loading';
+    import('./glow.mjs?v=1').then(async m => {
+      const g = m.createGlow({ renderer, scene, camera: globe.camera, sources: glowSources, body: globe.glow.body, profile: profile.glow, w: buffer.x, h: buffer.y });
+      if (!g) { glowState.state = 'unsupported'; return; }
+      if (sceneDebug) {
+        const num = k => (query.has(k) && Number.isFinite(Number(query.get(k))) ? Number(query.get(k)) : undefined);
+        g.setLook({ strength: num('glowK'), spread: num('glowSpread') });
+        if (query.has('glowTone')) g.setTone(query.get('glowTone'));
+        for (const part of (query.get('glowGain') || '').split(',')) { const [k, v] = part.split(':'); if (k && Number.isFinite(Number(v))) g.setGain(k, Number(v)); }
+      }
+      await g.prepare();
+      if (lost) { g.dispose(); glowState.state = 'off'; return; }
+      renderer.getDrawingBufferSize(buffer); g.resize(buffer.x, buffer.y);
+      g.adopt();   // whatever arrived while it compiled (the fine dots, the aurora)
+      g.setEvery(governor && ladder.indexOf('glow') >= 0 && govLevel > ladder.indexOf('glow') ? GOV.glowEvery : 1);   // GV4
+      glow = g; glowState.state = 'on'; redraw();
+    }).catch(() => { glow = null; glowState.state = 'failed'; });
+  }
+  /* <<< GP1 */
   /* EB2: the aurora, after the first frame, once, on the tiers that load the detail. */
   function loadAurora() {
     if (!profile.detail || auroraOff || auroraState.state !== 'off') return;
     auroraState.state = 'loading';
-    import('./aurora.mjs?v=2').then(m => { aurora = m.createAurora({ globe, still }); aurora.update(0); auroraState.state = 'on'; redraw(); })
+    import('./aurora.mjs?v=3').then(m => { aurora = m.createAurora({ globe, still }); aurora.update(0); auroraState.state = 'on'; glow?.adopt(); redraw(); })
       .catch(() => { aurora = null; auroraState.state = 'off'; });
   }
   /* CL2: the live clouds, after the first frame, once, on the tiers that load the detail. Missing, malformed or stale:
@@ -623,7 +749,7 @@ export function mountScene({ probe = null } = {}) {
         Object.assign(cloudState, { state: read.state === 'on' ? 'loading' : read.state, t: read.t, ageH: read.ageH });
         if (read.state !== 'on') return null;
         /* LV1d: the Japan level's ink globe washes the same field in (if the map has landed; else loadMap passes it on) */
-        return import('./clouds.mjs?v=3').then(m => m.createClouds({ globe, data: read })).then(c => { clouds = c; clouds.update(); cloudState.state = 'on'; map?.setClouds(c.field); redraw(); });
+        return import('./clouds.mjs?v=4').then(m => m.createClouds({ globe, data: read })).then(c => { clouds = c; clouds.setOn(!govCloudsOff); clouds.update(); cloudState.state = 'on'; map?.setClouds(c.field); redraw(); });
       })
       .catch(() => { clouds = null; if (cloudState.state === 'loading') cloudState.state = 'missing'; });
   }
@@ -643,7 +769,7 @@ export function mountScene({ probe = null } = {}) {
     detailState.state = 'loading';
     detailState.requestedAt = Math.round(performance.now());
     try {
-      const D = await import('./detail.mjs?v=2');
+      const D = await import('./detail.mjs?v=3');
       const mods = await D.loadDetail();
       detailState.state = 'building';
       const pause = D.slicer(6), rest = async () => { const p = pause(); if (p) await p; };
@@ -653,7 +779,12 @@ export function mountScene({ probe = null } = {}) {
       await rest();
       const coast = D.buildCoastSegments(mods);
       await rest();
-      globe.setDetail({ dots, landTex, coast, lightsW: mods.lightsW, lightsJ: mods.lightsJ }, { fade: !still });
+      /* GP1: the dots a night light can reach, for the glow's source (null where the images cannot be read: the glow
+         then draws every dot, as it would without this) */
+      let lit = null;
+      if (profile.glow && glowWanted) { const w = D.pixelsOf(mods.lightsW), j = D.pixelsOf(mods.lightsJ); if (w && j) lit = D.buildLitDots(dots, w, j); await rest(); }
+      globe.setDetail({ dots, landTex, coast, lightsW: mods.lightsW, lightsJ: mods.lightsJ, lit }, { fade: !still && !paused });
+      glow?.adopt();   // GP1: the fine dots' lights join the glow
       detailState.state = 'landed';
       detailState.landedAt = Math.round(performance.now());
       detailState.framesAtLanded = frames;
@@ -670,7 +801,7 @@ export function mountScene({ probe = null } = {}) {
   function loadControls() {
     if (late.controls !== 'waiting') return;
     late.controls = 'loading';
-    import('./controls.mjs?v=7').then(m => {
+    import('./controls.mjs?v=8').then(m => {
       controls = m.createControls({ story, globe, overlay, onChange: redraw, follow: true });
       controls.place(comp, W, H);
       controls.setLevel(story.level());
@@ -702,7 +833,7 @@ export function mountScene({ probe = null } = {}) {
          washes the land from the Japan tile: the same two modules (and URLs) the detail loads, so nothing more is
          fetched; the lite tier loads neither */
       const [J, CW, LJ] = await Promise.all([
-        import('./japan.mjs?v=1'),
+        import('./japan.mjs?v=2'),
         profile.detail ? import('./data/coast-world.mjs?v=2').catch(() => null) : null,
         profile.detail ? import('./data/land-japan.mjs?v=1').catch(() => null) : null,
       ]);
@@ -721,6 +852,7 @@ export function mountScene({ probe = null } = {}) {
         m.mesh.visible = false;
       }
       map = m;
+      settleLevel();   // P6b
       if (clouds) map.setClouds(clouds.field);   // LV1d: today's clouds, when the Earth level has them (fresh): never fetched twice
       map.update(0);
       applyDraw();
@@ -763,6 +895,7 @@ export function mountScene({ probe = null } = {}) {
       mapS.plateFile = `japan-plate-${size}.${ext}`; mapS.plateMs = Math.round(performance.now() - t0);
       if (err !== gl.NO_ERROR) { map.clearPlate(); mapS.plate = 'refused'; mapS.plateErr = err; redraw(); return; }
       mapS.plate = 'landed';
+      settleLevel();   // P6b: the plate too
       if (sceneDebug) window.__sceneDebugPlateBlank = on => { const r = map?.debugBlankPlate(on); redraw(); return r ?? null; };
       redraw();
     } catch {
@@ -779,8 +912,8 @@ export function mountScene({ probe = null } = {}) {
   function scheduleRestStars() {
     if (!(profile.restStars > 0)) return;
     const go = () => stars.loadRest({
-      reduced: still,
-      onLanded() { if (still) { const f0 = frames; redraw(); restRedraws += frames - f0; } },
+      reduced: still || paused,
+      onLanded() { if (still) { const f0 = frames; redraw(); restRedraws += frames - f0; } else redraw(); },
     });
     if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 120);
   }
@@ -792,11 +925,13 @@ export function mountScene({ probe = null } = {}) {
     if (needsLayout) { needsLayout = false; layout(); }
     step(Math.min(elapsed, 0.05));
     draw();
+    if (governor && !govFed) { const change = governor.frame(now); if (change) applyGovernor(change.level); }   // GV4
   }
   function start() {
-    if (still || running || lost || !started || document.hidden) return;
+    if (still || paused || running || lost || !started || document.hidden) return;
     running = true;
     last = performance.now();   // never lerp across a pause
+    governor?.start(last);      // GV4: a pause is not a slow frame; it warms up again
     raf = requestAnimationFrame(frame);
   }
   function stop() { running = false; cancelAnimationFrame(raf); raf = 0; }
@@ -834,11 +969,44 @@ export function mountScene({ probe = null } = {}) {
 
   // ---------------------------------------------------------------- the eye and the photo areas: labels, buttons, turns
   let lastTurn = null;
-  const redraw = () => { if (still && started) stillFrame(true); };
+  const redraw = () => { if (still && started) stillFrame(true); else if (paused) oneFrame(); };
+  /* P6 >>> */
+  let paused = !still && motionAsk === 'paused';
+  /** Paused: one frame, now, with no time gone by (the page changed something). */
+  function oneFrame() {
+    if (lost || !started) return;
+    if (needsLayout) { needsLayout = false; layout(); }
+    step(0); draw();
+  }
+  const motionBtn = document.querySelector('.motion-toggle');
+  function syncMotion() {
+    if (!motionBtn) return;
+    const on = still || paused;
+    motionBtn.hidden = false;
+    motionBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    motionBtn.dataset.cursor = on ? 'play' : 'pause';
+  }
+  function setPaused(v) {
+    if (still || v === paused) return;
+    paused = v;
+    try { sessionStorage.setItem(MOTION_KEY, v ? 'paused' : 'play'); } catch { /* not kept: it still holds for this page */ }
+    story.setStill(v);
+    settleLevel();   // P6b
+    if (v) { stop(); oneFrame(); } else start();
+    syncMotion();
+  }
+  motionBtn?.addEventListener('click', () => {
+    if (!still) { setPaused(!paused); return; }
+    /* the still scene of a visitor who prefers reduced motion: playing it is their choice for this tab, and the
+       running scene is built differently from the still one, so the page loads again with it */
+    try { sessionStorage.setItem(MOTION_KEY, 'play'); } catch { return; }
+    location.reload();
+  });
+  /* <<< P6 */
   /* Reduced motion: the still frame follows the page only where the veil does (the copy moved under it). */
   let veilQueued = false;
   function redrawVeil() {
-    if (!still || !started || veilQueued) return;
+    if ((!still && !paused) || !started || veilQueued) return;
     veilQueued = true;
     requestAnimationFrame(() => { veilQueued = false; if (!lost && veil.update(veilK(), W, H, comp, DPR)) draw(); });
   }
@@ -926,13 +1094,17 @@ export function mountScene({ probe = null } = {}) {
     window.__sceneDebugArrive = () => startArrival(true);
     window.__sceneVeil = () => veil.debug(true);   // the copy boxes the veil dims (document css px)
     window.__sceneDebug = () => ({
-      engine: 'next', quality: still ? 'reduced' : tier, tier, reduced, lite: tier === 'lite', still,
+      engine: 'next', quality: still ? 'reduced' : tier, tier, reduced, lite: tier === 'lite', still, paused, systemReduced,
       dpr: Math.min(globalThis.devicePixelRatio || 1, profile.dprCap), rendererDpr: renderer.getPixelRatio(),
       renderPath: 'direct', fps: Math.round(fpsEMA), drawCalls, frames, running, programs: renderer.info.programs?.length ?? null,
       dots: globe.count, candidates: globe.candidates, streaks: weather.streaks, ripples: weather.ripples, stars: stars.count,
       beam: profile.beam, mode, arrived, modeLog: [...modeLog], section: story.section(), light: { ...weather.lightDebug(), veil: veilScale },
       ...story.debug(), arrivals: [...arrivals], veilMask: veil.debug(), controls: controls?.debug() ?? null, late: { ...late }, cities: globe.citiesSet(), clouds: { ...cloudState, lines: clouds ? clouds.lines() : 0, zoomK: clouds ? +clouds.zoomK().toFixed(3) : 0, buildMs: clouds ? clouds.buildMs : null },
       aurora: aurora ? (({ dark, zoomK }) => ({ state: auroraState.state, dark, zoomK }))(aurora.debug()) : { state: auroraState.state, dark: 0, zoomK: 0 },
+      moon: { state: moonState.state, ...(moon ? moon.debug() : {}) },   // E2
+      governor: governor ? { ...governor.debug(), wanted: governWanted, ladder: [...ladder], taken: ladder.slice(0, govLevel), dprK: govDprK, drawn: weather.drawn(), cloudsOff: govCloudsOff }
+        : { wanted: governWanted, level: 0, state: 'off', ladder: [...ladder] },   // GV4
+      glow: { state: glowState.state, wanted: glowWanted, ...(glow ? { ...glow.debug(), veilOrder: veil.mesh.renderOrder } : {}) },   // GP1
       canvas: [canvas.width, canvas.height], pixels: canvas.width * canvas.height, pixelBudget: PIXEL_BUDGET,
       presence: { e: +PRES.e.toFixed(4), y: Math.round(PRES.y), closeAt: Math.round(PRES.closeAt), disc: { cx: Math.round(disc.cx), cy: Math.round(disc.cy), r: Math.round(disc.r) } },
       stageBands: (() => { const out = [], zt = scrollY + stage.zone[0] + PRES.dy, zb = scrollY + stage.zone[1] + PRES.dy + PRES.dr * 2; for (let i = 0; i < stage.n && out.length < 8; i++) if (stage.bands[2 * i + 1] > zt && stage.bands[2 * i] < zb) out.push([Math.round(stage.bands[2 * i]), Math.round(stage.bands[2 * i + 1])]); return { zone: [Math.round(zt), Math.round(zb)], in: out, moving: stage.moving.map(m => [Math.round(m.top), Math.round(m.bottom), m.k]) }; })(),
@@ -954,7 +1126,7 @@ export function mountScene({ probe = null } = {}) {
       sun: (() => { const g = globe.geoOf(globe.U.uSun.value); return { lat: +g.lat.toFixed(3), lon: +g.lon.toFixed(3) }; })(),
       tokyo: { x: +tk.x.toFixed(1), y: +tk.y.toFixed(1), facing: +tk.facing.toFixed(3), world: [tk.wx, tk.wy, tk.wz].map(v => +v.toFixed(5)), markPx: +globe.tokyoMarkPx().toFixed(2) },
       // F1a
-      dotsDrawn: globe.dotsDrawn(), japanBoxDots: globe.japanBoxDots(), detail: { ...detailState, ...globe.detail() },
+      dotsDrawn: globe.dotsDrawn(), japanBoxDots: globe.japanBoxDots(), detail: { ...detailState, ...globe.detail(), lit: globe.glow.lit() },
       footprint: (() => { const f = globe.footprint(); return { x: +f.x.toFixed(1), y: +f.y.toFixed(1), r: +f.r.toFixed(2), alpha: +f.alpha.toFixed(3), drawn: f.alpha > 0.002 }; })(),
       /* Japan's centre on screen (F1a), and LV1's ink map: its state, its alpha as drawn (the draw set's share times the
          stage's strength), the hologram's alpha, what it holds, and its draw-in (drawn: 1 once done; draws: how many
@@ -981,6 +1153,29 @@ export function mountScene({ probe = null } = {}) {
       })(),
       pose: (() => { const p = globe.pose(), h = globe.hero(); return { spin: +p.spin.toFixed(4), tilt: +p.tilt.toFixed(4), heroSpin: +h.spin.toFixed(4), heroTilt: +h.tilt.toFixed(4) }; })(),
     });
+    /** GV4: a scripted run of the governor: `seconds` of frames at fps (a number, or one per level: the device's
+        speed at each level of the ladder) on a clock of its own. The real frames stop feeding it from then on.
+        Returns its debug state. */
+    let fedClock = 0;
+    window.__sceneGovernorFeed = (fps, seconds) => {
+      if (!governor) return null;
+      if (!govFed) { govFed = true; governor.reset(govLevel); fedClock = 0; governor.start(0); }
+      const end = fedClock + seconds * 1000;
+      while (fedClock < end) {
+        const f = Array.isArray(fps) ? fps[Math.min(governor.level(), fps.length - 1)] : fps;
+        fedClock += 1000 / f;
+        const change = governor.frame(fedClock);
+        if (change) applyGovernor(change.level);
+      }
+      if (needsLayout) { needsLayout = false; layout(); }
+      draw();
+      return window.__sceneDebug().governor;
+    };
+    /** E2: a point of the Earth on screen: { x, y } in css px and how much it faces the viewer (> 0 on the near side). */
+    window.__sceneDebugProject = (lat, lon) => {
+      const p = new THREE.Vector3(...globe.earthPoint(lat, lon)).applyMatrix4(globe.earth.matrixWorld), o = globe.project(p, { x: 0, y: 0 });
+      return { x: +o.x.toFixed(1), y: +o.y.toFixed(1), facing: +p.clone().normalize().dot(globe.camera.position.clone().sub(p).normalize()).toFixed(3) };
+    };
     /** Tile dots facing the viewer inside a screen rectangle (css px); null before the detail lands. */
     window.__sceneDebugLandIn = (x0, y0, x1, y1) => globe.tileDotsIn(x0, y0, x1, y1);
     /** LV1d: the Japan level's drawn clouds on (the Earth level's field, if it has one) or off, and one redraw (tests). */
@@ -1012,9 +1207,9 @@ export function mountScene({ probe = null } = {}) {
   veil.onCollect(redrawVeil);
   veil.invalidate();
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stop(); });
-  canvas.addEventListener('webglcontextrestored', () => { lost = false; if (still) { if (started) stillFrame(true); } else start(); });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; if (still) { if (started) stillFrame(true); } else if (paused) oneFrame(); else start(); });   // P6: paused, the restored canvas gets its one frame
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
-  const relayout = () => { if (!still) needsLayout = true; else if (started) stillFrame(); };
+  const relayout = () => { if (still) { if (started) stillFrame(); } else { needsLayout = true; if (paused) oneFrame(); } };
   addEventListener('resize', relayout, { passive: true });
   document.fonts?.ready?.then(() => { veil.invalidate(); relayout(); redrawVeil(); });   // the copy may re-wrap once the fonts land: the phone composition and the veil read it
   if (!still) {
@@ -1031,7 +1226,9 @@ export function mountScene({ probe = null } = {}) {
   const begin = () => {
     if (started) return;
     started = true;
-    if (still) stillFrame(); else start();
+    story.setStill(paused);
+    if (still) stillFrame(); else if (paused) oneFrame(); else start();
+    syncMotion();   // P6: the control appears with the scene
   };
   const precompile = typeof renderer.compileAsync === 'function'
     ? Promise.resolve().then(() => renderer.compileAsync(scene, globe.camera)).catch(() => {})

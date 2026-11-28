@@ -1904,7 +1904,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       }
     },
     /** Skip the draw-in (reduced motion). */
-    finish() { drawing = false; drawn = true; clock = 1e4; setClock(clock); if (plate) { plateT = 1; P.uPlateOn.value = 1; } },
+    finish() { drawing = false; drawn = true; clock = 1e4; setClock(clock); labelK = 1; UD.uShow.value = 1; if (plate) { plateT = 1; P.uPlateOn.value = 1; } },   // P6b: its names and drifters too
     progress: () => (drawn ? 1 : Math.min(1, clock / total)),
     drawing: () => drawing,
     draws: () => draws,

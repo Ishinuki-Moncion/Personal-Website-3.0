@@ -29,7 +29,7 @@
    wherever that text sits; the hero is the approved composition and is left as it is. */
 import * as THREE from 'three';
 import { TOKYO, DALLAS, latLonToXYZ, xyzToLatLon } from './data/places.mjs?v=2';
-import { EYE_PERIOD_S } from './eye.mjs?v=6';
+import { EYE_PERIOD_S } from './eye.mjs?v=7';
 
 export const IDLE_MS = 4000;
 /** The Earth's presence (next.mjs, presence.e: 0 in its place, 1 gone) past which a held level ends. */
@@ -84,6 +84,7 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     const a = latLonToXYZ(DALLAS.lat, DALLAS.lon), b = latLonToXYZ(TOKYO.lat, TOKYO.lon);
     return xyzToLatLon(a[0] + b[0], a[1] + b[1], a[2] + b[2]);
   })();
+  let stillNow = still;            // P6: the pause control makes a running scene cut, as a still one does
   const p0 = globe.pose();
   const C = {
     spin: channel(p0.spin, 9), tilt: channel(p0.tilt, 9), lz: channel(0, 8.5),
@@ -156,7 +157,7 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     onArrive({ level: dominant, cause, section });
   }
   function startMove(cause) {
-    if (still) { cut(cause); return; }
+    if (stillNow) { cut(cause); return; }
     leaveFree();
     if (move) stats.retargets++;
     stats.moves++;
@@ -280,6 +281,9 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
 
   return {
     LEVELS, focus, update, takeOver, stepLevel, nudge, release, hold, leave, levelHeld,
+    /** P6: while paused a change of view is a cut, not a move (nothing travels by itself). */
+    /* P6b: a move in flight when the pause comes lands at once: a frozen frame never holds a level half-faded */
+    setStill(v) { const was = stillNow; stillNow = still || v; if (stillNow && !was && move) cut(move.cause); },
     section: () => section, level: () => dominant, sectionLevel: () => (SECTIONS[section] || SECTIONS.home).level,
     viewLevel: () => T.level, takenOver: () => takenOver, moving, isFree: () => free && !move,
     /** T2a: a drag's take-over: from the drag's start until the take-over lapses or is released. */

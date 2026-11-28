@@ -20,6 +20,7 @@ import { makeLandLookup } from './data/land-mask.mjs?v=1';
 import { makeReliefLookup } from './data/relief-mask.mjs?v=1';
 import { TOKYO, DALLAS, AREAS, latLonToXYZ, xyzToLatLon } from './data/places.mjs?v=2';
 import { sunSubpoint } from './sky-math.mjs?v=1';
+import { spring, springStep, springSet } from './spring.mjs?v=1';   // M3
 
 const DEG = Math.PI / 180;
 export const INTRO_S = 1.2;            // the Earth assembles inside the ring over this long
@@ -43,6 +44,11 @@ const LIGHT_GAIN = 7.0;                     // night lights: glow = 1 - exp(-gai
 export const TILE_NEAR_OPEN = [0.62, 1.2], TILE_ZOOM_OPEN = [1.2, 2.4];
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const glf = v => v.toFixed(2);
+/* E2, the Earth's second pass, each set on real renders (the track's note has the rounds): the glint's three lobes and
+   the twilight band's strength on the sea. Two more were built and came out on the renders: a wider halo from the
+   back-side shell (it thickened the ring's crisp edge on the lit side: the ring already is the limb's halo) and a
+   warm tint in the air where the day/night line meets the edge (amber over the cyan ring reads pink-white). */
+export const GLINT = { core: 0.42, patch: 0.16, sheen: 0.03 }, TWILIGHT = { sea: 0.016 };
 const SWAY_SPIN = 8 * Math.PI / 180, SWAY_TILT = 2.5 * Math.PI / 180, SWAY_S = 32;   // the idle sway round the rest pose
 const IDLE_MAX = (2 * Math.PI) / 180;       // rad/s: the idle never moves faster than the old full turn did
 /* MAX blending: the small Tokyo pieces (markers, pillar, halo sprites) were additive and stacked into a
@@ -70,8 +76,16 @@ float sphereVis(vec3 cam, vec3 p){
    w = how much the lens is on, 0 at orbit). uFade is this draw set's share of the cross-fade between levels. */
 export const GLSL_GLOBE = GLSL_COMMON + /* glsl */`
 uniform vec4 uLens; uniform float uFade;
+// GP1 (glow.mjs): a material compiled with GLOW writes its light alone, linear, into the glow's source, whose texel is
+// uGlowPx device px; uGlowGain is that mesh's share
+#ifdef GLOW
+uniform float uGlowPx, uGlowGain;
+#define FRAG_XY (gl_FragCoord.xy * uGlowPx)
+#else
+#define FRAG_XY gl_FragCoord.xy
+#endif
 float globeK(){
-  float d = length(gl_FragCoord.xy - uLens.xy);
+  float d = length(FRAG_XY - uLens.xy);
   return mix(1.0, 1.0 - smoothstep(uLens.z - 1.5, uLens.z + 0.5, d), uLens.w) * uFade;
 }
 `;
@@ -135,7 +149,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
 
   // ---------------------------------------------------------------- body: graticule + thin limb (hologram)
   const bodyMat = new THREE.ShaderMaterial({
-    uniforms: { ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uDpr', 'uOcean'), uLand: TX.land, cSignal: col(C.signal), cIce: col(C.ice) },
+    uniforms: { ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uDpr', 'uOcean'), uLand: TX.land, cSignal: col(C.signal), cIce: col(C.ice), cEvent: col(C.event), cEventHot: col(C.eventHot) },
     vertexShader: /* glsl */`
       varying vec3 vW; varying vec3 vN; varying vec3 vO;
       void main(){
@@ -145,7 +159,11 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: GLSL_GLOBE + /* glsl */`
-      uniform vec3 uSun, cSignal, cIce; uniform float uReveal, uDpr, uOcean; uniform sampler2D uLand;
+      #define GLINT_CORE ${GLINT.core.toFixed(3)}
+      #define GLINT_PATCH ${GLINT.patch.toFixed(3)}
+      #define GLINT_SHEEN ${GLINT.sheen.toFixed(3)}
+      #define TWILIGHT_SEA ${TWILIGHT.sea.toFixed(4)}
+      uniform vec3 uSun, cSignal, cIce, cEvent, cEventHot; uniform float uReveal, uDpr, uOcean; uniform sampler2D uLand;
       varying vec3 vW; varying vec3 vN; varying vec3 vO;
       void main(){
         vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW);
@@ -163,9 +181,16 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
           vec2 lm = texture2D(uLand, vec2(fract(lon / 360.0 + 1.0), (90.0 - lat) / 180.0)).rg;
           float sea = 1.0 - smoothstep(0.35, 0.65, lm.r);
           float sp = max(dot(reflect(-uSun, n), v), 0.0);
-          float glint = pow(sp, 48.0) * 0.16 + pow(sp, 6.0) * 0.022;
+          /* E2: the sun's glint on the sea is a small bright core inside a soft patch inside a wide sheen (as first
+             built, the patch alone at 0.16: it read as a smudge, not as the sun), and it warms as the sun gets low */
+          float glint = pow(sp, 320.0) * GLINT_CORE + pow(sp, 48.0) * GLINT_PATCH + pow(sp, 6.0) * GLINT_SHEEN;
+          vec3 glintC = mix(cEventHot, cIce, smoothstep(0.05, 0.5, ndl));
           float lift = lm.g * 0.035;
-          c += (cIce * glint + cSignal * lift) * sea * day * smoothstep(0.0, 0.25, ndl) * uOcean * uReveal;
+          c += (glintC * glint + cSignal * lift) * sea * day * smoothstep(0.0, 0.25, ndl) * uOcean * uReveal;
+          /* E2: the day/night line on the sea: a faint warm band just on the night side of it (the afterglow), so the
+             line the land's dots draw in amber runs on across the water (after three.js's webgpu_tsl_earth twilight
+             colour). Round 1 had it wider and centred nearer the day: a slow polar line stained a whole sea brown. */
+          c += cEvent * TWILIGHT_SEA * exp(-pow((ndl + 0.05) / 0.06, 2.0)) * sea * uOcean * uReveal;
         }
         vec3 outc = toSRGB(c);
         // graticule, 30 deg, composited in display space: a crisp 1 css-px core with a short falloff
@@ -184,7 +209,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
     // additive but still writing depth, so the far side of every line and marker is hidden
     transparent: false, depthWrite: true, blending: THREE.AdditiveBlending,
   });
-  add(new THREE.Mesh(new THREE.SphereGeometry(1, 160, 112), bodyMat), 2, { screen: true });
+  const bodyMesh = add(new THREE.Mesh(new THREE.SphereGeometry(1, 160, 112), bodyMat), 2, { screen: true });
 
   // ---------------------------------------------------------------- land lattice (Fibonacci sphere, dots on land)
   const N = Math.max(1000, Math.round(candidates));
@@ -282,6 +307,9 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
       attribute vec2 aGeo;                        // u, v on the world's equirectangular images (row 0 = 90N)
       uniform vec3 uSun, cIce, cTeal, cDeep, cEvent, cHot, uFootN, uFootK; uniform float uTime, uReveal, uZoom, uDotK, uObjPx, uFine, uMeshA; uniform vec4 uFocus;
       uniform sampler2D uLightsW, uLightsJ; uniform float uDprD, uFarK;
+      #ifdef GLOW
+      uniform float uGlowPx;
+      #endif
       varying vec2 vUv; varying vec3 vCol; varying float vGlow; varying float vQuad; varying float vA;
       void main(){
         vec3 n = aPos.xyz;
@@ -333,6 +361,14 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
           r *= rd / max(rpx, 1e-6);
           q = (glow > 0.002 && rd > 1.6) ? 2.2 : 1.0;     // a lit fine dot gets its halo only once it is a real halftone dot
         }
+        #ifdef GLOW
+        // GP1: only a lit dot is in the glow's source, as its disc alone, never under 0.9 of a source texel in radius
+        // (a smaller dot keeps its light, not its size: it must not flicker between texels as the Earth sways)
+        if (glow <= 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        q = 1.0;
+        float gr = r * uObjPx, gmin = 0.9 * uGlowPx;
+        if (gr < gmin) { vA *= (gr * gr) / (gmin * gmin); r *= gmin / max(gr, 1e-6); }
+        #endif
         vec3 ref = abs(n.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
         vec3 t = normalize(cross(ref, n)); vec3 b = cross(n, t);
         vec3 p = n * (1.0015 + 0.30 * (1.0 - rev)) + (t * position.x + b * position.y) * r * q;
@@ -363,8 +399,12 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
         if (d > vQuad) discard;
         float aa = fwidth(d) * 0.75;
         float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
-        vec3 c = vCol * disc;
         float e = vGlow;
+        #ifdef GLOW
+        gl_FragColor = vec4((cEvent * e * 2.1 + cEventHot * e * e * e * 2.6 * (1.0 - smoothstep(0.0, 0.7, d))) * disc * vA * globeK() * uGlowGain, 1.0);
+        return;
+        #endif
+        vec3 c = vCol * disc;
         c += cEvent * e * 2.1 * disc;
         c += cEventHot * e * e * e * 2.6 * (1.0 - smoothstep(0.0, 0.7, d));
         c += cEvent * e * e * 0.30 * exp(-d * d * 1.1) * (1.0 - smoothstep(vQuad * 0.6, vQuad, d));
@@ -376,6 +416,36 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
   const dotMat = dotMaterial(false);
   const dotMesh = add(new THREE.Mesh(dotGeo, dotMat), 3, { screen: true });
   let fineMesh = null, fineDots = null, detailK = 0, detailOn = false;   // the fine set, once it has landed
+  let litGeo = null, litCount = null;                                    // GP1: its dots that a night light can reach
+  /* GV4, the speed governor's dot density: under 1 the fine set is drawn from a thinned copy (every dot whose own
+     random phase is under the share, each a little larger so the land keeps its tone), built once per share. */
+  let density = 1, fullGeo = null, thinGeo = null, thinK = 0;
+  function applyDensity() {
+    if (!fineMesh) return;
+    if (density >= 1) { fineMesh.geometry = fullGeo; return; }
+    if (!thinGeo || thinK !== density) {
+      const d = fineDots, keep = [];
+      for (let i = 0; i < d.count; i++) if (d.aux[i * 3 + 1] / 6.2832 < density) keep.push(i);
+      const pos = new Float32Array(keep.length * 4), aux = new Float32Array(keep.length * 3), geo = new Float32Array(keep.length * 2), grow = 1 / Math.sqrt(density);
+      keep.forEach((i, k) => {
+        pos.set(d.pos.subarray(i * 4, i * 4 + 4), k * 4); pos[k * 4 + 3] *= grow;
+        aux.set(d.aux.subarray(i * 3, i * 3 + 3), k * 3); geo.set(d.geo.subarray(i * 2, i * 2 + 2), k * 2);
+      });
+      thinGeo?.dispose();
+      thinGeo = fineGeoOf({ pos, aux, geo, count: keep.length }); thinK = density;
+    }
+    fineMesh.geometry = thinGeo;
+  }
+  /** The share of the fine dots that is drawn, 0.3 to 1 (1: all of them). Holds for a detail that lands later. */
+  function setDensity(k) { density = Math.max(0.3, Math.min(1, k)); applyDensity(); }
+  const fineGeoOf = d => {
+    const g = quad(new THREE.InstancedBufferGeometry());
+    g.setAttribute('aPos', new THREE.InstancedBufferAttribute(d.pos, 4));
+    g.setAttribute('aAux', new THREE.InstancedBufferAttribute(d.aux, 3));
+    g.setAttribute('aGeo', new THREE.InstancedBufferAttribute(d.geo, 2));
+    g.instanceCount = d.count;
+    return g;
+  };
 
   // ---------------------------------------------------------------- atmosphere (back-face shell): cyan only, thin, edge-weighted
   const atmoMat = new THREE.ShaderMaterial({
@@ -417,6 +487,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
      map (step 3), and at this scale they would sit on Tokyo's and Osaka's hot cores (a cyan line on an
      amber core reads near-white) where Tokyo's own mark is the one mark on Japan. */
   const MARK_MIN_PX = 4;
+  let markMesh, arcMesh, spriteMesh;   // GP1: the glow's sources among the small pieces
   const marks = AREAS.filter(a => a.region === 'us').map((a, i) => ({ ...a, area: a.id, id: i + 2, obj: v3(xyz(a), 1.003) }));
   {
     const rows = [];
@@ -473,11 +544,16 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
             float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
             c = vCol * disc * (vType == 0.0 ? 6.0 : 2.2) + vCol * exp(-d * d * 1.6) * 0.45;
           }
+          #ifdef GLOW
+          if (vType == 3.0) discard;   // an area's circle is a thin line: it does not glow
+          gl_FragColor = vec4(c * vA * globeK() * uGlowGain, 1.0);
+          return;
+          #endif
           gl_FragColor = vec4(toSRGB(tonemap(c * vA)) * globeK(), 1.0);
         }`,
       transparent: true, depthWrite: false,
     });
-    add(new THREE.Mesh(g, maxBlend(m)), 5);
+    markMesh = add(new THREE.Mesh(g, maxBlend(m)), 5);
   }
 
   // ---------------------------------------------------------------- Dallas -> Tokyo arc: draws on once, then rests as a faint line
@@ -526,11 +602,15 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
           float d = uDraw - vT;
           float head = exp(-d * 9.0) * uHeadK;
           vec3 c = cEvent * (0.16 * ends * uReveal + 2.4 * head) * core + cEventHot * pow(head, 3.0) * 1.6 * core;
+          #ifdef GLOW
+          gl_FragColor = vec4(c * globeK() * uGlowGain, 1.0);
+          return;
+          #endif
           gl_FragColor = vec4(toSRGB(tonemap(c)) * globeK(), 1.0);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    add(new THREE.Mesh(g, arcMat), 7);
+    arcMesh = add(new THREE.Mesh(g, arcMat), 7);
   }
 
   // ---------------------------------------------------------------- additive halo sprites (Tokyo, Dallas, arc head)
@@ -564,11 +644,15 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
           float d = length(vUv);
           float f = exp(-d * d * 9.0) * 0.9 + exp(-d * d * 60.0) * 1.4 + exp(-d * 4.5) * 0.12;
           f *= 1.0 - smoothstep(0.8, 1.0, d);
+          #ifdef GLOW
+          gl_FragColor = vec4(vCol * exp(-d * d * 60.0) * 1.4 * vA * 0.9 * globeK() * uGlowGain, 1.0);   // the hot core alone: the rest of f is already a drawn glow
+          return;
+          #endif
           gl_FragColor = vec4(toSRGB(tonemap(vCol * f * vA * 0.9)) * globeK(), 1.0);
         }`,
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     });
-    add(new THREE.Mesh(g, maxBlend(m)), 8);
+    spriteMesh = add(new THREE.Mesh(g, maxBlend(m)), 8);
   }
 
   // ---------------------------------------------------------------- F1a: thin lines on the surface: the eye's footprint and the coasts
@@ -774,6 +858,9 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
 
   // ---------------------------------------------------------------- a turn on request (the eye, a place button): face a point, hold, then idle again
   const TURN_HOLD = 4;                  // s after the turn lands (or the hold is released) before the idle turn resumes
+  /* M3: a turn on request is a critically damped spring (spring.mjs): it starts from rest gently and lands in about a
+     second and a third, as the lerp it replaces (rate 4.2 a second) did, without that lerp's first-frame jerk. */
+  const TURN_W = 6, turnSpin = spring(0), turnTilt = spring(0);
   let turn = null;                      // { spin, tilt, lat, lon, landed, holdUntil }
   let held = false;
   const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -782,9 +869,11 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
     const p = latLonToXYZ(lat, lon);
     const s = Math.atan2(-p[0], p[2]);
     const t = Math.max(-0.6, Math.min(1.0, lat * DEG));
+    const flying = turn !== null;   // a turn already in flight keeps its speed: the new aim bends it, with no stop
     turn = { spin: spin + wrapPi(s - spin), tilt: t, lat, lon, landed: false, holdUntil: Infinity };
     vel = 0;
-    if (cut) { spin = turn.spin; tilt = turn.tilt; turn.landed = true; turn.holdUntil = clock + TURN_HOLD; pose(); }
+    springSet(turnSpin, spin, flying ? turnSpin.v : 0); springSet(turnTilt, tilt, flying ? turnTilt.v : 0);
+    if (cut) { spin = turn.spin; tilt = turn.tilt; springSet(turnSpin, spin); springSet(turnTilt, tilt); turn.landed = true; turn.holdUntil = clock + TURN_HOLD; pose(); }
   }
   /** While held (a focused place button), the Earth stays where the last turn put it. */
   function hold(on) { held = on; if (!on && turn && turn.landed) turn.holdUntil = clock + TURN_HOLD; }
@@ -839,8 +928,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
       // the story has set spin and tilt for this frame
     } else if (turn) {
       // a requested turn: ease onto the point (about a second), hold while asked and TURN_HOLD after, then let go
-      const k = 1 - Math.exp(-dt * 4.2);
-      spin += (turn.spin - spin) * k; tilt += (turn.tilt - tilt) * k;
+      spin = springStep(turnSpin, turn.spin, TURN_W, dt).x; tilt = springStep(turnTilt, turn.tilt, TURN_W, dt).x;
       if (!turn.landed && Math.abs(turn.spin - spin) < 0.002 && Math.abs(turn.tilt - tilt) < 0.002) { turn.landed = true; turn.holdUntil = clock + TURN_HOLD; }
       if (turn.landed && !held && clock >= turn.holdUntil) turn = null;
     } else {
@@ -945,12 +1033,11 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
   }
   /** Swap in the detail built by detail.mjs: { dots, landTex, coast, lightsW, lightsJ }. fade: cross-fade over DETAIL_S
       (false: at once, for the still frame). The coarse set stays in memory, hidden, so a lost detail is never a hole. */
-  function setDetail({ dots, landTex, coast, lightsW, lightsJ }, { fade = true } = {}) {
-    const g = quad(new THREE.InstancedBufferGeometry());
-    g.setAttribute('aPos', new THREE.InstancedBufferAttribute(dots.pos, 4));
-    g.setAttribute('aAux', new THREE.InstancedBufferAttribute(dots.aux, 3));
-    g.setAttribute('aGeo', new THREE.InstancedBufferAttribute(dots.geo, 2));
-    g.instanceCount = dots.count;
+  function setDetail({ dots, landTex, coast, lightsW, lightsJ, lit = null }, { fade = true } = {}) {
+    const dotGeoOf = fineGeoOf;
+    const g = dotGeoOf(dots);
+    /* GP1: the glow's source draws only the dots a night light can reach (detail.mjs buildLitDots), where they are known */
+    litGeo = lit && lit.count > 0 ? dotGeoOf(lit) : null; litCount = lit ? lit.count : null;
     const tex = (img, wrap) => {
       const t = new THREE.Texture(img);
       Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: THREE.ClampToEdgeWrapping, colorSpace: THREE.NoColorSpace });
@@ -973,6 +1060,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
     fineMat.uniforms.uFarK.value = dots.block ?? 5;
     fineMesh = add(new THREE.Mesh(g, fineMat), 3, { screen: true });
     fineDots = dots;
+    fullGeo = g; applyDensity();   // GV4: a density the governor chose before the detail landed
     detailK = fade ? 0 : 1;
     setDetailK(detailK);
   }
@@ -1039,11 +1127,11 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
     // F1a
     setDetail, footprint, japan, tokyoMarkPx, japanBoxDots, tileDotsIn, relief,
     detail: () => ({ landed: fineMesh !== null, k: +detailK.toFixed(3), dots: fineDots?.count ?? 0, coarse: coarseCount, coast: coastCount, tile: tileSets() }),
-    root, camera, baseCamera, meshes, U, count: coarseCount, dotsDrawn: () => (fineDots && detailK >= 1 ? fineDots.count : coarseCount), candidates: N, resize, update, assemble, settle, hide, tokyo, reveal: () => U.uReveal.value, layout: L,
+    root, camera, baseCamera, meshes, U, count: coarseCount, dotsDrawn: () => (fineDots && detailK >= 1 ? (density < 1 && thinGeo ? thinGeo.instanceCount : fineDots.count) : coarseCount), setDensity, candidates: N, resize, update, assemble, settle, hide, tokyo, reveal: () => U.uReveal.value, layout: L,
     setCities, citiesSet: () => citiesSet, orbit, earth, sun: sunObj, tokyoIsNight, geoOf, facing, project, projectBase, marks, placeMarks, setHover, turnTo, hold,
     turning: () => (turn ? { lat: turn.lat, lon: turn.lon, landed: turn.landed } : null),
     // step 2: the journey
-    drive, setPose, poseFor, setZoom, pick: pickAt, inLens, setFollow,
+    drive, setPose, poseFor, setZoom, pick: pickAt, inLens, setFollow, earthPoint: latLonToXYZ,
     /** The view, for the tests: the camera's distance from the Earth's centre (Earth radii), its lens (degrees,
         vertical) and where the Earth's edge falls on screen (css px from the disc's centre: the ring's radius). */
     view: () => { const d = camera.position.z; return { dist: d, fov: camera.fov, limbPx: (Math.tan(Math.asin(1 / d)) / Math.tan(camera.fov * DEG / 2)) * (L.h / 2), ringPx: L.r }; },
@@ -1055,5 +1143,14 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0 }) {
     /** LV1c: the detail's textures (the land texture, the two night-light pictures) as uniform slots: another level's
         drawing of this Earth (the Japan level's ink globe) samples the same ones, blank until the detail lands. */
     tex: TX,
+    /* GP1 (glow.mjs): the body (its depth hides the far side) and the meshes that are light sources, as they stand
+       now (the fine dots arrive with the detail). blend: how the glow's source adds them. */
+    glow: {
+      body: bodyMesh, lit: () => litCount,
+      sources: () => [
+        { mesh: dotMesh, key: 'city', blend: 'add' }, fineMesh && { mesh: fineMesh, key: 'city', blend: 'add', geometry: litGeo },
+        { mesh: markMesh, key: 'mark', blend: 'max' }, { mesh: arcMesh, key: 'arc', blend: 'add' }, { mesh: spriteMesh, key: 'sprite', blend: 'max' },
+      ],
+    },
   };
 }
