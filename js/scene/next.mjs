@@ -38,7 +38,7 @@ import { createStars } from './stars.mjs?v=2';
 import { createWeather, LIGHTS, LIGHT_FEATHER } from './weather.mjs?v=3';
 import { createEye } from './eye.mjs?v=7';
 import { createOverlay } from './overlay.mjs?v=2';
-import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=7';
+import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=8';
 import { PHOTO_PLACES } from './data/places.mjs?v=2';
 import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';   // M3
 
@@ -239,25 +239,34 @@ export function mountScene({ probe = null } = {}) {
   /* LV1: the Japan level has its own draw set, the ink map (japan.mjs), loaded the first time the visitor heads for that
      level or shows the intent to (loadMap). Until it has landed (or if it fails) the hologram stands in for it: the
      globe takes the map's share too. */
-  let drawA = 1, japanA = 0, globeA = 1;
+  /* LV2: the Tokyo level has its own draw set too, the city of light (tokyo.mjs), by the same rule, on the tiers that
+     load the Earth's detail only: on the lite tier it never loads and the hologram stands in for it (as today). */
+  let drawA = 1, japanA = 0, tokyoA = 0, globeA = 1;
   const stage = { k: 1, y: 0, zone: [0, 0], bands: new Float64Array(0), n: 0, moving: [], measures: 0 };
   const mapS = { state: 'waiting', requestedAt: null, landedAt: null, buildMs: null, why: null, plate: 'off', plateFile: null, plateMs: null };
-  let map = null;
+  const cityS = { state: profile.detail ? 'waiting' : 'off', requestedAt: null, landedAt: null, buildMs: null, why: null };
+  let map = null, city = null;
   function applyDraw() {
     const landed = map ? 1 : 0;
-    globeA = Math.min(1, drawA + japanA * (1 - landed));
+    globeA = Math.min(1, drawA + japanA * (1 - landed) + tokyoA * (city ? 0 : 1));
     globe.setFade(globeA * stage.k); eye.setFade(globeA * stage.k);
     if (map) map.setFade(japanA * stage.k);
-    globe.setStandIn(map ? japanA * stage.k : 0);
+    if (city) city.setFade(tokyoA * stage.k);
+    globe.setStandIn(Math.max(map ? japanA * stage.k : 0, city ? tokyoA * stage.k : 0));
   }
   const mapFade = () => (map ? map.fade() : 0);
   /* P6b: paused, a level is never left half-drawn. The Japan map draws itself in (its ink, then its plate and its
      names) on the frame loop, and paused there is no loop: asked for while paused, it showed blank paper. So while
      paused the map at the Japan level is given its finished state before the frame is drawn. */
-  const settleLevel = () => { if (paused && map && story.viewLevel() === 'japan') map.finish(); };
+  const settleLevel = () => {
+    if (!paused) return;
+    if (map && story.viewLevel() === 'japan') map.finish();
+    if (city && story.viewLevel() === 'tokyo') city.finish();   // the city's fade-up from its lights, the same
+  };
   const drawSets = {
     globe: { set(a) { drawA = a; applyDraw(); } },
     japan: { set(a) { japanA = a; applyDraw(); } },
+    tokyo: { set(a) { tokyoA = a; applyDraw(); } },
   };
   let controls = null;
   const arrivals = [];
@@ -479,6 +488,7 @@ export function mountScene({ probe = null } = {}) {
     stars.setHorizon(comp.horizon, h, dpr);
     eye.setPhone(comp.phone);
     map?.setScale(comp.r);
+    city?.setScale(comp.r);
     weather.place({ w, h, dpr, disc: comp, horizon: comp.horizon, reflCap: comp.reflCap });
     weather.U.uRes.value.copy(buffer);
     if (w !== W || h !== H) veil.invalidate();
@@ -628,6 +638,7 @@ export function mountScene({ probe = null } = {}) {
     }
     story.update(dt);
     if (mapS.state === 'waiting' && story.viewLevel() === 'japan') loadMap('level');   // LV1: first need, at the latest
+    if (cityS.state === 'waiting' && story.viewLevel() === 'tokyo') loadCity('level');   // LV2: the same for Tokyo
     stage.y = scrollY;
     const pathK = presence();
     if (PRES.e > LEAVE_E) story.leave();   // LV1: the Earth has left: a held level ends, and the Earth returns at orbit
@@ -641,6 +652,7 @@ export function mountScene({ probe = null } = {}) {
     globe.update(dt);
     if (clouds) clouds.update();   // CL2: the zoom fade
     map?.update(dt);         // LV1: after the globe has posed the Earth (the follow included): the map is fixed to it
+    city?.update(dt);        // LV2: the city's own camera, turned a little by the same follow
     if (aurora) aurora.update(dt); // EB2: its clock and the zoom fade
     if (moon) moon.update(H);      // E2: its place and phase, once a minute
     if (glow) { glowK = still || paused ? 1 : Math.min(1, glowK + dt / GLOW_IN_S); glow.set(stage.k > 0.002, glowK); }   // GP1: nothing glows while the Earth and the ring are away
@@ -801,7 +813,7 @@ export function mountScene({ probe = null } = {}) {
   function loadControls() {
     if (late.controls !== 'waiting') return;
     late.controls = 'loading';
-    import('./controls.mjs?v=8').then(m => {
+    import('./controls.mjs?v=9').then(m => {
       controls = m.createControls({ story, globe, overlay, onChange: redraw, follow: true });
       controls.place(comp, W, H);
       controls.setLevel(story.level());
@@ -809,7 +821,7 @@ export function mountScene({ probe = null } = {}) {
       controls.setStrength(stage.k);
       /* LV1: a pointer over the level buttons, or focus on them, is the intent: the map loads then, so it is ready
          before the press's move reaches its midpoint */
-      const intent = () => loadMap('intent');
+      const intent = () => { loadMap('intent'); loadCity('intent'); };
       controls.group.addEventListener('pointerover', intent, { once: true, passive: true });
       controls.group.addEventListener('focusin', intent, { once: true });
       late.controls = 'loaded';
@@ -900,6 +912,43 @@ export function mountScene({ probe = null } = {}) {
       redraw();
     } catch {
       mapS.plate = 'failed';
+    }
+  }
+  /* TOKYO 3D: the Tokyo level's city (tokyo3d.mjs: PLATEAU's buildings for eight wards in two files, the streets,
+     water, trains and names of data/tokyo-map.mjs through tokyo.mjs), on the tiers that load the detail only, by the
+     Japan map's rule: requested on the intent or the first need, never before; the first file (the tall blocks) is
+     decoded and built in slices, the city lands, and on the desktop the second (the low buildings) follows; any
+     failure leaves the hologram standing in, silently. ?sceneDebug=1&tokyoCam=bay|near picks a camera (renders). */
+  async function loadCity(why) {
+    if (cityS.state !== 'waiting') return;
+    cityS.state = 'loading'; cityS.why = why;
+    cityS.requestedAt = Math.round(performance.now());
+    try {
+      const T3 = await import('./tokyo3d.mjs?v=1');
+      const t0 = performance.now();
+      const camPick = sceneDebug ? T3.CAMS3D[query.get('tokyoCam')] : null;
+      const c = await T3.createTokyoCity({ THREE, globe, still, cam: camPick || null, follow: F, phone: !!comp.phone, holdDraw: () => mapFade() > 0.02 });   // no draw-in over the Japan ink
+      cityS.buildMs = Math.round(performance.now() - t0);
+      c.setScale(comp.r);
+      c.setFade(0);
+      scene.add(c.mesh);
+      if (typeof renderer.compileAsync === 'function') {
+        c.mesh.visible = true;
+        await Promise.race([Promise.resolve().then(() => renderer.compileAsync(c.mesh, globe.camera, scene)).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+        c.mesh.visible = false;
+      }
+      city = c;
+      if (still) city.finish();
+      settleLevel();   // P6b
+      city.update(0);
+      applyDraw();
+      cityS.state = 'landed';
+      cityS.landedAt = Math.round(performance.now());
+      redraw();
+    } catch (e) {
+      cityS.state = 'failed';
+      if (sceneDebug) cityS.error = String(e).slice(0, 300);
+      city = null;
     }
   }
   function scheduleLate() {
@@ -1149,6 +1198,19 @@ export function mountScene({ probe = null } = {}) {
           season: map ? map.season() : null, drifters: map ? map.drifters() : 0, driftClock: map ? +map.driftClock().toFixed(3) : 0,
           drawn: map ? +map.progress().toFixed(3) : 0, drawing: map?.drawing() ?? false, draws: map?.draws() ?? 0, light: map ? +map.light().toFixed(4) : -1, labels: map ? map.labels() : [],
           scale: map ? +map.scale().toFixed(3) : null, requestedAt: mapS.requestedAt, landedAt: mapS.landedAt, buildMs: mapS.buildMs,
+        };
+      })(),
+      /* LV2: the Tokyo level's city: its state, its alpha as drawn, the hologram's, what it holds, its draw-in (draws:
+         never more than 1 a page), its clock, a few trains' places, the names */
+      city: (() => {
+        const s = city?.stats;
+        return {
+          state: cityS.state, why: cityS.why, error: cityS.error ?? null, alpha: city ? +city.fade().toFixed(4) : 0, share: +tokyoA.toFixed(4), globeAlpha: +globe.fade().toFixed(4),
+          visible: city?.mesh.visible ?? false, camera: city ? city.camera.name : null, lines: s?.lines ?? 0, trains: s?.trains ?? 0, cars: s?.cars ?? 0, towers: s?.towers ?? 0, bridges: s?.bridges ?? 0, ships: s?.ships ?? 0, riverLights: s?.riverLights ?? 0, primary: s?.primary ?? 0,
+          ticks: s?.ticks ?? 0, segments: s ? s.segments.flat + s.segments.lift : 0, drawn: city ? +city.progress().toFixed(3) : 0, drawing: city?.drawing() ?? false, draws: city?.draws() ?? 0,
+          clock: city ? +city.clock().toFixed(3) : 0, trainsAt: city ? city.trains(6) : [], labels: city ? city.labels() : [], phone: city ? city.phone() : false, night: city ? city.night() : null,
+          scale: city ? +city.scale().toFixed(3) : null, requestedAt: cityS.requestedAt, landedAt: cityS.landedAt, buildMs: cityS.buildMs,
+          parts: city?.parts ? JSON.parse(JSON.stringify(city.parts())) : null, timing: s?.timing ? JSON.parse(JSON.stringify(s.timing)) : null, landmarks: s?.landmarks ?? [],
         };
       })(),
       pose: (() => { const p = globe.pose(), h = globe.hero(); return { spin: +p.spin.toFixed(4), tilt: +p.tilt.toFixed(4), heroSpin: +h.spin.toFixed(4), heroTilt: +h.tilt.toFixed(4) }; })(),

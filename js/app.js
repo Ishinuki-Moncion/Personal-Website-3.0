@@ -47,6 +47,10 @@
   }
 
   function runDecrypt() {
+    /* The scramble is js/effects.js's (window.scramble). Where that module did not load (a failed request; a reload
+       that cancelled it), the name is left as served: before, each line was blanked and the call threw, so the hero
+       stood without a name. */
+    if (typeof window.scramble !== 'function') { titleLines.forEach(line => { clearLineStyles(line); line.textContent = line.dataset.line; }); return; }
     titleLines.forEach((line, li) => {
       clearLineStyles(line); line.textContent = '';
       seq(li * HERO_BEATS.decryptLineMs, () => {

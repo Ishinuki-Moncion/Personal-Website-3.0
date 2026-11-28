@@ -41,7 +41,8 @@ export const LEVELS = {
   ring: { name: 'ring', depth: -1, zoom: 1, draw: null, word: null },
   orbit: { name: 'orbit', depth: 0, zoom: 1, draw: 'globe', word: 'ORBIT', label: 'EARTH' },
   japan: { name: 'japan', depth: 1, zoom: 5.0, draw: 'japan', word: 'JAPAN', label: 'JAPAN', place: { lat: 38.2, lon: 137.9 } },
-  tokyo: { name: 'tokyo', depth: 2, zoom: 5.4, draw: 'globe', word: 'TOKYO', label: 'TOKYO', place: { lat: TOKYO.lat, lon: TOKYO.lon } },
+  /* LV2: Tokyo has its own draw set (the city, next.mjs); where it is not loaded (the lite tier) the hologram stands in */
+  tokyo: { name: 'tokyo', depth: 2, zoom: 5.4, draw: 'tokyo', word: 'TOKYO', label: 'TOKYO', place: { lat: TOKYO.lat, lon: TOKYO.lon } },
 };
 export const LADDER = ['orbit', 'japan', 'tokyo'];
 
