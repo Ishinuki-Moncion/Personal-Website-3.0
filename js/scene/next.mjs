@@ -34,12 +34,13 @@ import * as THREE from 'three';
 import { classifyTier } from '../quality-policy.mjs?v=5';
 import { composition, isPhone, pixelRatioFor, readHeroAnchors, PIXEL_BUDGET, PIXEL_BUDGET_SHARP, STAGE } from './layout.mjs?v=2';
 import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=9';
-import { createStars } from './stars.mjs?v=2';
-import { createWeather, LIGHTS, LIGHT_FEATHER } from './weather.mjs?v=3';
+import { createStars } from './stars.mjs?v=3';
+import { createWeather, LIGHTS, LIGHT_FEATHER } from './weather.mjs?v=4';
 import { createEye } from './eye.mjs?v=8';
 import { createOverlay } from './overlay.mjs?v=2';
-import { createStory, createVeil, SECTIONS, LEAVE_E } from './story.mjs?v=9';
-import { PHOTO_PLACES } from './data/places.mjs?v=2';
+import { createStory, createVeil, SECTIONS, LEAVE_E, LEVELS } from './story.mjs?v=10';
+import { PHOTO_PLACES, latLonToXYZ } from './data/places.mjs?v=2';
+import { sunSubpoint } from './sky-math.mjs?v=1';   // T7 round 3: the time control's LIVE sun
 import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';   // M3
 
 const scriptStart = performance.now();
@@ -107,7 +108,51 @@ export function mountScene({ probe = null } = {}) {
   });
   const still = tier === 'reduced';
   const profile = still ? PROFILES[coarse || small ? 'mobile-rich' : 'high'] : PROFILES[tier];
-  const sunHour = sceneDebug && query.has('sun') && Number.isFinite(Number(query.get('sun'))) ? Number(query.get('sun')) : null;
+  /* T7: the Tokyo level's look (tokyo3d.mjs): ?time=<0..24, Tokyo hours>|dawn|dusk|evening pins the time (it drives the
+     globe's own sun, so the Earth's day and night line and the Japan plate follow; none: Tokyo's time now) and
+     ?weather=clear|cloud|rain the weather (none: clear). They are the visitor's switches: the time control writes them
+     so a link carries its state. The designed bend is gentle; only ?sceneDebug=1 reads ?bend=strong|gentle|none. */
+  let tokyoLook;
+  {
+      const raw = query.get('time'), t = Number(raw), w = query.get('weather'), b = sceneDebug ? query.get('bend') : null;
+      /* round 2: ?time=dawn|dusk|evening name the Sun's height (golden hour rising or setting at 3 degrees up, the blue
+         hour at 6 under), solved for today with the globe's own fixed-hour sun (the same as tokyo-light.mjs
+         timeAtElevation, kept here so nothing is fetched before TOKYO is asked for) */
+      const NAMED = { dawn: [3, true], dusk: [3, false], evening: [-6, false] };
+      let time = raw != null && raw !== '' && Number.isFinite(t) ? ((t % 24) + 24) % 24 : null;
+      if (NAMED[raw]) {
+        const now = new Date(), doy = Math.floor((now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 0)) / 86400000), R = Math.PI / 180;
+        const dec = 23.44 * Math.sin(2 * Math.PI * (doy - 81) / 365.25) * R, lat = 35.6762 * R;
+        const elev = h => { let sl = 180 - (((h - 9) % 24 + 24) % 24) * 15; sl = ((sl + 540) % 360) - 180; return Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos((139.6503 - sl) * R)) / R; };
+        let bd = Infinity;
+        for (let i = 0; i <= 2400; i++) { const h = i / 100; if (NAMED[raw][1] ? h > 12 : h < 12) continue; const d = Math.abs(elev(h) - NAMED[raw][0]); if (d < bd) { bd = d; time = h; } }
+      }
+      tokyoLook = { time, named: NAMED[raw] ? raw : null, weather: ['clear', 'cloud', 'rain'].includes(w) ? w : 'clear', bend: ['strong', 'gentle', 'none'].includes(b) ? b : 'gentle' };
+  }
+  const sunHour = tokyoLook.time != null ? (((tokyoLook.time - 9) % 24) + 24) % 24
+    : sceneDebug && query.has('sun') && Number.isFinite(Number(query.get('sun'))) ? Number(query.get('sun')) : null;
+  /* T7 round 3: the time control (tokyo-timeui.mjs) moves the globe's own sun: pinned to a Tokyo hour with the globe's
+     fixed-hour form (globe.mjs setSun), or LIVE (the almanac's, once every 30 s). Written into globe.sun in place,
+     before the globe and the city read it; nothing before the control has landed. An explicit ?sun= (debug: tests and
+     captures pin the Sun with it) holds until the visitor picks a time in the control (a mark, the slider) or presses
+     LIVE: the control's LIVE state on mounting never moves a pinned Sun (sunHeld). */
+  let timeUI = null, liveSunT = 1e9, sunHeld = tokyoLook.time == null && sunHour != null;
+  function pinSun(dt) {
+    if (!timeUI || sunHeld) return;
+    let lat, lon;
+    if (tokyoLook.time != null) {
+      const h = (((tokyoLook.time - 9) % 24) + 24) % 24, today = new Date();
+      const doy = Math.floor((today.getTime() - Date.UTC(today.getUTCFullYear(), 0, 0)) / 86400000);
+      lat = 23.44 * Math.sin(2 * Math.PI * (doy - 81) / 365.25);
+      lon = 180 - (h * 60) / 4; lon = ((lon + 540) % 360) - 180;
+      liveSunT = 1e9;
+    } else {
+      if ((liveSunT += dt) < 30) return;
+      liveSunT = 0;
+      ({ lat, lon } = sunSubpoint(Date.now()));
+    }
+    const p = latLonToXYZ(lat, lon); globe.sun.set(p[0], p[1], p[2]).normalize();
+  }
 
   // ---------------------------------------------------------------- renderer (throws without WebGL2: the bootstrap reports it)
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' });
@@ -175,19 +220,6 @@ export function mountScene({ probe = null } = {}) {
   let glow = null, glowK = 0;
   const glowState = { state: 'off' };
   /* <<< GP1 */
-  /* E2 >>> the Moon (moon.mjs, moon-math.mjs): where it really stands among the stars, lit as it really is; loaded
-     after the first frame on the tiers that load the detail (never on lite). ?moon=0 turns it off for the tab
-     (sessionStorage['scene.moon'] = '0'; ?moon=1 back on). A failure to load leaves the sky as it was, silently. */
-  const MOON_KEY = 'scene.moon';
-  let moonOff = query.get('moon') === '0';
-  try {
-    const asked = query.get('moon');
-    if (asked === '0' || asked === '1') sessionStorage.setItem(MOON_KEY, asked);
-    moonOff = sessionStorage.getItem(MOON_KEY) === '0';
-  } catch { /* privacy modes: the address alone chooses */ }
-  let moon = null;
-  const moonState = { state: 'off' };
-  /* <<< E2 */
   /* GV4 >>> the live speed governor (governor.mjs, pure and unit tested): it watches the frames this visitor's device
      really draws and, when they drop under 50 a second for two and a half seconds, takes one thing away (the tier's
      ladder, above); it gives it back only after ten good seconds, and settles after two reversals. Loaded after the
@@ -225,9 +257,17 @@ export function mountScene({ probe = null } = {}) {
     sharpAsk = sessionStorage.getItem(SHARP_KEY);
   } catch { /* privacy modes: the address alone chooses */ }
   if (sharpAsk !== '0' && sharpAsk !== '1' && sharpAsk !== 'earn') sharpAsk = null;
-  const sharpUp = !still && profile.sharp && (sharpAsk === 'earn' || sharpAsk === '1') ? 1 : 0;   // the governor's levels above the ladder's top (none unless asked for)
+  /* T7 points2: with no choice made, the desktop tier EARNS it, at the Tokyo level only (where the window grids and
+     edges gain the most: about 2.3 ms a frame on the owner's laptop); measured at 21:00 the city's mean brightness is
+     the same with and without it (the old trial's jump is gone). Given back at once (sharpVeto, for the session) when
+     two quarter-second windows running drop under 50 fps. ?sharp=1 and ?sharp=earn keep their old meaning (every level). */
+  const sharpDefault = sharpAsk === null;
+  const sharpUp = !still && profile.sharp && (sharpAsk === 'earn' || sharpAsk === '1' || sharpDefault) ? 1 : 0;   // the governor's levels above the ladder's top
   let sharpNow = Boolean(profile.sharp) && sharpAsk === '1';
   if (sharpNow) govLevel = -sharpUp;
+  let sharpLive = sharpNow, sharpVeto = false, sharpWin = { t0: 0, n: 0, slow: 0 }, sharpLiveAt = 0;
+  /** The sharp level as drawn: earned by default at the Tokyo level only, never after a veto. */
+  const sharpWanted = () => sharpNow && !sharpVeto && (!sharpDefault || story.viewLevel() === 'tokyo');
   /* <<< P7 */
   /** Put the scene at a level of the ladder: everything up to it taken away, everything past it given back
       (level -1, where the tier has it: the sharp level on top of everything). */
@@ -297,6 +337,82 @@ export function mountScene({ probe = null } = {}) {
     japan: { set(a) { japanA = a; applyDraw(); } },
     tokyo: { set(a) { tokyoA = a; applyDraw(); } },
   };
+  /* T7 THE DIVE between the JAPAN and TOKYO levels (story.mjs runs its progress tau; this is its picture). One scale
+     carries the whole way: s, the ground distance (m) from the ring's centre to its edge as the centre's own scale
+     reads it. Seen straight down with the limb on the ring, a ball of any radius maps the ground at distance g to
+     the ring radius u / (1 + u^2 / 4) (u = g / s), so the ink globe (the paper cast from the ring: japan.mjs setDive)
+     and the city (a camera straight down at 1.2 s over a ground bent to radius s / 0.6: tokyo3d.mjs setDive) draw the
+     same picture at the same s, the map's Tokyo under the city's own. s falls from the Japan level's frame to
+     DIVE.sEnd on a ramp (gathering speed, then easing into the landing) over the first zEnd of tau, the globe's
+     centre drifting onto the city's centre as the square of the scale (so Tokyo glides to the middle); the city fades
+     in over cityIn as a disc (mask, inside the baked ground) on the zooming map, which stays round it until the city's
+     own cap fills the ring (mapOut); from s3 the city's camera comes down and turns to the level's own camera, its
+     ball relaxing to the level's bend, the haze, the flat roofs (unbuilt blocks seen from high above), the cursor's
+     follow and the names coming back to the level's own as it lands. */
+  const DIVE = { sEnd: 4000, cityIn: [140000, 50000], mapOut: [5200, 4600], mask: [6200, 9900], join: [1500000, 40000], hRatio: 1.2, zEnd: 0.7, s3: 0.6, zCap: 9, accel: 0.35, decel: 0.25, v0: 0.3, fogT: 3000, ink: [1.1, 1.8] };
+  const R_E = 6371000, DIVE_C = { x: -260, y: 440 }, DIVE_MX = 90429.47367026923, DIVE_MY = 110950;   // the baked ground's centre (tokyo.mjs ground metres; diveBase() says the same)
+  const DIVE_LL = { lat: 35.66 + DIVE_C.y / DIVE_MY, lon: 139.77 + DIVE_C.x / DIVE_MX };
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  /* the zoom's ramp over its share of tau: from v0 of its top speed at once (it moves from the first frame), gathering
+     speed over accel, steady, then easing to rest over decel */
+  const diveRamp = u => {
+    const a = DIVE.accel, b = DIVE.decel, w0 = DIVE.v0, v = 1 / (1 - a / 2 - b / 2 + w0 * a / 2);
+    u = Math.min(1, Math.max(0, u));
+    if (u < a) return v * (w0 * u + (1 - w0) * u * u / (2 * a));
+    const at = v * (w0 * a + (1 - w0) * a / 2);
+    return u > 1 - b ? 1 - v * (1 - u) * (1 - u) / (2 * b) : at + v * (u - a);
+  };
+  /** The globe's magnification at orbit (globe.mjs placeCamera m0), from the ring's layout. */
+  const diveM0 = () => { const L = globe.layout, ndcR = L.r / (L.h / 2), d0 = 1 / Math.sin(Math.atan(ndcR * Math.tan(11 * Math.PI / 180))); return Math.sqrt((d0 + 1) / (d0 - 1)); };
+  let diveFollowZ = null, diveLast = null;
+  const diveOff = () => { map?.setDive(null); city?.setDive(null); diveFollowZ = null; };
+  const diveCtl = {
+    enabled: () => !still && !paused && Boolean(profile.detail) && Boolean(map) && cityS.state !== 'failed' && cityS.state !== 'off',
+    ready: () => Boolean(city) && cityS.state === 'landed',
+    apply(tau, base) {
+      if (tau <= 0 || tau >= 1 || !map) { diveOff(); diveLast = { tau }; return tau >= 1 ? { map: 0, city: 1 } : { map: 1, city: 0 }; }
+      const k0 = diveM0(), Lj = Math.log(LEVELS.japan.zoom * k0), Lb = base.lz + Math.log(k0), Le = Math.log(R_E / DIVE.sEnd);
+      const L = Lb + (Le - Lb) * diveRamp(tau / DIVE.zEnd);
+      const sigma = Math.exp(-L), s = sigma * R_E;
+      // the globe: its centre onto the city's as the square of the scale; the map until the city's cap fills the ring
+      const pc = globe.poseFor(DIVE_LL.lat, DIVE_LL.lon, base.spin);
+      const kc = Math.min(1, (sigma * Math.exp(Lb)) ** 2);
+      const spin = pc.spin + (base.spin - pc.spin) * kc, tilt = pc.tilt + (base.tilt - pc.tilt) * kc;
+      const mapK = 1 - sm(Math.log(R_E / DIVE.mapOut[0]), Math.log(R_E / DIVE.mapOut[1]), L);
+      diveFollowZ = 1 / (k0 * sigma);
+      if (mapK > 0) {
+        globe.setPose(spin, tilt);
+        globe.setZoom(Math.min(DIVE.zCap, diveFollowZ));
+        const h = 2 * sigma * sigma / (1 - sigma * sigma);
+        /* T7 points: the join: from DIVE.join[0] to [1] (ground metres to the ring's edge) the map takes the city's ground tones
+           (points2: over the whole zoom from the Japan level's frame, so no moment reads as a cut; shaded as a ball) */
+        const tones = city ? city.diveTones() : null;
+        const join = tones ? { k: 0.95 * sm(Math.log(R_E / DIVE.join[0]), Math.log(R_E / DIVE.join[1]), L), land: tones.land, sea: tones.sea, air: tones.air, sun: tones.sun } : null;
+        map.setDive({ h, tanL: 1 / Math.sqrt(h * (2 + h)), ink: 1 - sm(Lj + Math.log(DIVE.ink[0]), Lj + Math.log(DIVE.ink[1]), L), ortho: sm(Lj + Math.log(1.05), Lj + Math.log(3), L), join });
+      } else map.setDive(null);
+      let cityK = 0;
+      if (city) {
+        cityK = sm(Math.log(R_E / DIVE.cityIn[0]), Math.log(R_E / DIVE.cityIn[1]), L);
+        if (city.progress() < 1) city.finish();   // the dive is the city's entrance: no draw-in from its lights
+        const B = city.diveBase(), kE = 1 / (2 * R_E);
+        // straight down over the globe's own centre (the city's centre until the drift has closed), north up
+        const tx = DIVE_C.x - ((spin - pc.spin) * 180 / Math.PI) * DIVE_MX, ty = DIVE_C.y + ((tilt - pc.tilt) * 180 / Math.PI) * DIVE_MY;
+        const H = DIVE.hRatio * s, k2 = H / (4 * s * s);
+        const q = Math.min(1, Math.max(0, (tau - DIVE.s3) / (1 - DIVE.s3))), e = q * q * (3 - 2 * q);
+        const lerp = (a, b) => a + (b - a) * e, loglerp = (a, b) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * e);
+        const hd = ((B.heading + 180) % 360 + 360) % 360 - 180;
+        const kT = loglerp(k2, B.bendK + kE), grow = Math.exp(9 * q * q);
+        city.setDive({
+          tilt: lerp(0, B.tilt), heading: lerp(0, hd), dist: loglerp(H, B.dist), focal: loglerp(DIVE.hRatio, B.focal),
+          target: [lerp(tx, B.target[0]), lerp(ty, B.target[1])], bendK: kT - kE,
+          mask: [DIVE_C.x, DIVE_C.y, DIVE.mask[0] * grow, DIVE.mask[1] * grow], fogT: DIVE.fogT * Math.exp(12 * q * q),
+          roofK: 1 - sm(0.55, 0.98, q), ball: 1 - sm(0, 0.55, q), follow: sm(0.6, 1, q), labels: sm(0.8, 1, q), lineK: sm(Math.log(R_E / 14000), Math.log(R_E / 5000), L),
+        });
+      }
+      diveLast = { tau: +tau.toFixed(4), s: Math.round(s), zoom: +diveFollowZ.toFixed(2), map: +mapK.toFixed(3), city: +cityK.toFixed(3) };
+      return { map: mapK, city: cityK };
+    },
+  };
   let controls = null;
   const arrivals = [];
   /* The open layout. The owner, 2026-11-26: "The globe seems to be the main focus like this design. Maybe the
@@ -306,7 +422,7 @@ export function mountScene({ probe = null } = {}) {
      the close it comes back down the same way. Its place follows a smoothed scroll position (presence, below);
      its strength also obeys the stage's rule, on every screen: never over the page's content. */
   const story = createStory({
-    globe, eye, drawSets, still,
+    globe, eye, drawSets, still, dive: diveCtl,
     onLevel(level) { controls?.setLevel(level); },
     onArrive({ level, cause, section }) {
       arrivals.push(`${section}:${level}:${cause}`); if (arrivals.length > 20) arrivals.shift();
@@ -502,7 +618,8 @@ export function mountScene({ probe = null } = {}) {
 
   function layout() {
     const w = innerWidth, h = innerHeight;
-    const base = sharpNow ? pixelRatioFor(w, h, profile.dprCap, undefined, PIXEL_BUDGET_SHARP, 1) : pixelRatioFor(w, h, profile.dprCap);   // P7
+    sharpLive = sharpWanted();   // T7 points2
+    const base = sharpLive ? pixelRatioFor(w, h, profile.dprCap, undefined, PIXEL_BUDGET_SHARP, 1) : pixelRatioFor(w, h, profile.dprCap);   // P7
     const dpr = govDprK < 1 ? Math.min(base, Math.max(GOV.dprMin, base * govDprK)) : base;   // GV4: the governor's resolution step
     const svh = svhProbe.getBoundingClientRect().height || h;
     comp = composition(w, h, isPhone(w, h) ? readHeroAnchors() : null, { stage: stageOn, svh });
@@ -593,7 +710,7 @@ export function mountScene({ probe = null } = {}) {
     if (!motionOn || paused) return;
     const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - M.t) / 1000));
     M.t = now;
-    const y = scrollY, lz = Math.log(globe.zoom());
+    const y = scrollY, lz = Math.log(story.baseZoom());   // T7 dive: the base's zoom (the dive's own stays inside the ring)
     M.owed += (y - M.lastY) * SCROLL_M + (lz - M.lastLz) * PUSH_M;
     M.skyMOwed += (y - M.lastY) * SCROLL_M; M.skyLzOwed += lz - M.lastLz;   // the sky's own two followers: metres scrolled, e-folds pushed
     M.lastY = y; M.lastLz = lz;
@@ -641,7 +758,7 @@ export function mountScene({ probe = null } = {}) {
     let dt = 0;
     if (F.on) dt = Math.min(0.25, Math.max(0, (now - F.t) / 1000));
     F.on = true; F.t = now;
-    const z = Math.max(1, globe.zoom());
+    const z = Math.max(1, diveFollowZ ?? globe.zoom());   // T7 dive: the follow at the dive's true zoom (none as it goes down)
     const nx = Math.max(-1, Math.min(1, (F.x - disc.cx) / Math.max(1, W / 2)));
     const ny = Math.max(-1, Math.min(1, (disc.cy - F.y) / Math.max(1, H / 2)));   // up is positive
     const ty = nx * FOLLOW_YAW / z, tp = ny * FOLLOW_PITCH / z;
@@ -653,6 +770,7 @@ export function mountScene({ probe = null } = {}) {
     F.outYaw = F.yaw.x * F.k; F.outPitch = F.pitch.x * F.k;
     globe.setFollow(F.outYaw * DEG, F.outPitch * DEG);
   }
+  let ringRainW = 1;   // T7 points2: the Tokyo weather's share of the room's rain inside the ring, eased (step)
   function step(dt) {
     clock += dt;
     if (rimIn < 1) rimIn = Math.min(1, clock / RING_IN);
@@ -668,6 +786,10 @@ export function mountScene({ probe = null } = {}) {
     story.update(dt);
     if (mapS.state === 'waiting' && story.viewLevel() === 'japan') loadMap('level');   // LV1: first need, at the latest
     if (cityS.state === 'waiting' && story.viewLevel() === 'tokyo') loadCity('level');   // LV2: the same for Tokyo
+    /* T7 points: the city is asked for once the Japan level has landed too (its map in), so the first dive finds it built,
+       compiled and on the GPU instead of loading it during the zoom; meanwhile it is warmed while unseen (warmCity) */
+    if (cityS.state === 'waiting' && mapS.state === 'landed' && story.viewLevel() === 'japan' && !story.moving()) loadCity('japan');
+    if (city && cityS.state === 'landed') warmCity();
     stage.y = scrollY;
     const pathK = presence();
     if (PRES.e > LEAVE_E) story.leave();   // LV1: the Earth has left: a held level ends, and the Earth returns at orbit
@@ -678,12 +800,14 @@ export function mountScene({ probe = null } = {}) {
     weather.setAway(smooth(0.25, 1, PRES.e));   // the room's own light as the Earth goes
     applyStage();
     follow();                // T2a: before the globe composes its pose for this frame
+    pinSun(dt);              // T7 round 3: the time control's sun (before the globe and the city read it)
     globe.update(dt);
+    pinSun(0);
     if (clouds) clouds.update();   // CL2: the zoom fade
     map?.update(dt);         // LV1: after the globe has posed the Earth (the follow included): the map is fixed to it
     city?.update(dt);        // LV2: the city's own camera, turned a little by the same follow
+    timeUI?.update(story.viewLevel() === 'tokyo' && !!city, tokyoA * stage.k, globe.layout, dt);   // T7: the time control
     if (aurora) aurora.update(dt); // EB2: its clock and the zoom fade
-    if (moon) moon.update(H);      // E2: its place and phase, once a minute
     if (glow) { glowK = still || paused ? 1 : Math.min(1, glowK + dt / GLOW_IN_S); glow.set(stage.k > 0.002, glowK); }   // GP1: nothing glows while the Earth and the ring are away
     eye.update(dt, !still && story.eyeDrifts());
     weather.update(dt);
@@ -692,6 +816,14 @@ export function mountScene({ probe = null } = {}) {
     solid = Math.max(solid, story.solid());   // the ring level brings the ring's dark body back (contact)
     const e = 1 - Math.pow(1 - rimIn, 3);
     weather.setRing(solid * stage.k, RIM * e * stage.k, 3 * DPR * (1 - solid));   // L2: the ring and its body go with the stage
+    /* T7 points2: inside the ring the Tokyo level's weather owns the room's rain (none clear, thin under cloud, all in
+       rain), by the city's share of the ring (so it comes and goes with the level and the dive); a weather change eases
+       over about half a second. Outside the ring, and at the other levels, the room's rain is as it was. */
+    if (city) {
+      const want = city.rainShare();
+      ringRainW = still || paused ? want : ringRainW + (want - ringRainW) * Math.min(1, dt / 0.45);
+      weather.setRingRain(1 - city.fade() * (1 - ringRainW));
+    }
     /* the disc is opaque wherever the Earth is drawn in it (it fills the disc at every level) or the ring's body is */
     /* LV1: the Earth is the hologram and the map together (the map is drawn on the same black ball) */
     stars.setDisc(disc.cx, disc.cy, disc.r, H, DPR, Math.max(solid * stage.k, Math.min(1, globe.reveal() * Math.min(1, globe.fade() + mapFade()))));
@@ -730,22 +862,13 @@ export function mountScene({ probe = null } = {}) {
     if (primeVeil) veil.mesh.visible = false;
     drawCalls = renderer.info.render.calls;
     frames++;
-    if (firstFrameAt === null) { firstFrameAt = performance.now(); starsAtFirstFrame = stars.count; scheduleDetail(); scheduleRestStars(); scheduleLate(); loadClouds(); loadAurora(); loadGlow(); loadMoon(); loadGovernor(); }
+    if (firstFrameAt === null) { firstFrameAt = performance.now(); starsAtFirstFrame = stars.count; scheduleDetail(); scheduleRestStars(); scheduleLate(); loadClouds(); loadAurora(); loadGlow(); loadGovernor(); }
   }
   /* GV4: the governor, after the first frame, once. */
   function loadGovernor() {
     if (still || !governWanted || governor || !ladder.length) return;
     /* P7: where the tier has the sharp level the governor has one more level, on top; its own level 0 is that one */
     import('./governor.mjs?v=1').then(m => { governor = m.createGovernor({ levels: ladder.length + sharpUp }); governor.reset(govLevel + sharpUp); governor.start(performance.now()); }).catch(() => { governor = null; });
-  }
-  /* E2: the Moon, after the first frame, once, on the tiers that load the detail. */
-  function loadMoon() {
-    if (!profile.detail || moonOff || moonState.state !== 'off') return;
-    moonState.state = 'loading';
-    import('./moon.mjs?v=1').then(m => {
-      moon = m.createMoon({ stars, sizeK: profile.detail === 'phone' ? 0.8 : 1 });
-      moon.update(H, true); scene.add(moon.mesh); moonState.state = 'on'; redraw();
-    }).catch(() => { moon = null; moonState.state = 'off'; });
   }
   /* GP1 >>> the glow pass, after the first frame, once. Its programs are compiled off the frame (prepare) before it is
      switched on. A failure, or a GPU that cannot draw to half-float targets, leaves the scene as it was, silently. */
@@ -843,7 +966,7 @@ export function mountScene({ probe = null } = {}) {
   function loadControls() {
     if (late.controls !== 'waiting') return;
     late.controls = 'loading';
-    import('./controls.mjs?v=10').then(m => {
+    import('./controls.mjs?v=11').then(m => {
       controls = m.createControls({ story, globe, overlay, onChange: redraw, follow: true });
       controls.place(comp, W, H);
       controls.setLevel(story.level());
@@ -875,7 +998,7 @@ export function mountScene({ probe = null } = {}) {
          washes the land from the Japan tile: the same two modules (and URLs) the detail loads, so nothing more is
          fetched; the lite tier loads neither */
       const [J, CW, LJ] = await Promise.all([
-        import('./japan.mjs?v=2'),
+        import('./japan.mjs?v=3'),
         profile.detail ? import('./data/coast-world.mjs?v=2').catch(() => null) : null,
         profile.detail ? import('./data/land-japan.mjs?v=1').catch(() => null) : null,
       ]);
@@ -944,20 +1067,70 @@ export function mountScene({ probe = null } = {}) {
       mapS.plate = 'failed';
     }
   }
-  /* TOKYO 3D: the Tokyo level's city (tokyo3d.mjs: PLATEAU's buildings for eight wards in two files, the streets,
-     water, trains and names of data/tokyo-map.mjs through tokyo.mjs), on the tiers that load the detail only, by the
-     Japan map's rule: requested on the intent or the first need, never before; the first file (the tall blocks) is
-     decoded and built in slices, the city lands, and on the desktop the second (the low buildings) follows; any
-     failure leaves the hologram standing in, silently. ?sceneDebug=1&tokyoCam=bay|near picks a camera (renders). */
+  /* TOKYO 3D: the Tokyo level's city (tokyo3d.mjs: PLATEAU's buildings for eight wards in two files coloured by their
+     use, the true ground and water of data/tokyo-ground.bin.gz, the streets, rail lines and names of data/tokyo-map.mjs
+     through tokyo.mjs, the light of one (time, weather) state, tokyo-light.mjs, and what moves, tokyo-movers.mjs), on
+     the tiers that load the detail only, by the Japan map's rule: requested on the intent or the first need, never
+     before; the ground and the first file (the tall blocks) are decoded and built in slices, the city lands, and on the
+     desktop the second (the low buildings) follows; any failure leaves the hologram standing in, silently.
+     ?sceneDebug=1&tokyoCam=bay|near picks a camera (renders). */
+  /* T7 points: the city loaded ahead of its level is warmed while it is unseen (the Japan level, no dive): a frame at a
+     time, one of its textures whose content changed is uploaded, or one of its meshes is drawn into a 1 px target (its
+     buffers uploaded; the shaders discard at fade 0), so the first dive's frames draw nothing for the first time. */
+  let warmRT = null, warmQ = null;
+  const cityTextures = new Set();
+  function warmCity() {
+    if (story.diving() || story.viewLevel() === 'tokyo' || still || paused) return;
+    if (!warmQ) {
+      warmQ = [];
+      city.mesh.traverse(o => {
+        if (o.isMesh || o.isPoints || o.isLine) warmQ.push(o);
+        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        for (const m of ms) for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) cityTextures.add(u.value);
+      });
+      cityS.warm = { meshes: warmQ.length, textures: cityTextures.size, uploads: 0, drawn: 0 };
+    }
+    for (const t of cityTextures) {
+      if (t.version > 0 && renderer.properties.get(t).__version !== t.version) { renderer.initTexture(t); cityS.warm.uploads++; return; }
+    }
+    const o = warmQ.shift();
+    if (!o) return;
+    drawUnseen(o);
+    cityS.warm.drawn++;
+  }
+  /** One object drawn into a 1 px target (its programs, buffers and textures on the GPU), whatever its visibility. */
+  function drawUnseen(o) {
+    if (!warmRT) warmRT = new THREE.WebGLRenderTarget(1, 1);
+    const was = renderer.getRenderTarget(), vis = o.visible;
+    o.visible = true;
+    renderer.setRenderTarget(warmRT);
+    renderer.render(o, globe.camera);
+    renderer.setRenderTarget(was);
+    o.visible = vis;
+  }
+  /* T7 points: the city's later meshes (the low buildings, each chunk of the detailed models) are put on the GPU one a
+     frame before they are added, so the landing's builds do not upload 15 MB in one frame */
+  const primeCity = o => new Promise(res => {
+    try { drawUnseen(o); } catch { /* drawn with the scene instead */ }
+    let done = false; const go = () => { if (!done) { done = true; res(); } };
+    requestAnimationFrame(go); setTimeout(go, 100);
+  });
   async function loadCity(why) {
     if (cityS.state !== 'waiting') return;
     cityS.state = 'loading'; cityS.why = why;
     cityS.requestedAt = Math.round(performance.now());
     try {
-      const T3 = await import('./tokyo3d.mjs?v=1');
+      const T3 = await import('./tokyo3d.mjs?v=2');
       const t0 = performance.now();
-      const camPick = sceneDebug ? T3.CAMS3D[query.get('tokyoCam')] : null;
-      const c = await T3.createTokyoCity({ THREE, globe, still, cam: camPick || null, follow: F, phone: !!comp.phone, holdDraw: () => mapFade() > 0.02 });   // no draw-in over the Japan ink
+      const pc = sceneDebug && query.get('tokyoCam') === 'proof' && query.get('proofCam') && T3.proofCam ? query.get('proofCam').split(',').map(v => (v === '' ? undefined : +v)) : null;   // r4 l2: the proof camera's numbers tried
+      const camPick = sceneDebug ? (pc ? T3.proofCam(pc) : T3.CAMS3D[query.get('tokyoCam')]) : null;
+      cityS.look = { ...tokyoLook };
+      /* r4 l2: the detailed models about Tokyo Station on the desktop tier only (never the phone's, never lite, which
+         has no city); ?sceneDebug=1: lod2=0 leaves them out, l2fade=<0..1> holds the swap, l2after=b builds them after
+         the low buildings */
+      const lod2 = profile.detail === 'desktop' && !comp.phone && !(sceneDebug && query.get('lod2') === '0');
+      const lod2Debug = sceneDebug ? { fadePin: query.get('l2fade') != null ? Math.min(1, Math.max(0, +query.get('l2fade') || 0)) : null, afterB: query.get('l2after') === 'b' } : null;
+      const c = await T3.createTokyoCity({ THREE, globe, still, cam: camPick || null, follow: F, phone: !!comp.phone, holdDraw: () => mapFade() > 0.02, look: tokyoLook, lod2, lod2Debug, prime: still ? null : primeCity, busy: () => story.diving() || (!still && story.viewLevel() !== 'tokyo') });   // no draw-in over the Japan ink (T7 points: loaded at the Japan level, the low buildings and the models wait for the landing in Tokyo)
       cityS.buildMs = Math.round(performance.now() - t0);
       c.setScale(comp.r);
       c.setFade(0);
@@ -974,6 +1147,18 @@ export function mountScene({ probe = null } = {}) {
       applyDraw();
       cityS.state = 'landed';
       cityS.landedAt = Math.round(performance.now());
+      /* T7: the time and weather control, at the Tokyo level only, beside the level buttons (a phone: one button) */
+      {
+        cityS.timeUI = 'loading';
+        import('./tokyo-timeui.mjs?v=1').then(m => {
+          timeUI = m.createTimeUI({
+            look: tokyoLook, phone: !!comp.phone,
+            onChange(s, why = {}) { if (why.time) sunHeld = false; tokyoLook.time = s.time; tokyoLook.weather = s.weather; cityS.look = { ...tokyoLook }; liveSunT = 1e9; c.setLook(s); pinSun(0); redraw(); },
+          });
+          cityS.timeUI = 'on';
+          redraw();
+        }, () => { cityS.timeUI = 'failed'; });
+      }
       redraw();
     } catch (e) {
       cityS.state = 'failed';
@@ -1001,7 +1186,19 @@ export function mountScene({ probe = null } = {}) {
     raf = requestAnimationFrame(frame);
     const elapsed = Math.max(0, (now - last) / 1000); last = now;
     if (elapsed > 0) fpsEMA += (Math.min(1 / elapsed, 240) - fpsEMA) * 0.04;
-    if (needsLayout) { needsLayout = false; layout(); }
+    /* T7 points2: the sharp level follows the level (on at Tokyo, off elsewhere) and is given back at once when it
+       drops frames: two quarter-second windows in a row under 50 fps (a pause over 250 ms is not counted) */
+    if (sharpWanted() !== sharpLive) { needsLayout = true; sharpWin = { t0: now, n: 0, slow: 0 }; }
+    else if (sharpLive && elapsed > 0 && elapsed < 0.25) {
+      sharpWin.n++;
+      if (now - sharpWin.t0 >= 250) {
+        const fps = sharpWin.n * 1000 / (now - sharpWin.t0);
+        sharpWin.slow = fps < 50 ? sharpWin.slow + 1 : 0;
+        sharpWin.t0 = now; sharpWin.n = 0;
+        if (sharpWin.slow >= 2 && now - sharpLiveAt > 1500) { sharpVeto = true; needsLayout = true; }
+      }
+    }
+    if (needsLayout) { needsLayout = false; const was = sharpLive; layout(); if (sharpLive && !was) sharpLiveAt = now; }
     step(Math.min(elapsed, 0.05));
     draw();
     if (governor && !govFed) { const change = governor.frame(now); if (change) applyGovernor(change.level - sharpUp); }   // GV4 (P7: the governor's level 0 is the scene's top level)
@@ -1195,21 +1392,24 @@ export function mountScene({ probe = null } = {}) {
 
   if (sceneDebug) {
     window.__sceneDebugArrive = () => startArrival(true);
+    /* T7 dive: hold the dive at tau (0..1) while a JAPAN <-> TOKYO move runs (renders, a later test); null lets it go on */
+    window.__sceneDebugDive = t => { const on = story.pinDive(t); redraw(); return on; };
+    window.__sceneDebugDiveNow = () => [+story.diveTau().toFixed(4), cityS.state, city ? city.lod2().state : null];   // cheap, per frame (clips)
     window.__sceneVeil = () => veil.debug(true);   // the copy boxes the veil dims (document css px)
     window.__sceneDebug = () => ({
       engine: 'next', quality: still ? 'reduced' : tier, tier, reduced, lite: tier === 'lite', still, paused, systemReduced,
+      diveView: { last: diveLast, map: map?.dive ? map.dive() : null, enabled: diveCtl.enabled(), ready: diveCtl.ready() },   // T7 dive (the story's own: dive)
       dpr: Math.min(globalThis.devicePixelRatio || 1, profile.dprCap), rendererDpr: renderer.getPixelRatio(),
       renderPath: 'direct', fps: Math.round(fpsEMA), drawCalls, frames, running, programs: renderer.info.programs?.length ?? null,
       dots: globe.count, candidates: globe.candidates, streaks: weather.streaks, ripples: weather.ripples, stars: stars.count,
       beam: profile.beam, mode, arrived, modeLog: [...modeLog], section: story.section(), light: { ...weather.lightDebug(), veil: veilScale },
       ...story.debug(), arrivals: [...arrivals], veilMask: veil.debug(), controls: controls?.debug() ?? null, late: { ...late }, cities: globe.citiesSet(), clouds: { ...cloudState, lines: clouds ? clouds.lines() : 0, zoomK: clouds ? +clouds.zoomK().toFixed(3) : 0, buildMs: clouds ? clouds.buildMs : null },
       aurora: aurora ? (({ dark, zoomK }) => ({ state: auroraState.state, dark, zoomK }))(aurora.debug()) : { state: auroraState.state, dark: 0, zoomK: 0 },
-      moon: { state: moonState.state, ...(moon ? moon.debug() : {}) },   // E2
       governor: governor ? (g => ({ ...g, level: g.level - sharpUp, changes: g.changes.map(c => ({ ...c, level: c.level - sharpUp, from: c.from - sharpUp })), wanted: governWanted, ladder: [...ladder], taken: ladder.slice(0, Math.max(0, govLevel)), dprK: govDprK, drawn: weather.drawn(), cloudsOff: govCloudsOff }))(governor.debug())
         : { wanted: governWanted, level: govLevel, state: 'off', ladder: [...ladder] },   // GV4 (P7: level -1 is the sharp level)
-      sharp: { has: Boolean(profile.sharp), ask: sharpAsk, earns: sharpUp === 1, on: sharpNow, budget: sharpNow ? PIXEL_BUDGET_SHARP : PIXEL_BUDGET },   // P7
+      sharp: { has: Boolean(profile.sharp), ask: sharpAsk, earns: sharpUp === 1, on: sharpNow, live: sharpLive, veto: sharpVeto, budget: sharpLive ? PIXEL_BUDGET_SHARP : PIXEL_BUDGET },   // P7 (T7 points2: live = drawn sharp now)
       glow: { state: glowState.state, wanted: glowWanted, ...(glow ? { ...glow.debug(), veilOrder: veil.mesh.renderOrder } : {}) },   // GP1
-      canvas: [canvas.width, canvas.height], pixels: canvas.width * canvas.height, pixelBudget: sharpNow ? PIXEL_BUDGET_SHARP : PIXEL_BUDGET,
+      canvas: [canvas.width, canvas.height], pixels: canvas.width * canvas.height, pixelBudget: sharpLive ? PIXEL_BUDGET_SHARP : PIXEL_BUDGET,
       presence: { e: +PRES.e.toFixed(4), y: Math.round(PRES.y), closeAt: Math.round(PRES.closeAt), disc: { cx: Math.round(disc.cx), cy: Math.round(disc.cy), r: Math.round(disc.r) } },
       stageBands: (() => { const out = [], zt = scrollY + stage.zone[0] + PRES.dy, zb = scrollY + stage.zone[1] + PRES.dy + PRES.dr * 2; for (let i = 0; i < stage.n && out.length < 8; i++) if (stage.bands[2 * i + 1] > zt && stage.bands[2 * i] < zb) out.push([Math.round(stage.bands[2 * i]), Math.round(stage.bands[2 * i + 1])]); return { zone: [Math.round(zt), Math.round(zb)], in: out, moving: stage.moving.map(m => [Math.round(m.top), Math.round(m.bottom), m.k]) }; })(),
       stage: { strength: +stage.k.toFixed(4), zone: stage.zone.map(v => +v.toFixed(1)), phone: comp.phone, y: stage.y, bands: stage.n, measures: stage.measures },
@@ -1264,8 +1464,15 @@ export function mountScene({ probe = null } = {}) {
           visible: city?.mesh.visible ?? false, camera: city ? city.camera.name : null, lines: s?.lines ?? 0, trains: s?.trains ?? 0, cars: s?.cars ?? 0, towers: s?.towers ?? 0, bridges: s?.bridges ?? 0, ships: s?.ships ?? 0, riverLights: s?.riverLights ?? 0, primary: s?.primary ?? 0,
           ticks: s?.ticks ?? 0, segments: s ? s.segments.flat + s.segments.lift : 0, drawn: city ? +city.progress().toFixed(3) : 0, drawing: city?.drawing() ?? false, draws: city?.draws() ?? 0,
           clock: city ? +city.clock().toFixed(3) : 0, trainsAt: city ? city.trains(6) : [], labels: city ? city.labels() : [], phone: city ? city.phone() : false, night: city ? city.night() : null,
-          scale: city ? +city.scale().toFixed(3) : null, requestedAt: cityS.requestedAt, landedAt: cityS.landedAt, buildMs: cityS.buildMs,
+          scale: city ? +city.scale().toFixed(3) : null, requestedAt: cityS.requestedAt, landedAt: cityS.landedAt, buildMs: cityS.buildMs, warm: cityS.warm ? { ...cityS.warm } : null,   // T7 points
           parts: city?.parts ? JSON.parse(JSON.stringify(city.parts())) : null, timing: s?.timing ? JSON.parse(JSON.stringify(s.timing)) : null, landmarks: s?.landmarks ?? [],
+          /* T7: the look (time: a pinned Tokyo hour or null for now; named: dawn|dusk|evening when asked so), the light
+             it gives (city.light()), the movers, the time control */
+          time: tokyoLook.time == null ? null : +tokyoLook.time.toFixed(3), named: tokyoLook.named, live: tokyoLook.time == null, weather: tokyoLook.weather, bend: tokyoLook.bend,
+          light: city?.light ? city.light() : null, movers: city?.movers ? city.movers() : null,
+          lod2: city?.lod2 ? city.lod2() : null,   // r4 l2: the detailed models (tokyo3d.mjs)
+          dive: city?.dive ? city.dive() : null,   // T7 dive: the city's camera on the dive (null: the level's own)
+          control: { state: cityS.timeUI ?? 'off', ...(timeUI ? timeUI.debug() : {}) },
         };
       })(),
       pose: (() => { const p = globe.pose(), h = globe.hero(); return { spin: +p.spin.toFixed(4), tilt: +p.tilt.toFixed(4), heroSpin: +h.spin.toFixed(4), heroTilt: +h.tilt.toFixed(4) }; })(),

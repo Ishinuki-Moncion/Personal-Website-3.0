@@ -79,7 +79,25 @@ function stepChannel(c, target, dt) {
 function setChannel(c, x, v = 0) { c.a = x; c.b = x; c.av = v; c.bv = v; }
 const settled = (c, target, eps) => Math.abs(c.b - target) < eps && Math.abs(c.a - target) < eps && Math.abs(c.bv) < eps * 6;
 
-export function createStory({ globe, eye, drawSets, still = false, onArrive = () => {}, onLevel = () => {}, sections = null }) {
+/* T7, THE DIVE (the owner, 2026-11-29: "from japan view to tokyo top down view (where it looks like we are zooming into
+   tokyo from japan view, this needs to still retain the spherical) to as a visitor sees now view"). Between the JAPAN
+   and TOKYO levels the view travels: one progress, tau (0 the Japan level's frame, 1 the Tokyo level's own view), whose
+   picture is next.mjs's (createDive: the map zooming about Tokyo on the ball, the city taking over at the same scale as
+   a cap on the ball, then the view coming down and turning to the level's camera). tau moves at DIVE_S for the whole
+   way, its speed eased in and out over DIVE_LAG (so a press in the middle turns it round with no snap); the picture's
+   own easing is in the path. The story's channels (the base) wait at the Japan level's frame while the dive needs
+   them there, and follow the level's own targets where the picture no longer depends on them. EARTH to TOKYO: the
+   ordinary move to the Japan level's frame, the dive starting as it nears it (no stop); TOKYO to EARTH: the dive back,
+   the ordinary climb leaving as the zoom opens out (DIVE_RELEASE). Under reduced motion, paused, on the lite tier, or
+   with no map or city (dive.enabled()), the move is the plain one as before. */
+export const DIVE_S = 2.6, DIVE_LAG = 0.12, DIVE_SOFT = 0.07;
+/** tau where the base may leave the Japan frame (the zoom's share of the picture is over), and where, going up, it is let go. */
+export const DIVE_BASE_FREE = 0.62, DIVE_RELEASE = 0.12;
+/** While the city is not ready, tau waits short of the hand-over (the map still zooming, slowly). */
+export const DIVE_HOLD = 0.27;
+export const diveStage = tau => (tau <= 0 ? 'japan' : tau >= 1 ? 'tokyo' : tau < 0.3 ? 'zoom' : tau < 0.6 ? 'handover' : 'landing');
+
+export function createStory({ globe, eye, drawSets, still = false, onArrive = () => {}, onLevel = () => {}, sections = null, dive = null }) {
   const SECTIONS = sections || SECTIONS_TABLE;   // a caller (a unit test) may pass a table of its own
   const routeMid = (() => {
     const a = latLonToXYZ(DALLAS.lat, DALLAS.lon), b = latLonToXYZ(TOKYO.lat, TOKYO.lon);
@@ -102,6 +120,11 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
   let takenOver = false, holding = false, idleTimer = 0;
   let handOn = false;              // T2a: this take-over began with a hand on the globe (a drag); the cursor follow stands down for it
   const stats = { moves: 0, cuts: 0, retargets: 0, userTurn: 0, lastPick: null, lastMoveS: null };
+  /* T7 dive: on while the view is on the dive's path (moving on it, or resting at its Tokyo end); tau its progress, v its
+     speed (tau a second), goal where it heads, wait how long it has waited for the city, hold whether the base is held */
+  const DV = { on: false, tau: 0, v: 0, goal: 0, wait: 0, hold: false, base: { spin: 0, tilt: 0, lz: 0 }, shares: null };
+  const japanFrame = () => { const p = lookAt('japan'); return { spin: p.spin, tilt: p.tilt, lz: Math.log(LEVELS.japan.zoom) }; };
+  const diveWanted = () => Boolean(dive) && !stillNow && dive.enabled() && (T.level === 'tokyo' || DV.tau > 1e-6);
 
   // ---------------------------------------------------------------- views
   function lookAt(look) {
@@ -122,6 +145,9 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
   const eyeTarget = () => { const f = eye.frontAngle(); return C.eye.b + wrapPi(f - C.eye.b); };
   const turnDist = () => Math.hypot(wrapPi(T.spin - C.spin.b), T.tilt - C.tilt.b);
   const distance = () => turnDist() + Math.abs(T.lz - C.lz.b) / LZ_FULL + Math.abs(T.solid - C.solid.b);
+  /** T7 dive: EARTH to TOKYO, until the dive has started the base aims at the Japan frame (update, below); else at T. */
+  const diveAim = () => (DV.on && T.level === 'tokyo' && DV.tau <= 0 ? japanFrame() : null);
+  const aimDist = () => { const a = diveAim(); return a ? Math.hypot(wrapPi(a.spin - C.spin.b), a.tilt - C.tilt.b) : turnDist(); };
 
   // ---------------------------------------------------------------- moves and cuts
   function leaveFree() {
@@ -141,8 +167,21 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     globe.setPose(C.spin.b, C.tilt.b);
     globe.setZoom(Math.exp(C.lz.b));
     if (T.eye === 'front' || (T.eye === 'gone' && !free)) eye.setAngle(C.eye.b);
-    for (const [k, c] of Object.entries(alpha)) drawSets[k].set(Math.min(1, Math.max(0, c.b)));
+    const share = Object.fromEntries(Object.entries(alpha).map(([k, c]) => [k, Math.min(1, Math.max(0, c.b))]));
+    if (DV.on && dive) {
+      /* T7 dive: the picture of tau (it poses the globe itself where the map shows); the map's share is the Japan level's
+         times the dive's map, the city's the Japan level's times the dive's city (the draw sets' channels hold the Japan
+         level's shares for the whole dive) */
+      const b = DV.tau < DIVE_BASE_FREE ? { spin: C.spin.b, tilt: C.tilt.b, lz: C.lz.b } : japanFrame();   // past the zoom the picture is the Japan frame's, whatever the base does
+      const r = dive.apply(DV.tau, b, T.level === 'tokyo');
+      DV.shares = r;
+      if (share.tokyo != null) share.tokyo = Math.min(1, share.tokyo + (share.japan ?? 0) * r.city);
+      if (share.japan != null) share.japan *= r.map;
+    }
+    for (const [k, v] of Object.entries(share)) drawSets[k].set(v);
   }
+  /** The level whose draw set the channels hold: on the dive's path, the Japan level's (the dive splits it). */
+  const alphaLevel = () => (DV.on && (T.level === 'tokyo' || DV.tau > DIVE_RELEASE) && (dominant === 'japan' || dominant === 'tokyo') ? 'japan' : dominant);
   function cut(cause) {
     leaveFree();
     move = null;
@@ -151,7 +190,10 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     if (T.eye === 'front') setChannel(C.eye, eyeTarget());
     else if (T.eye === 'drift' && T.free) eye.park();   // reduced motion: the eye's one place is over Tokyo
     setDominant(T.level);
-    for (const [k, c] of Object.entries(alpha)) setChannel(c, LEVELS[dominant].draw === k ? 1 : 0);
+    /* T7 dive: a cut lands it at its end (paused: whole, at once); at the Tokyo end it stays on (its picture is the
+       level's own view), anywhere else it is over */
+    if (DV.on) { DV.tau = T.level === 'tokyo' ? 1 : 0; DV.v = 0; DV.goal = DV.tau; DV.hold = false; DV.on = DV.tau > 0; }
+    for (const [k, c] of Object.entries(alpha)) setChannel(c, LEVELS[alphaLevel()].draw === k ? 1 : 0);
     stats.cuts++;
     apply();
     if (T.free && !takenOver) { free = true; globe.drive(false); }
@@ -164,8 +206,44 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     stats.moves++;
     const D0 = distance();
     const descend = T.lz > C.lz.b + 1e-3, climb = T.lz < C.lz.b - 1e-3;
-    move = { t: 0, cause, to: T.level, D0, switched: dominant === T.level, gateZoom: descend && turnDist() > 0.02, gateTurn: climb, turn0: turnDist(), lz0: C.lz.b };
+    /* T7 dive: on its path from now (a dive in flight stays on it whatever is pressed: it turns round or carries on) */
+    if (!DV.on && diveWanted()) {
+      DV.on = true; DV.wait = 0;
+      // the draw sets' channels hold the Japan level's shares: from the Japan level that is where they are already
+      for (const [k, c] of Object.entries(alpha)) if (dominant === 'japan') setChannel(c, LEVELS.japan.draw === k ? 1 : 0, 0);
+    }
+    /* the turn gate is measured to the pose the base actually turns to (aimDist): EARTH to TOKYO on the dive's path that
+       is the Japan frame, not the Tokyo level's own pose (measured to that, a turn that starts nearer Tokyo than 1/0.6 of
+       the Japan frame's offset never passed the gate: the zoom held at 1, the dive waited for the frame for ever) */
+    const turn0 = aimDist();
+    move = { t: 0, cause, to: T.level, D0, switched: dominant === T.level, gateZoom: descend && turn0 > 0.02, gateTurn: climb, turn0, lz0: C.lz.b };
   }
+  /* T7 dive: one step of tau toward its goal, and the base's own targets while the dive needs it at the Japan frame.
+     Returns the base's targets ({ spin, tilt, lz, gates }) for this frame. */
+  function stepDive(dt) {
+    const toT = T.level === 'tokyo';
+    const J = japanFrame();
+    const near = Math.hypot(wrapPi(J.spin - C.spin.b), J.tilt - C.tilt.b) < 0.06 && Math.abs(J.lz - C.lz.b) < 0.12;
+    let goal;
+    if (toT) {
+      goal = DV.tau > 0 || near ? 1 : 0;   // from elsewhere (the Earth) the dive starts as the base nears the Japan frame
+      if (goal === 1 && !dive.ready()) { DV.wait += dt; goal = Math.min(1, Math.max(DV.tau, DIVE_HOLD - 0.06 * Math.exp(-DV.wait / 2.5))); }
+    } else goal = 0;
+    DV.goal = goal;
+    if (DV.pin != null) { DV.tau = DV.pin; DV.v = 0; DV.hold = toT ? DV.tau > 0 && DV.tau < DIVE_BASE_FREE : DV.tau > DIVE_RELEASE; return DV.hold ? J : null; }   // debug: held at a tau (pinDive)
+    // full speed at once (eased in over DIVE_LAG), slowing over the last DIVE_SOFT of the way to the goal
+    const vmax = 1 / DIVE_S;
+    const vt = Math.max(-vmax, Math.min(vmax, (goal - DV.tau) * vmax / DIVE_SOFT));
+    DV.v += (vt - DV.v) * (1 - Math.exp(-dt / DIVE_LAG));
+    DV.tau += DV.v * dt;
+    if (Math.abs(goal - DV.tau) < 2e-3 && Math.abs(DV.v) < vmax * 0.1 && (goal === 0 || goal === 1)) { DV.tau = goal; DV.v = 0; }   // the last 0.2 %: the path is flat at both ends
+    if (DV.tau >= 1) { DV.tau = 1; if (DV.v > 0) DV.v = 0; }
+    if (DV.tau <= 0) { DV.tau = 0; if (DV.v < 0) DV.v = 0; }
+    DV.hold = toT ? DV.tau > 0 && DV.tau < DIVE_BASE_FREE : DV.tau > DIVE_RELEASE;
+    if (!toT && DV.tau <= 0 && Math.abs(DV.v) < 1e-9) DV.on = false;   // back at the Japan frame: the dive is over
+    return DV.hold ? J : null;
+  }
+  const diveSettled = () => !DV.on || (DV.tau === DV.goal && (DV.goal === 0 || DV.goal === 1) && DV.v === 0);
   function arrive() {
     const m = move;
     stats.lastMoveS = +m.t.toFixed(2);
@@ -188,24 +266,39 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     }
     let spinT = T.spin, tiltT = T.tilt, lzT = T.lz;
     if (move) move.t += dt;
-    if (move) {
+    const held = DV.on && dive ? stepDive(dt) : null;   // T7 dive: the base waits at the Japan frame while the dive needs it
+    if (held) { spinT = held.spin; tiltT = held.tilt; lzT = held.lz; }
+    else if (move && DV.on && T.level === 'tokyo' && DV.tau >= DIVE_BASE_FREE) { move.gateZoom = false; move.gateTurn = false; }   // unseen now: straight to the level's targets
+    else if (move) {
       // a turn, then the descent; for a climb, the climb leads and the turn follows
-      if (move.gateZoom && turnDist() > move.turn0 * 0.6) lzT = C.lz.a;
+      if (move.gateZoom && aimDist() > move.turn0 * 0.6) lzT = C.lz.a;
       else move.gateZoom = false;
       if (move.gateTurn && Math.abs(C.lz.b - T.lz) > Math.abs(move.lz0 - T.lz) * 0.6) { spinT = C.spin.a; tiltT = C.tilt.a; }
       else move.gateTurn = false;
+    }
+    if (DV.on && T.level === 'tokyo' && !held) {
+      // EARTH to TOKYO: the ordinary move aims at the Japan frame until the dive has started
+      if (DV.tau <= 0) { const J = japanFrame(); spinT = J.spin; tiltT = J.tilt; lzT = (move && move.gateZoom) ? lzT : J.lz; }
     }
     stepChannel(C.spin, spinT, dt); stepChannel(C.tilt, tiltT, dt); stepChannel(C.lz, lzT, dt);
     stepChannel(C.solid, T.solid, dt); stepChannel(C.veil, T.veil, dt);
     const eyeT = T.eye === 'front' ? eyeTarget() : C.eye.b;
     if (T.eye === 'front') stepChannel(C.eye, eyeT, dt);
-    if (move && !move.switched && (move.D0 < 2e-3 || 1 - distance() / move.D0 >= 0.5)) { move.switched = true; setDominant(move.to); }
-    for (const [k, c] of Object.entries(alpha)) stepChannel(c, LEVELS[dominant].draw === k ? 1 : 0, dt);
+    if (DV.on) {
+      /* T7 dive: the level shown is the dive's (TOKYO from the middle of the hand-over); the ordinary switch only for the
+         part of the way off the dive's path (to and from the Earth) */
+      if (DV.tau >= 0.45) setDominant('tokyo');
+      else if (dominant === 'tokyo' && (T.level !== 'tokyo' || DV.tau > 0)) setDominant('japan');
+      if (move && !move.switched && T.level !== 'tokyo' && !DV.hold && (move.D0 < 2e-3 || 1 - distance() / move.D0 >= 0.5)) { move.switched = true; setDominant(move.to); }
+      if (move && !move.switched && T.level === 'tokyo' && DV.tau <= 0 && dominant !== 'japan' && (move.D0 < 2e-3 || 1 - distance() / move.D0 >= 0.5)) setDominant('japan');
+      if (move && dominant === move.to) move.switched = true;
+    } else if (move && !move.switched && (move.D0 < 2e-3 || 1 - distance() / move.D0 >= 0.5)) { move.switched = true; setDominant(move.to); }
+    for (const [k, c] of Object.entries(alpha)) stepChannel(c, LEVELS[alphaLevel()].draw === k ? 1 : 0, dt);
     apply();
-    if (move && move.switched && !move.gateZoom && !move.gateTurn
+    if (move && move.switched && diveSettled() && !move.gateZoom && !move.gateTurn
       && settled(C.spin, T.spin, 0.003) && settled(C.tilt, T.tilt, 0.003) && settled(C.lz, T.lz, 0.006)
       && settled(C.solid, T.solid, 0.006) && (T.eye !== 'front' || settled(C.eye, eyeT, 0.004))
-      && Object.entries(alpha).every(([k, c]) => settled(c, LEVELS[dominant].draw === k ? 1 : 0, 0.004))) arrive();
+      && Object.entries(alpha).every(([k, c]) => settled(c, LEVELS[alphaLevel()].draw === k ? 1 : 0, 0.004))) arrive();
   }
 
   // ---------------------------------------------------------------- the page's sections
@@ -290,11 +383,19 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     /** T2a: a drag's take-over: from the drag's start until the take-over lapses or is released. */
     handled: () => holding || (takenOver && handOn),
     solid: () => C.solid.b, veil: () => C.veil.b, eyeDrifts: () => free && !move && T.eye === 'drift',
+    /** T7 dive: the base's zoom (the floor's push reads it: the dive's own zoom stays inside the ring), and the dive. */
+    baseZoom: () => Math.exp(C.lz.b), diving: () => DV.on && DV.tau > 0 && DV.tau < 1, diveTau: () => DV.tau,
+    /** Debug (?sceneDebug=1, next.mjs __sceneDebugDive): hold the dive at tau (a number) while its move runs; null lets it go. */
+    pinDive(t) { DV.pin = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : null; return DV.on; },
     debug: () => ({
       level: dominant, sectionLevel: (SECTIONS[section] || SECTIONS.home).level, viewLevel: T.level, takenOver, held: levelHeld(), moving: Boolean(move),
       zoom: +Math.exp(C.lz.b).toFixed(3), free, moves: stats.moves, cuts: stats.cuts, retargets: stats.retargets,
       userTurn: stats.userTurn, lastPick: stats.lastPick, lastMoveS: stats.lastMoveS, veil: +C.veil.b.toFixed(3), solid: +C.solid.b.toFixed(3),
+      /* T7 dive: where it is (stage: japan, zoom, handover, landing, tokyo; tau 0..1; v tau a second; goal; waiting for the city) */
+      dive: { on: DV.on, stage: DV.on ? diveStage(DV.tau) : 'off', tau: +DV.tau.toFixed(4), v: +DV.v.toFixed(4), goal: +DV.goal.toFixed(3), hold: DV.hold, waited: +DV.wait.toFixed(2), map: DV.shares ? +DV.shares.map.toFixed(3) : null, city: DV.shares ? +DV.shares.city.toFixed(3) : null },
       fade: Object.fromEntries(Object.entries(alpha).map(([k, c]) => [k, +c.b.toFixed(3)])),
+      /* the move's gates (a turn, then the descent; a climb, then the turn) and how far the base has still to turn to its aim */
+      gate: move ? { zoom: move.gateZoom, turn: move.gateTurn, turn0: +move.turn0.toFixed(4), left: +aimDist().toFixed(4), toLevel: +turnDist().toFixed(4) } : null,
     }),
   };
 }

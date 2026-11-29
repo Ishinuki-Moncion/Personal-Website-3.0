@@ -76,7 +76,9 @@ export function* decodeSteps(buf) {
     ground[b] = unzig(readVarint(H, sh)) * hq; height[b] = readVarint(H, sh) * hq; peak[b] = height[b] + readVarint(H, sh) * hq;
     if ((b & 16383) === 16383) yield b;
   }
-  return { header, n, ringStart, vertStart, xy, ground, height, peak };
+  /* T7: the use and storey-height byte per building (stream 'u', when the file has it; header.uses names the uses) */
+  const use = header.streams.u ? S('u').slice() : null;
+  return { header, n, ringStart, vertStart, xy, ground, height, peak, use };
 }
 
 /** Fetches and gunzips the baked file (DecompressionStream: Chrome 80, Safari 16.4, Firefox 113). */

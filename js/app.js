@@ -373,7 +373,7 @@
     /* P5: the lightbox's captions carry Japanese the page has not shown yet; on the English page that is the first
        need of the full Japanese face (the first view has a 5 KB face of its own): ask for it now, as the lightbox
        opens, so the caption does not wait on it */
-    try { document.fonts.load("400 1em 'M PLUS Rounded 1c'", '\u30b3\u30c7'); } catch { /* no font loading API: the caption asks for it itself */ }
+    try { document.fonts.load("400 1em 'Zen Kaku Gothic New'", '\u30b3\u30c7'); } catch { /* no font loading API: the caption asks for it itself */ }
   }
 
   /* Image strategy: each shot carries a 140px thumb as a lazy image (P5: until
@@ -493,7 +493,12 @@
     }
     if (lbPos) lbPos.textContent = String(lbIndex + 1).padStart(2, '0') + '/' + String(sources.length).padStart(2, '0');
     if (lbId) lbId.textContent = 'IMG_' + String(lbIndex + 1).padStart(2, '0');
-    if (lbExif) lbExif.textContent = (shots[lbIndex] && shots[lbIndex].dataset.meta) || 'EXIF//REDACTED';
+    /* Q9 (audit 2.14): real camera settings where the photograph has them; otherwise no line (no placeholder) */
+    if (lbExif) {
+      const meta = (shots[lbIndex] && shots[lbIndex].dataset.meta) || '';
+      lbExif.textContent = meta;
+      lbExif.hidden = !meta;
+    }
     thumbs.forEach((t, k) => t.classList.toggle('active', k === lbIndex));
     const active = thumbs[lbIndex];
     if (active && active.scrollIntoView) { /* avoid scrollIntoView per guidance */ }
@@ -777,26 +782,49 @@
   });
 
   /* ---------------- CONTROL DECK ---------------- */
+  /* Q9 (audit 2.12, the owner's word 2026-11-29): the deck opens from the nav's "Deck" and the mobile menu's
+     "Control deck" (.deck-open), not from a corner button over the reading column. Both openers carry
+     aria-controls="deck" and say the deck's state with aria-expanded. The deck is a disclosure at the end of the
+     page's order, so opening it moves focus to its first control; Escape gives focus back to the opener (the menu
+     button when it was the menu's, as the menu closes when the deck opens); a press or focus outside closes it. */
   const deck = $('.deck');
-  const deckToggle = $('.deck-toggle');
-  function setDeck(open) {
-    if (!deck || !deckToggle) return;
+  const deckOpeners = $$('.deck-open');
+  const burgerEl = $('.nav-burger');
+  let deckReturnFocus = null;
+  const deckIsOpen = () => !!(deck && deck.classList.contains('open'));
+  const onDeckOpener = target => deckOpeners.some(b => b.contains(target));
+  function setDeck(open, opener) {
+    if (!deck) return;
     deck.inert = !open;
     deck.classList.toggle('open', open);
     deck.setAttribute('aria-hidden', open ? 'false' : 'true');
-    deckToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    deckToggle.setAttribute('aria-label', open ? 'Close control deck' : 'Open control deck');
+    deckOpeners.forEach(b => b.setAttribute('aria-expanded', open ? 'true' : 'false'));
+    if (open) {
+      deckReturnFocus = opener && opener.closest('#mobileMenu') ? burgerEl : opener || null;
+      focusWhenFocusable(deck.querySelector('button, a[href]'));
+    }
   }
-  deckToggle && deck && deckToggle.addEventListener('click', () => setDeck(!deck.classList.contains('open')));
+  function closeDeck(giveFocusBack) {
+    if (!deckIsOpen()) return;
+    setDeck(false);
+    const back = deckReturnFocus;
+    deckReturnFocus = null;
+    if (giveFocusBack && back && back.focus) back.focus();
+  }
+  deckOpeners.forEach(b => b.addEventListener('click', () => {
+    if (deckIsOpen()) { closeDeck(true); return; }
+    if (b.closest('#mobileMenu')) setMenu(false);
+    setDeck(true, b);
+  }));
   document.addEventListener('click', e => {
-    if (deck && deckToggle && deck.classList.contains('open') && !deck.contains(e.target) && !deckToggle.contains(e.target))
-      setDeck(false);
+    if (deckIsOpen() && !deck.contains(e.target) && !onDeckOpener(e.target)) closeDeck(false);
+  });
+  deck && deck.addEventListener('focusout', e => {
+    const to = e.relatedTarget;
+    if (to && !deck.contains(to) && !onDeckOpener(to)) closeDeck(false);
   });
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && deck && deck.classList.contains('open')) {
-      setDeck(false);
-      deckToggle && deckToggle.focus();
-    }
+    if (e.key === 'Escape' && deckIsOpen()) closeDeck(true);
   });
 
   /* ---------------- CONTACT SIGNAL ROW ----------------
@@ -849,7 +877,11 @@
   });
   // the deck's language pair is two links (LANGUAGE LINKS above): nothing to wire here
   // reboot
-  $('.deck-reboot') && $('.deck-reboot').addEventListener('click', () => { try { sessionStorage.removeItem('daikie-booted'); } catch (e) {} location.reload(); });
+  /* Q9 (audit 2.1): the boot sequence plays only when asked for here; js/boot.js reads the ask once and clears it */
+  $('.deck-reboot') && $('.deck-reboot').addEventListener('click', () => {
+    try { sessionStorage.removeItem('daikie-booted'); sessionStorage.setItem('daikie-reboot', '1'); } catch (e) {}
+    location.reload();
+  });
 
   /* ---------------- INIT ---------------- */
   let heroStarted = false;

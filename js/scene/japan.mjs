@@ -703,6 +703,21 @@ const GLSL_PLATE_EDGE = /* glsl */`
 `;
 const GLSL_PAPER = /* glsl */`
   uniform vec2 uRes; uniform float uDpr, uWash, uTileOn, uPlateOn;
+  uniform vec4 uDive;   // T7 dive: x on, y the camera's height over the ball (Earth radii, kept apart from 1 so it survives float), z tan of the limb's half angle
+  /* T7 points: uDiveJ x the join's share (the map's land and sea taking the city's ground tones uDiveLand, uDiveSea as
+     the city comes in), yz the plate's size in texels (0: no plate) */
+  uniform vec4 uDiveJ; uniform vec3 uDiveLand, uDiveSea;
+  /* T7 points2: the joined ground is still a ball: darker toward the limb, lit from the sun's side (uDiveSun xyz the
+     sun over Tokyo, east north up; w the day's share), a thin rim of air (uDiveAir) on its edge. The city's ground
+     (tokyo3d.mjs diveBall) shades itself by the same rule, so the two meet without a seam. */
+  uniform vec3 uDiveAir; uniform vec4 uDiveSun;
+  vec3 diveBall(vec3 c, vec2 q){
+    float r2 = min(dot(q, q), 1.0), r = sqrt(r2), nz = sqrt(1.0 - r2);
+    float lam = clamp(dot(vec3(q, nz), uDiveSun.xyz) / max(uDiveSun.z, 0.3), 0.3, 1.12);
+    float f = (1.0 - 0.42 * (1.0 - nz)) * mix(1.0, lam, 0.45 * uDiveSun.w);
+    return c * f + uDiveAir * (0.5 * pow(r, 30.0) + 0.14 * pow(r, 5.0));
+  }
+  float plateInk(vec3 c){ return smoothstep(0.3, 0.78, dot(c, vec3(0.3, 0.5, 0.2))); }
   uniform mat4 uClipToWorld; uniform mat3 uObjRot; uniform vec3 uSun, uJapanC, cCream, cGold;
   uniform sampler2D uLand, uTile, uLightsW, uLightsJ, uPlate;
   ${GLSL_PLATE_EDGE}
@@ -717,7 +732,21 @@ const GLSL_PAPER = /* glsl */`
     vec3 ro = cameraPosition, rd = normalize(b.xyz / b.w - a.xyz / a.w);
     float B = dot(ro, rd), C = dot(ro, ro) - 1.0, D = max(B * B - C, 0.0);
     vec3 n = normalize(ro + rd * (-B - sqrt(D)));          // the ball under this pixel (at the limb: its edge)
+    if (uDive.x > 0.5) {
+      /* T7 dive: the same camera (on the view's axis, its lens putting the limb on the ring) cast from the ring's own
+         coordinates, with the height apart from the ball's radius and the root in its stable form, so the view can come
+         down to a few metres of zoom per pixel without the float32 cancellation of the matrices above */
+      vec2 q = (gl_FragCoord.xy - uLens.xy) / uLens.z;
+      rd = normalize(vec3(q * uDive.z, -1.0));
+      float hh = uDive.y, Bd = (1.0 + hh) * rd.z, Cd = hh * (2.0 + hh), Dd = max(Bd * Bd - Cd, 0.0);
+      float td = Cd / max(-Bd + sqrt(Dd), 1e-12);
+      n = normalize(vec3(rd.xy * td, (1.0 + hh) + rd.z * td));
+    }
     gN = n; gNdv = clamp(-dot(n, rd), 0.0, 1.0); gNdl = dot(n, uSun);
+    /* T7 dive: so near the ball almost every ray grazes it, and the paper's limb (its darkening and rim light, made for
+       the levels' heights) would cover the disc; going down it is shaded instead by the ring radius, as the ball reads
+       from the levels (uDive.w: 0 at the Japan level's height, 1 well below it) */
+    if (uDive.x > 0.5) { float qr = min(length(gl_FragCoord.xy - uLens.xy) / uLens.z, 1.0); gNdv = mix(gNdv, sqrt(1.0 - qr * qr), uDive.w); }
     vec3 o = uObjRot * n;                                   // the Earth's own frame
     gLat = degrees(asin(clamp(o.y, -1.0, 1.0)));
     float q = degrees(atan(o.z, -o.x));                     // lon + 180, as globe.mjs reads it
@@ -733,7 +762,41 @@ const GLSL_PAPER = /* glsl */`
     c *= 1.0 + 0.16 * (cloud - 0.5) + 0.07 * (fibre - 0.5) + 0.12 * (grain - 0.5);
     // JP1: the plate, as the paper is shaded toward the limb, with the sheet's tooth
     float pin = uPlateOn * uWash * plateIn(gLat, gLon);
-    vec3 pc = texture2D(uPlate, vec2((gLon - ${PLATE.west.toFixed(1)}) / ${(PLATE.east - PLATE.west).toFixed(1)}, (${PLATE.north.toFixed(1)} - gLat) / ${(PLATE.north - PLATE.south).toFixed(1)})).rgb;
+    vec2 puv = vec2((gLon - ${PLATE.west.toFixed(1)}) / ${(PLATE.east - PLATE.west).toFixed(1)}, (${PLATE.north.toFixed(1)} - gLat) / ${(PLATE.north - PLATE.south).toFixed(1)});
+    vec3 pc = texture2D(uPlate, puv).rgb;
+    /* T7 points: deep in the dive the plate is magnified (a texel many px) and its cream strokes (the coast, the rivers,
+       the shelf's lines) swelled into fat bands: there each stroke gives way to the land or sea beside it (a step out of
+       it down its slope) and keeps only a fine line on its ridge, fainter as the zoom grows */
+    vec3 pcT = pc;   // T7 points2: the plate without its strokes (the join reads land and sea from it, no pale line at the shore)
+    if (uDive.x > 0.5 && uDiveJ.y > 0.0) {
+      vec2 tsz = uDiveJ.yz, tex1 = 1.0 / tsz;
+      float tpx = 1.0 / max(length(fwidth(puv * tsz)), 1e-6);              // device px a texel here
+      float mag = smoothstep(0.8, 2.2, tpx);
+      float iC = plateInk(pc);
+      float iE = plateInk(texture2D(uPlate, puv + vec2(tex1.x, 0.0)).rgb), iW = plateInk(texture2D(uPlate, puv - vec2(tex1.x, 0.0)).rgb);
+      float iN = plateInk(texture2D(uPlate, puv + vec2(0.0, tex1.y)).rgb), iS = plateInk(texture2D(uPlate, puv - vec2(0.0, tex1.y)).rgb);
+      vec2 gr = vec2(iE - iW, iN - iS) * 0.5; float gl = length(gr);
+      vec3 side;
+      if (gl > 0.05) {                                                      // on a stroke's flank: out of it down its slope
+        vec2 dir = -gr / gl;
+        side = texture2D(uPlate, puv + dir * tex1 * 2.5).rgb;
+        side = mix(side, texture2D(uPlate, puv + dir * tex1 * 4.5).rgb, plateInk(side));
+      } else {                                                              // on its flat middle (or none): the least inked of eight around
+        side = pc; float best = iC;
+        for (int k = 0; k < 8; k++) {
+          float a = float(k) * 0.785398;
+          vec3 s = texture2D(uPlate, puv + vec2(cos(a), sin(a)) * tex1 * 3.5).rgb; float si = plateInk(s);
+          if (si < best) { best = si; side = s; }
+        }
+      }
+      vec3 thin = mix(pc, side, iC);
+      pcT = mix(pc, thin, mag);
+      /* the fine coast: where the tone beside the stroke turns from land to sea (its ridge), about a device px wide,
+         fainter as the zoom grows; derivatives in uniform flow (this branch is the dive's alone) */
+      float lmT = 1.0 - smoothstep(1.85, 2.1, thin.b / (thin.r + 0.02));
+      float line = (1.0 - smoothstep(0.6, 1.4, abs(lmT - 0.5) / max(fwidth(lmT), 1e-3))) * smoothstep(0.2, 0.5, iC) * mix(0.7, 0.25, smoothstep(4.0, 40.0, tpx));
+      pc = mix(pc, mix(thin, vec3(0.78, 0.80, 0.84), line), mag);
+    }
     pc *= mix(1.0, ${(0.45).toFixed(2)}, smoothstep(0.08, 0.98, rr)) * (1.0 + 0.1 * (grain - 0.5));
     // the land's wash: the world's land texture, the Japan tile inside its box (feathered over its last degree)
     float lw = texture2D(uLand, vec2(gU, (90.0 - gLat) / 180.0)).r;
@@ -758,6 +821,18 @@ const GLSL_PAPER = /* glsl */`
     c += ${glslV(DUSK)} * exp(-pow(gNdl / ${DUSK_HW.toFixed(3)}, 2.0)) * (0.4 + 0.6 * gNdv);
     // the rim of light at the limb: the curve reads
     c += ${glslV(RIM)} * pow(rr, 16.0);
+    /* T7 points: the join. As the city comes in, the map's land and sea take the city's own ground tones (its light, its
+       weather), so the city's rim melts into the same ground instead of reading as a window */
+    if (uDiveJ.x > 0.0) {
+      /* the plate's land is greyer, its sea bluer; on its cream strokes (the coast, the shelf's lines out at sea) the land
+         mask decides instead, so a shelf line never reads as a band of land (points2) */
+      float lm = mix(land, mix(1.0 - smoothstep(1.74, 1.84, pcT.b / (pcT.r + 0.02)), land, plateInk(pcT)), pin);   // (measured: land b/r 1.44-1.70, the shelf's lines 1.87, open sea 2.15-2.65)
+      /* T7 points2: shaded as a ball (diveBall), never an even field; the plate's own light and shade (its relief and
+         shallows) kept faintly in it */
+      float rel = clamp(dot(pcT, vec3(0.3, 0.5, 0.2)) / max(dot(mix(vec3(0.07, 0.11, 0.22), vec3(0.25, 0.27, 0.39), lm), vec3(0.3, 0.5, 0.2)), 0.05), 0.6, 1.5);
+      vec3 jt = mix(uDiveSea, uDiveLand, lm) * mix(1.0, rel, 0.35 * pin * (1.0 - plateInk(pcT)));
+      c = mix(c, diveBall(jt, (gl_FragCoord.xy - uLens.xy) / uLens.z), uDiveJ.x);
+    }
     return c + (h2(gl_FragCoord.xy) - 0.5) / 255.0;                           // a dither: no steps in the fall
   }
   /** The ground under a map mark here, as the paper's draw left it (without its ruled lines and gold). */
@@ -801,6 +876,7 @@ const GLSL_PAPER = /* glsl */`
       float leaf = 1.0 - smoothstep(sz - aa, sz + aa, max(abs(dq.x), abs(dq.y) * 1.15));
       float px = cell / max(pxc, 1e-5);                                          // css px a cell
       leaf *= smoothstep(L == 0 ? 1.3 : 2.4, L == 0 ? 2.4 : 4.0, px);           // too small to read: left out near the limb
+      leaf *= 1.0 - smoothstep(L == 0 ? 9.0 : 18.0, L == 0 ? 22.0 : 44.0, px);  // T7 dive: too large (the view come down to the city): the warm light alone
       float gl = 0.5 + 0.5 * sin(hc * 41.0 + dot(gN, vec3(23.0, 17.0, 11.0)) * (L == 0 ? 6.0 : 3.0));
       if (leaf > cover) { cover = leaf; glint = gl; }
     }
@@ -1058,9 +1134,12 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     uTile: { value: tileTex || blank() }, uTileOn: { value: tileTex ? 1 : 0 }, uWash: { value: still ? 1 : 0 },
     uPlate: { value: blankPlate }, uPlateOn: { value: 0 },
     cCream: { value: lin3(CREAM) }, cGold: { value: lin3(GOLD) },
+    uDive: { value: new THREE.Vector4(0, 0, 0, 0) },   // T7 dive (setDive)
+    uDiveJ: { value: new THREE.Vector4(0, 0, 0, 0) }, uDiveLand: { value: new THREE.Vector3() }, uDiveSea: { value: new THREE.Vector3() },   // T7 points (setDive)
+    uDiveAir: { value: new THREE.Vector3() }, uDiveSun: { value: new THREE.Vector4(0, 0, 1, 0) },   // T7 points2 (setDive): the ball's air and the sun over it
   };
   const U = {
-    ...P, uClock: { value: still ? 1e4 : 0 }, uK: { value: 1 }, uPeaks: { value: 1 }, uFlow: { value: FLOW_STILL },
+    ...P, uInk: { value: 1 }, uClock: { value: still ? 1e4 : 0 }, uK: { value: 1 }, uPeaks: { value: 1 }, uFlow: { value: FLOW_STILL },
     cSeal: { value: lin3(SEAL) }, cRoad: { value: lin3(ROAD) }, uRoadL: { value: new THREE.Vector3(-1, -1, -1) }, uAirL: { value: new THREE.Vector3(-1, -1, -1) },
   };
   const g = new THREE.InstancedBufferGeometry();
@@ -1161,7 +1240,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
         gl_Position = off ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p / hv * c.w, c.z, c.w);
       }`,
     fragmentShader: GLSL + GLSL_NOISE + GLSL_PAPER + /* glsl */`
-      uniform vec3 cSeal, cRoad, uRoadL, uAirL; uniform float uFlow;
+      uniform vec3 cSeal, cRoad, uRoadL, uAirL; uniform float uFlow, uInk;
       varying vec2 vL; varying float vLen; varying vec4 vS; varying vec3 vT; varying vec3 vW; varying float vSide, vLand; varying vec4 vX; varying vec2 vSun;
       varying float vPlate;
       void main(){
@@ -1347,6 +1426,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
            for the currents: those marks give way as it fades in (the stations' dabs, vW.y 1, stay) */
         if (sty == 0 || (sty == 1 && vW.y < 0.5)) k *= 1.0 - uPlateOn * vPlate;
         if (sty == 7 || sty == 8 || sty == 10) k *= 1.0 - uPlateOn;
+        k *= uInk;                                                                  // T7 dive: the marks give way as the view comes down
         if (k < 0.004) discard;
         // over the paper: the Max blend then keeps the strongest mark where two overlap, never their sum
         gl_FragColor = vec4(mix(paperUnder(), toSRGB(col), clamp(k * globeK(), 0.0, 1.0)), 1.0);
@@ -1780,7 +1860,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
   const wv = new THREE.Vector3(), sp = { x: 0, y: 0 }, nv = new THREE.Vector3(), cv = new THREE.Vector3();
   const placed = [];
   function placeLabels() {
-    const k = U.uFade.value * labelK;
+    const k = U.uFade.value * labelK * U.uInk.value;   // T7 dive: the names go with the marks
     const L = globe.layout, uk = U.uK.value;
     phone = L.r < 160;
     placed.length = 0;
@@ -1879,6 +1959,24 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     },
     scale: () => U.uK.value,
     peaks: () => U.uPeaks.value > 0.5,
+    /** T7, the dive from the Japan level into Tokyo (next.mjs): null ends it; else { h, tanL, ink }: the paper cast from
+        the ring for a camera h Earth radii over the ball (its lens tanL, the limb on the ring), and the marks' share
+        (ink: the coasts, roads, peaks, names, drifters and clouds give way as the view comes down, their screen-space
+        sizes made for the level's own height). */
+    setDive(d) {
+      if (!d) { P.uDive.value.set(0, 0, 0, 0); P.uDiveJ.value.set(0, 0, 0, 0); U.uInk.value = 1; UD.uShow.value = labelK; cloudShadow.visible = cloudGlyph.visible = cloudGlyphs.length > 0; return; }
+      P.uDive.value.set(1, d.h, d.tanL, d.ortho ?? 0);
+      /* T7 points: the join (the city's ground tones, display rgb) and the plate's size for the strokes' thinning */
+      const live = plate && P.uPlate.value !== blankPlate;
+      P.uDiveJ.value.set(d.join && d.join.k > 0 ? d.join.k : 0, live ? plate.width : 0, live ? plate.height : 0, 0);
+      if (d.join) { P.uDiveLand.value.fromArray(d.join.land); P.uDiveSea.value.fromArray(d.join.sea); }
+      if (d.join && d.join.air) { P.uDiveAir.value.fromArray(d.join.air); P.uDiveSun.value.fromArray(d.join.sun); }   // T7 points2: the ball's air and sun
+      else { P.uDiveAir.value.set(0, 0, 0); P.uDiveSun.value.set(0, 0, 1, 0); }
+      U.uInk.value = d.ink;
+      UD.uShow.value = labelK * d.ink;
+      cloudShadow.visible = cloudGlyph.visible = cloudGlyphs.length > 0 && d.ink > 0.5;
+    },
+    dive: () => (P.uDive.value.x > 0.5 ? { h: P.uDive.value.y, ink: +U.uInk.value.toFixed(3) } : null),
     /** Per frame, after the globe has posed the Earth. The draw-in starts the first time the map shows, once. */
     update(dt) {
       const ew = globe.earth.matrixWorld;
@@ -1893,7 +1991,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       setClock(clock);
       if (plate && plateT < 1) { plateT += dt / PLATE_IN; P.uPlateOn.value = plateK(); }
       if (drawn && !still) { after += dt; labelK = Math.min(1, labelK + dt / LABEL_IN); }
-      if (!still) { UD.uT.value += dt; UD.uShow.value = labelK; U.uFlow.value += dt; UC.uT.value += dt; }   // LV1e: the clouds' drift too
+      if (!still) { UD.uT.value += dt; UD.uShow.value = labelK * U.uInk.value; U.uFlow.value += dt; UC.uT.value += dt; }   // LV1e: the clouds' drift too
       for (let i = 0; i < LIGHTS.length; i++) lights[i] = drawn && !still ? lightAt(after, LIGHTS[i]) : -1;
       U.uRoadL.value.set(lights[0], lights[1], lights[2]); U.uAirL.value.set(lights[3] ?? -1, lights[4] ?? -1, lights[5] ?? -1);   // LV1d: two air routes (ids 3, 4)
       placeLabels();

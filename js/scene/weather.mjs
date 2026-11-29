@@ -134,6 +134,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     // T2 (trial): the middle sections' light; uLit 0 = none chosen, today's scene exactly
     uLit: { value: 0 }, uBandW: { value: 0.05 }, uSkyC: { value: new THREE.Vector3() }, uBandC: { value: new THREE.Vector3() },
     uLightK: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uRingRain: { value: 1 },        // T7 points2: the streaks' share inside the ring (the Tokyo level's weather owns it; setRingRain)
   };
   const meshes = [];
   const add = (geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; meshes.push(m); return m; };
@@ -515,7 +516,13 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
       }`,
     fragmentShader: COMMON + FRAG_OUT + /* glsl */`
       in vec2 vLocal; in float vLen; in float vR; in float vSoft; in vec3 vCol;
+      uniform float uRingRain;
       void main() {
+        /* T7 points2: inside the ring the level's own weather decides (uRingRain: 1 the room's rain as ever, 0 none);
+           outside it, and at 1, the room's rain is unchanged */
+        float ringK = 1.0;
+        if (uRingRain < 0.999) ringK = mix(uRingRain, 1.0, smoothstep(0.985, 1.03, discDist(gl_FragCoord.xy / uRes * 2.0 - 1.0)));
+        if (ringK < 0.002) discard;
         float a = clamp(vLocal.x, 0.0, vLen);
         float d = length(vec2(vLocal.x - a, vLocal.y));
         // F2: thin streaks taper from a bright head (the end nearest the drop) to a fading tail; the soft near drops stay round
@@ -524,7 +531,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         float rr = vR * mix(1.0, 0.45 + 0.55 * t, thin);
         float cov = 1.0 - smoothstep(rr - vSoft, rr + 0.5, d);        // capsule: soft-edged bokeh when wide
         float rimB = 1.0 + 0.25 * smoothstep(vR * 0.35, vR, d) * smoothstep(3.0, 8.0, vR);   // bokeh edge, lens-like
-        fragColor = vec4(encode(vCol * cov * rimB * mix(1.0, 0.12 + 1.5 * t * t, thin)), 1.0);
+        fragColor = vec4(encode(vCol * cov * rimB * mix(1.0, 0.12 + 1.5 * t * t, thin)) * ringK, 1.0);
       }`,
   }), 13);
 
@@ -608,6 +615,8 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     rippleGeo.instanceCount = splashGeo.instanceCount = Math.max(1, Math.round(nRipples * s));
   }
   function setRing(solid, rim, outPx) { U.uSolid.value = solid; U.uRim.value = rim; U.uRimMode.value.set(solid, solid, outPx); }
+  /** T7 points2: the room's rain inside the ring, 0..1 (next.mjs: the Tokyo level's weather owns it there). */
+  function setRingRain(k) { U.uRingRain.value = Math.max(0, Math.min(1, k)); }
 
   // ---------------------------------------------------------------- clock: the wind leans, with slow gusts
   let time = still ? 9.35 : 0, windNow = 0.2;
@@ -620,5 +629,5 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     U.uTime.value = time;
   }
 
-  return { meshes, U, streaks: nStreaks, ripples: nRipples, setDensity, drawn: () => ({ streaks: streakGeo.instanceCount, ripples: rippleGeo.instanceCount }), place, setTokyo, setRing, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
+  return { meshes, U, streaks: nStreaks, ripples: nRipples, setDensity, drawn: () => ({ streaks: streakGeo.instanceCount, ripples: rippleGeo.instanceCount }), place, setTokyo, setRing, setRingRain, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
 }
