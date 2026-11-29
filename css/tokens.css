@@ -16,6 +16,7 @@
   --text-1: #eef2f5;  /* 17.99:1  headings, body */
   --text-2: #aab5bf;  /*  9.71:1  secondary copy */
   --text-3: #7d8994;  /*  5.67:1  labels, metadata: the dimmest text allowed */
+  --text-2-lit: #dde3e8;  /* 15.65:1  secondary copy where the scene is lit (the middle sections): one step up, still under --text-1 */
 
   /* ---- 3. LINES. Neon; three strengths. ---- */
   --line-1: rgb(57 240 255 / 0.10);   /* structure: grids, long rules */

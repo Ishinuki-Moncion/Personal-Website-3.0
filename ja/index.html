@@ -20,6 +20,7 @@
 <meta name="twitter:title" content="Ishinuki Daikie — テクニカルプロデューサー（AI ツール）/ 写真家、東京" />
 <meta name="twitter:description" content="東京を拠点に、制作チームのための AI ツールを設計するテクニカルプロデューサー・写真家。300件を超えるキャンペーンとモックアップを担当。" />
 <meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png" />
+<meta name="twitter:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png" />
 <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
 <!-- v3.4a: no third-party font origin. Both JP faces are self-hosted WOFF2 subsets
@@ -51,7 +52,7 @@
   if (next) document.documentElement.dataset.scene = 'next';
 })();
 </script>
-<link rel="stylesheet" href="../css/site.css?v=3.51" />
+<link rel="stylesheet" href="../css/site.css?v=3.52" />
 <noscript>
   <style>
     /* No-JS truth: kill the boot screen and reveal everything the engine would */
@@ -179,6 +180,25 @@
       "author": {
         "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
       }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/#work",
+      "name": "Production Kit",
+      "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/",
+      "programmingLanguage": "Python",
+      "author": {
+        "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+      }
+    },
+    {
+      "@type": "CreativeWork",
+      "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/#work",
+      "name": "Open-Web Campaign Production",
+      "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/",
+      "author": {
+        "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+      }
     }
   ]
 }
@@ -229,6 +249,8 @@
 <div class="scroll-progress" aria-hidden="true"></div>
 
 <!-- ============ NAV ============ -->
+<!-- S1 (audit 2.14): the banner landmark -->
+<header class="site-head">
 <nav class="nav" aria-label="Primary navigation">
   <a class="brand" href="#home" data-cursor="home">
     <span class="dia" aria-hidden="true">◆</span>
@@ -245,10 +267,14 @@
       <span class="clock" data-clock aria-hidden="true">JST --:--:--</span>
       <span>TOKYO // <span lang="ja">東京</span></span>
     </div>
-    <button class="hud-btn lang-btn" aria-label="Toggle language" data-cursor="toggle"><span class="swap">EN / 日本</span></button>
-    <button class="nav-burger" aria-label="Open menu" aria-expanded="false" data-cursor="menu"><span></span><span></span><span></span></button>
+    <!-- S1 (audit 2.2): the language control is a link between the two real pages, / and /ja/. The Japanese page's
+         copy of it (target, label, text) is written by tools/build-locale.mjs (languageLinks); js/app.js only adds
+         the section the visitor is reading as the link's #anchor. -->
+    <a class="hud-btn lang-btn" href="../" hreflang="en" lang="ja" data-lang-to="en" data-lang-switch aria-label="日本 / EN — 英語に切り替える" data-cursor="toggle"><span class="swap">日本 / EN</span></a>
+    <button class="nav-burger" aria-label="Open menu" aria-controls="mobileMenu" aria-expanded="false" data-cursor="menu"><span></span><span></span><span></span></button>
   </div>
 </nav>
+</header>
 
 <!-- ============ MOBILE MENU ============ -->
 <div class="mobile-menu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Site navigation" aria-hidden="true" inert>
@@ -266,6 +292,7 @@
     <a href="#contact" data-mm><span class="mm-idx">05</span><span class="mm-label">Contact</span><span class="mm-ja" lang="ja">連絡</span></a>
   </nav>
   <div class="mm-foot">
+    <a class="hud-btn mm-lang" href="../" hreflang="en" lang="ja" data-lang-to="en" data-lang-switch aria-label="日本 / EN — 英語に切り替える" data-cursor="toggle">日本 / EN</a>
     <span class="clock" data-clock aria-hidden="true">JST --:--:--</span>
     <span class="mm-coord" translate="no">35.6762° N, 139.6503° E — TOKYO // <span lang="ja">東京</span></span>
   </div>
@@ -283,12 +310,12 @@
 
 <main id="main">
   <!-- ============ HERO ============ -->
-  <section class="hero" id="home">
+  <section class="hero" id="home" aria-labelledby="home-title">
     <div class="hero-kicker">
       <span class="bar"></span>
       <span lang="ja" data-en="AI × 制作 / 写真家 — Tokyo, Japan" data-ja="AI × 制作 / 写真家 — 東京, 日本">AI × 制作 / 写真家 — 東京, 日本</span>
     </div>
-    <h1>
+    <h1 id="home-title">
       <span class="sr-only">Ishinuki Daikie — technical producer who designs AI tools, and photographer, in Tokyo</span>
       <span class="line" data-line="Ishinuki" aria-hidden="true">Ishinuki</span><br />
       <span class="line amberline" data-line="Daikie" aria-hidden="true">Daikie</span>
@@ -307,10 +334,10 @@
   </section>
 
   <!-- ============ ABOUT ============ -->
-  <section class="about" id="about">
+  <section class="about" id="about" aria-labelledby="about-title">
     <div class="shell">
       <div class="sec-label"><span class="idx">[ 01 ]</span><span class="txt" data-en="About" data-ja="概要">概要</span><span class="rule"></span></div>
-      <h2 class="sr-only">About</h2>
+      <h2 class="sr-only" id="about-title">About</h2>
       <p class="about-lead" data-reveal data-en="A Tokyo-based technical producer who designs AI tools — and a photographer." data-ja="AI&nbsp;ツールを設計する、東京のテクニカルプロデューサー。写真家でもあります。">AI&nbsp;ツールを設計する、<wbr>東京の<wbr>テクニカルプロデューサー。<wbr>写真家でもあります。</p>
       <div class="about-grid">
         <div class="about-bio">
@@ -361,10 +388,10 @@
   </section>
 
   <!-- ============ WORK ============ -->
-  <section class="work" id="work">
+  <section class="work" id="work" aria-labelledby="work-title">
     <div class="shell">
       <div class="sec-label"><span class="idx">[ 02 ]</span><span class="txt" data-en="Work / Experience" data-ja="職務経歴">職務経歴</span><span class="rule"></span></div>
-      <h2 class="heading-xl" data-reveal data-en="Work" data-ja="経歴">経歴</h2>
+      <h2 class="heading-xl" id="work-title" data-reveal data-en="Work" data-ja="経歴">経歴</h2>
       <div data-stagger>
         <article class="row" data-reveal data-cursor="">
           <div class="work-grid">
@@ -505,11 +532,11 @@
   </section>
 
   <!-- ============ GALLERY ============ -->
-  <section class="gallery" id="gallery">
+  <section class="gallery" id="gallery" aria-labelledby="gallery-title">
     <div class="shell">
       <div class="sec-label"><span class="idx">[ 03 ]</span><span class="txt" data-en="Gallery / Photography" data-ja="写真 / 撮影">写真 / 撮影</span><span class="rule"></span></div>
       <div class="gallery-head">
-        <h2 class="heading-xl" data-reveal style="margin-bottom:0" data-en="Through the lens" data-ja="レンズ越しに">レンズ越しに</h2>
+        <h2 class="heading-xl" id="gallery-title" data-reveal style="margin-bottom:0" data-en="Through the lens" data-ja="レンズ越しに">レンズ越しに</h2>
         <span class="gallery-count" data-reveal data-en="12 FRAMES // SELECTED 2021–2025" data-ja="12&nbsp;フレーム // 2021–2025 セレクション">12&nbsp;フレーム /<wbr>/ 2021–2025 セレクション</span>
       </div>
     </div>
@@ -532,10 +559,10 @@
   </section>
 
   <!-- ============ PROJECTS ============ -->
-  <section class="projects" id="projects">
+  <section class="projects" id="projects" aria-labelledby="projects-title">
     <div class="shell">
       <div class="sec-label"><span class="idx">[ 04 ]</span><span class="txt" data-en="Projects / Case studies" data-ja="制作 / 事例">制作 / 事例</span><span class="rule"></span></div>
-      <h2 class="heading-xl" data-reveal data-en="Case Studies" data-ja="制作事例">制作事例</h2>
+      <h2 class="heading-xl" id="projects-title" data-reveal data-en="Case Studies" data-ja="制作事例">制作事例</h2>
       <div data-stagger>
         <a class="row" href="../case/night-shift-studio/" data-reveal data-cursor="read →">
           <div class="proj-grid">
@@ -652,10 +679,10 @@
   </section>
 
   <!-- ============ CONTACT ============ -->
-  <section class="contact" id="contact">
+  <section class="contact" id="contact" aria-labelledby="contact-title">
     <div class="shell">
       <div class="sec-label"><span class="idx">[ 05 ]</span><span class="txt" data-en="Contact" data-ja="連絡">連絡</span><span class="rule"></span></div>
-      <h2 data-reveal data-en="Let’s make something." data-ja="一緒に作りましょう。">一緒に<wbr>作りましょう。</h2>
+      <h2 id="contact-title" data-reveal data-en="Let’s make something." data-ja="一緒に作りましょう。">一緒に<wbr>作りましょう。</h2>
       <p class="contact-guide" data-reveal data-reveal-delay="0.03s" data-en="Write to me about work, open-web or interactive projects, or the photography. This reaches me directly." data-ja="お仕事のご相談、オープンウェブ／インタラクティブ制作のご協力、写真についてのお問い合わせは、こちらから直接お送りください。">お仕事の<wbr>ご相談、<wbr>オープンウェブ／<wbr>インタラクティブ制作の<wbr>ご協力、<wbr>写真についての<wbr>お問い合わせは、<wbr>こちらから<wbr>直接お送りください。</p>
       <!-- WCAG 2.5.3 Label in Name: the accessible name must CONTAIN the visible
            text. An aria-label of "Copy email address to clipboard" replaced it
@@ -677,7 +704,7 @@
         <a class="pill" href="../resume/Daikie_Ishinuki_Moncion_Resume.pdf" download data-magnetic data-cursor="download ↓"><span data-en="Resume (PDF) ↓" data-ja="英文レジュメ（PDF）↓">英文レジュメ<wbr><span class="jp-glue">（PDF）↓</span></span></a>
       </div>
       <div class="footer">
-        <span>© <span id="year"></span> Ishinuki Daikie — daikieOS</span>
+        <span>© <span id="year">2026</span> Ishinuki Daikie — daikieOS</span>
         <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
         <!-- Data credits. English on both pages on purpose (lang="en", no data-ja): the
              names are the sources' own and the licence text is a legal string. -->
@@ -715,16 +742,16 @@
   <div class="grp">
     <div class="grp-label" id="deck-hero-label" data-en="Hero entrance" data-ja="ヒーロー演出">ヒーロー演出</div>
     <div class="seg" data-seg="hero" role="group" aria-labelledby="deck-hero-label">
-      <button data-val="decrypt" data-cursor="set">Decrypt</button>
-      <button data-val="stagger" data-cursor="set">Rise</button>
-      <button data-val="chromatic" data-cursor="set">Glitch</button>
+      <button type="button" data-val="decrypt" aria-pressed="true" data-cursor="set">Decrypt</button>
+      <button type="button" data-val="stagger" aria-pressed="false" data-cursor="set">Rise</button>
+      <button type="button" data-val="chromatic" aria-pressed="false" data-cursor="set">Glitch</button>
     </div>
   </div>
   <div class="grp">
     <div class="grp-label" id="deck-lang-label">Language</div>
     <div class="seg" data-seg="lang" role="group" aria-labelledby="deck-lang-label">
-      <button data-val="en" data-cursor="set">EN</button>
-      <button data-val="ja" data-cursor="set" lang="ja">日本語</button>
+      <a data-val="en" href="../" hreflang="en" data-lang-to="en" data-cursor="set">EN</a>
+      <a data-val="ja" href="./" class="on" aria-current="page" hreflang="ja" data-lang-to="ja" data-cursor="set" lang="ja">日本語</a>
     </div>
   </div>
   <div class="grp">
@@ -812,7 +839,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 
-<script type="module" src="../js/boot.mjs?v=59"></script>
+<script type="module" src="../js/boot.mjs?v=60"></script>
 <script type="module" src="../js/own-ads.mjs?v=2"></script>
 </body>
 </html>

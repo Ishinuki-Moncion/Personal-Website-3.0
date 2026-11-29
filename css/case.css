@@ -28,6 +28,14 @@
   text-transform: uppercase; color: var(--muted); transition: color .25s;
 }
 .packet-home:hover, .packet-home:focus-visible { color: var(--cyan); }
+/* S1 (audit 2.2): the case pages are English only; this is the way back to the Japanese page, at its Projects
+   section, for a visitor who came from /ja/. The label is the deck's existing 日本語. */
+.packet-lang {
+  margin-left: auto;
+  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
+  color: var(--muted); transition: color .25s;
+}
+.packet-lang:hover, .packet-lang:focus-visible { color: var(--cyan); }
 .packet-idx {
   font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
   color: var(--cyan); text-shadow: var(--glow-signal);
@@ -205,13 +213,14 @@
 .packet-link { display: inline-flex; align-items: center; }
 .packet-link:hover, .packet-link:focus-visible { background: var(--signal-wash); }
 .packet-link:active { background: var(--ink-3); box-shadow: none; }
-.packet-home:active, .packet-foot a:active { color: var(--signal-ink); }
+.packet-home:active, .packet-lang:active, .packet-foot a:active { color: var(--signal-ink); }
 @media (pointer: coarse) {
   .packet-link, .packet-contents a {
     min-height: 44px; display: inline-flex; align-items: center; touch-action: manipulation; }
   .packet-contents ol { gap: 0; }
   /* The back link and the foot links grow their hit area, not the layout: the
      sticky header would otherwise take 27 px more of a phone's reading height. */
-  .packet-home, .packet-foot a {
+  .packet-home, .packet-lang, .packet-foot a {
     display: inline-block; padding-block: 14px; margin-block: -14px; touch-action: manipulation; }
+  .packet-lang { min-width: 44px; text-align: center; }
 }

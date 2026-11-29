@@ -1,5 +1,5 @@
 /* Orchestration: hero entrance variants, typewriter, gallery lightbox,
-   animated EN/JP language swap, HUD control deck. */
+   language links between / and /ja/, HUD control deck. */
 (function () {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = s => document.querySelector(s);
@@ -44,9 +44,92 @@
   try { heroVariant = localStorage.getItem('daikie-hero') || 'decrypt'; } catch (e) {}
 
   function clearLineStyles(line) {
+    endNameScramble(line);
     line.classList.remove('glitch', 'fire', 'scramble-on');
     line.style.cssText = '';
     line.removeAttribute('data-text');
+  }
+
+  /* S1 (audit 2.1, 2026-11-29): the name's decrypt scrambles IN PLACE. It used to
+     blank each line and then type it through window.scramble, whose glyph set
+     held full-width kanji and half-width katakana: the system's Japanese face drew
+     them about twice as wide as the letters they stood for, and the scrambled name
+     ran up to 442 px into the Earth (past the screen edge on a phone).
+     Now the served letters stay in the layout the whole time (only their paint is
+     handed to an overlay), so the line's box never changes; the overlay draws one
+     glyph per letter at that letter's own position, chosen from a Latin and digit
+     set and only from glyphs no wider than the letter they stand in for. A line
+     whose turn has not come yet stays readable: nothing is ever blanked. */
+  const NAME_GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const glyphCanvas = document.createElement('canvas').getContext('2d');
+  function narrowGlyphs(font, letter) {
+    if (!glyphCanvas) return [letter];
+    glyphCanvas.font = font;
+    const limit = glyphCanvas.measureText(letter).width + 0.01;
+    const fit = [...NAME_GLYPHS].filter(g => glyphCanvas.measureText(g).width <= limit);
+    /* of those, the ones close to the letter's own width keep the line's weight (a wide letter stood in for by
+       i, l and j reads as a row of stems with gaps); a narrow letter has few, so it falls back to all that fit */
+    const snug = fit.filter(g => glyphCanvas.measureText(g).width >= limit * 0.62);
+    if (snug.length >= 4) return snug;
+    return fit.length ? fit : [letter];
+  }
+  function endNameScramble(line) {
+    line.__nameToken = (line.__nameToken || 0) + 1;
+    const overlay = line.querySelector(':scope > .name-scr');
+    if (overlay) overlay.remove();
+    line.classList.remove('name-live');
+  }
+  function scrambleNameInPlace(line, duration) {
+    const text = line.dataset.line;
+    endNameScramble(line);
+    const token = line.__nameToken;
+    if (line.textContent !== text) line.textContent = text;
+    const cs = getComputedStyle(line);
+    const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    /* Measure in the face that will paint: a fallback's widths would choose the wrong glyphs. Bounded, so a slow
+       font never holds the entrance; the served letters are readable meanwhile. */
+    const fontReady = document.fonts && document.fonts.load
+      ? Promise.race([document.fonts.load(font, text).catch(() => {}), new Promise(r => setTimeout(r, 300))])
+      : Promise.resolve();
+    return fontReady.then(() => new Promise(resolve => {
+      if (line.__nameToken !== token) { resolve(); return; }
+      const node = line.firstChild;
+      if (!node || node.nodeType !== 3) { resolve(); return; }
+      const box = line.getBoundingClientRect();
+      const range = document.createRange();
+      const overlay = document.createElement('span');
+      overlay.className = 'name-scr';
+      overlay.setAttribute('aria-hidden', 'true');
+      const cells = [...text].map((ch, i) => {
+        range.setStart(node, i); range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        const cell = document.createElement('span');
+        cell.style.left = `${(r.left - box.left).toFixed(2)}px`;
+        cell.style.top = `${(r.top - box.top).toFixed(2)}px`;
+        cell.style.width = `${r.width.toFixed(2)}px`;
+        cell.style.height = cell.style.lineHeight = `${r.height.toFixed(2)}px`;
+        cell.textContent = ch;
+        overlay.appendChild(cell);
+        return { cell, ch, pool: /\s/.test(ch) ? [ch] : narrowGlyphs(font, ch), settle: 0.2 + Math.random() * 0.8 };
+      });
+      line.appendChild(overlay);
+      line.classList.add('name-live');
+      const start = performance.now();
+      const finish = () => { if (line.__nameToken === token) endNameScramble(line); resolve(); };
+      const tick = now => {
+        if (line.__nameToken !== token) { resolve(); return; }
+        const p = Math.min(1, (now - start) / duration);
+        for (const c of cells) {
+          c.cell.textContent = p >= c.settle ? c.ch : c.pool[Math.floor(Math.random() * c.pool.length)];
+        }
+        if (p < 1) requestAnimationFrame(tick); else finish();
+      };
+      requestAnimationFrame(tick);
+      /* the same wall-clock cap window.scramble keeps: a stalled frame loop still ends on the served name */
+      setTimeout(finish, duration + 400);
+      /* a resize moves the letters under a fixed overlay: settle at once rather than draw in the wrong place */
+      addEventListener('resize', finish, { once: true });
+    }));
   }
 
   /* v3.3d — WAAPI sequencer (M5). Every entrance beat is a tracked Animation on
@@ -77,15 +160,12 @@
   }
 
   function runDecrypt() {
-    /* The scramble is js/effects.js's (window.scramble). Where that module did not load (a failed request; a reload
-       that cancelled it), the name is left as served: before, each line was blanked and the call threw, so the hero
-       stood without a name. */
-    if (typeof window.scramble !== 'function') { titleLines.forEach(line => { clearLineStyles(line); line.textContent = line.dataset.line; }); return; }
     titleLines.forEach((line, li) => {
-      clearLineStyles(line); line.textContent = '';
+      clearLineStyles(line);
+      if (line.textContent !== line.dataset.line) line.textContent = line.dataset.line;
       seq(li * HERO_BEATS.decryptLineMs, () => {
         line.classList.add('scramble-on');
-        window.scramble(line, line.dataset.line, { duration: 950 }).then(() => line.classList.remove('scramble-on'));
+        scrambleNameInPlace(line, 950).then(() => line.classList.remove('scramble-on'));
       });
     });
   }
@@ -174,80 +254,88 @@
     seq(HERO_BEATS.subMs, typeSub);   // the 700ms sub beat, on the same timeline
   }
 
-  /* ---------------- LANGUAGE SWAP ---------------- */
-  /* v3.4c: the SERVED locale wins. ja/index.html is delivered with lang="ja";
-     starting from 'en' and applying the stored preference flipped that page back
-     to English on boot, undoing the point of having a static locale URL at all.
-     The stored preference still applies on the canonical English page, so an
-     in-page toggle is remembered as before. */
-  const servedLang = document.documentElement.lang === 'ja' ? 'ja' : 'en';
-  let lang = servedLang;
-  if (servedLang === 'en') {
-    try { const s = localStorage.getItem('daikie-lang'); if (s === 'en' || s === 'ja') lang = s; } catch (e) {}
+  /* ---------------- LANGUAGE LINKS ---------------- */
+  /* S1 (audit 2.2, 2026-11-29): one address per language. The nav's language
+     control, the menu's and the deck's two are plain links between / and /ja/
+     (index.html; tools/build-locale.mjs writes the Japanese page's copy). The
+     run-time text swap is gone, and with it two faults: it showed Japanese
+     without the build's phrase breaks (a line could start with ー), and it wrote
+     textContent over the Contact headline, dropping its <em>. The stored
+     preference is gone too: opening /ja/ once used to turn the English address
+     Japanese on every later visit. The served page's language is the page's
+     language; nothing here changes it.
+     What script adds: each language link carries the section being read as its
+     #anchor, so the other language opens at the same place. Without script the
+     links still work and open at the top. */
+  try { localStorage.removeItem('daikie-lang'); } catch (e) {}  // the retired preference, cleared once
+  const langLinks = $$('a[data-lang-to]');
+  const LANG_SECTIONS = ['about', 'work', 'gallery', 'projects', 'contact'];
+  let langPlace = null;
+  function readingSection() {
+    if (scrollY < 80) return 'home';
+    let active = 'home';
+    for (const id of LANG_SECTIONS) {
+      const s = document.getElementById(id);
+      if (s && s.getBoundingClientRect().top <= innerHeight * 0.4) active = id;
+    }
+    return active;
   }
-
-  /* J1 (2026-11-28): the served page's markup is the truth for its own language.
-     ja/index.html ships each Japanese string with <wbr> phrase breaks
-     (tools/build-locale.mjs), and textContent would flatten them, so an element
-     whose served text already matches is left alone, and after a toggle back its
-     served markup is put back. Only elements that carry that markup (<wbr> and
-     the build's .jp-glue spans) are kept this way, so the English page behaves
-     exactly as before. */
-  const servedHtml = new Map();
-  $$('[data-en]').forEach(el => { if (el.querySelector('wbr, .jp-glue')) servedHtml.set(el, el.innerHTML); });
-  function restoreServed(el, target) {
-    if (lang === servedLang && servedHtml.has(el) && el.textContent === target) el.innerHTML = servedHtml.get(el);
-  }
-
-  /* The hero sentence is typed from data-text (and sized by data-ghost), not set
-     as text, so it is swapped here. The Japanese page ships data-text in Japanese
-     with a data-text-en twin; the English page ships data-text in English with a
-     data-text-ja twin (same for data-ghost on .hero-sub). */
-  const subGhost = sub && sub.closest('.hero-sub');
-  const subSources = sub ? {
-    en: [sub.dataset.textEn || sub.dataset.text, subGhost && (subGhost.dataset.ghostEn || subGhost.dataset.ghost)],
-    ja: [sub.dataset.textJa || sub.dataset.text, subGhost && (subGhost.dataset.ghostJa || subGhost.dataset.ghost)]
-  } : null;
-
-  function applyLang(animate) {
-    const els = $$('[data-en]');
-    els.forEach(el => {
-      const target = lang === 'ja' ? (el.dataset.ja || el.dataset.en) : el.dataset.en;
-      if (el.dataset.ja) el.classList.toggle('is-jp', lang === 'ja');
-      if (!animate && servedHtml.has(el) && el.textContent === target) return;
-      if (animate && !reduced && window.scramble && el.offsetParent !== null) {
-        window.scramble(el, target, { duration: 520 }).then(() => restoreServed(el, target));
-      } else {
-        el.textContent = target;
-        restoreServed(el, target);
-      }
+  function placeLangLinks() {
+    const id = readingSection();
+    if (id === langPlace) return;
+    langPlace = id;
+    langLinks.forEach(a => {
+      const base = a.getAttribute('href').split('#')[0];
+      a.setAttribute('href', id === 'home' ? base : `${base}#${id}`);
     });
-    if (subSources) {
-      const [text, ghost] = subSources[lang];
-      if (text && sub.dataset.text !== text) {
-        sub.dataset.text = text;
-        if (subGhost && ghost) subGhost.dataset.ghost = ghost;
-        if (animate) typeSub();
+  }
+  let langTick = false;
+  function onLangScroll() {
+    if (langTick) return;
+    langTick = true;
+    requestAnimationFrame(() => { langTick = false; placeLangLinks(); });
+  }
+  if (langLinks.length) {
+    addEventListener('scroll', onLangScroll, { passive: true });
+    addEventListener('resize', onLangScroll, { passive: true });
+    /* read again at the press: a jump by anchor can land without a scroll event reaching this file first */
+    langLinks.forEach(a => {
+      a.addEventListener('pointerdown', placeLangLinks);
+      a.addEventListener('focus', placeLangLinks);
+      a.addEventListener('click', placeLangLinks);
+    });
+    placeLangLinks();
+  }
+
+  /* ---------------- RAIL LABEL CLEAR OF PHOTOGRAPHS ---------------- */
+  /* S1 (audit 2.12): the right-hand section rail's label ran over the About portrait, the gallery's right column and
+     the ads. While the active label stands over any of them it is hidden (the tick stays, so the rail still says
+     where the reader is); it comes back as soon as it is over the page again. Rects only, once per frame at most. */
+  const rail = $('.scroll-hud');
+  const RAIL_MEDIA = '.about-portrait, .shot, .adt-view';
+  let railTick = false;
+  function checkRail() {
+    railTick = false;
+    if (!rail) return;
+    const lbl = rail.querySelector('a.active .lbl');
+    let over = false;
+    if (lbl) {
+      const r = lbl.getBoundingClientRect();
+      if (r.width > 0) {
+        for (const m of document.querySelectorAll(RAIL_MEDIA)) {
+          const q = m.getBoundingClientRect();
+          if (q.bottom <= r.top || q.top >= r.bottom) continue;
+          if (q.right > r.left && q.left < r.right) { over = true; break; }
+        }
       }
     }
-    const btn = $('.lang-btn .swap');
-    if (btn) btn.textContent = lang === 'en' ? 'EN / 日本' : '日本 / EN';
-    const langBtn = $('.lang-btn');
-    if (langBtn) {
-      // the label announces the TARGET language, in that language
-      langBtn.setAttribute('aria-label', lang === 'en'
-        ? 'EN / 日本 — Switch to Japanese'
-        : '日本 / EN — 英語に切り替える');
-      langBtn.setAttribute('lang', lang === 'en' ? 'en' : 'ja');
-    }
-    document.documentElement.lang = lang === 'ja' ? 'ja' : 'en';
-    try { localStorage.setItem('daikie-lang', lang); } catch (e) {}
-    // deck seg
-    $$('.seg[data-seg="lang"] button').forEach(b => b.classList.toggle('on', b.dataset.val === lang));
+    rail.classList.toggle('over-media', over);
   }
-  function toggleLang() { lang = lang === 'en' ? 'ja' : 'en'; applyLang(true); }
-
-  $$('.lang-btn').forEach(b => b.addEventListener('click', toggleLang));
+  function onRailScroll() { if (railTick || !rail) return; railTick = true; requestAnimationFrame(checkRail); }
+  addEventListener('scroll', onRailScroll, { passive: true });
+  addEventListener('resize', onRailScroll, { passive: true });
+  /* the active link changes in effects.js's frame; a second look after it */
+  addEventListener('scroll', () => setTimeout(onRailScroll, 120), { passive: true });
 
   /* ---------------- GALLERY LIGHTBOX ---------------- */
   const lb = $('.lightbox');
@@ -749,24 +837,23 @@
 
   // hero variant segment
   $$('.seg[data-seg="hero"] button').forEach(b => {
-    b.classList.toggle('on', b.dataset.val === heroVariant);
+    /* S1 (audit 2.14): the state is said with aria-pressed as well as shown with .on */
+    const press = (x, on) => { x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+    press(b, b.dataset.val === heroVariant);
     b.addEventListener('click', () => {
       heroVariant = b.dataset.val;
       try { localStorage.setItem('daikie-hero', heroVariant); } catch (e) {}
-      $$('.seg[data-seg="hero"] button').forEach(x => x.classList.toggle('on', x === b));
+      $$('.seg[data-seg="hero"] button').forEach(x => press(x, x === b));
       runHero();
     });
   });
-  // lang segment
-  $$('.seg[data-seg="lang"] button').forEach(b => {
-    b.addEventListener('click', () => { if (b.dataset.val !== lang) toggleLang(); });
-  });
+  // the deck's language pair is two links (LANGUAGE LINKS above): nothing to wire here
   // reboot
   $('.deck-reboot') && $('.deck-reboot').addEventListener('click', () => { try { sessionStorage.removeItem('daikie-booted'); } catch (e) {} location.reload(); });
 
   /* ---------------- INIT ---------------- */
   let heroStarted = false;
-  function start() { if (heroStarted) return; heroStarted = true; applyLang(false); runHero(); }
+  function start() { if (heroStarted) return; heroStarted = true; runHero(); }
   if (document.body.hasAttribute('data-booting')) {
     document.addEventListener('boot:done', start, { once: true });
     setTimeout(() => { if (!document.body.hasAttribute('data-booting')) start(); }, 250);
