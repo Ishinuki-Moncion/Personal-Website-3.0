@@ -37,15 +37,9 @@
    - THE SUN: the night/day turn and the dusk's warmth are narrow bands on the real day/night line (DAY_RAMP, DUSK_HW).
    - Fixes: SEOUL over the Yellow Sea; the Sapporo and Naha air routes dropped (they ran beside the Tohoku line and the
      Kuroshio): one route, to Fukuoka.
-   LV1e (2026-11-28): TODAY'S CLOUDS as floating brush clouds (placeClouds, setClouds): the Earth level's own field
-   (clouds.mjs, never fetched twice; none when it is stale or missing) drawn as small curl-cloud glyphs where it is
-   high, lifted a little off the paper with a soft shadow under each, away from the sun; over land only in the field's
-   top band, rarely over Japan; drifting slowly east; still under reduced motion. (Two earlier tries, a blurred wash and
-   outlined masses, read as fog and as extra land: gone.)
 
    Draw calls when shown: the paper (one quad over the ring), the ink (one instanced mesh: coasts, dabs, roads,
-   stations, peaks, the air route, the currents, the compass, the seal), the clouds' shadows and the clouds (two
-   instanced meshes, only with fresh cloud data), the season's drifters; and on the lite tier (no land texture) the
+   stations, peaks, the air route, the currents, the compass, the seal), the season's drifters; and on the lite tier (no land texture) the
    Japan wash's triangles as before.
 
    The draw-in, once per page: the paper fades in with the level, then the coast grows along its length (about 1.2 s),
@@ -191,7 +185,14 @@ export function worldOutsideBox(world, cap = WORLD_CAP) {
 
 /** The coast as the brush draws it: { strokes: [{ pts: [[lon, lat]], closed, len, extent, k, world }], dabs: [{ lat, lon, size, k }], stats }.
     The box's coast (Japan at full strength, the neighbours at theirs) and, when given, the world coast outside the box. */
-export function prepareCoast(coast = decodeCoastJapan(), { world = null } = {}) {
+export function prepareCoast(coast = decodeCoastJapan(), { world = null } = {}) { return drain(prepareCoastSteps(coast, { world })); }
+/* Z3 (inspection E4): THE MAP'S BUILD AS STEPS. prepareCoastSteps, buildPeaksSteps and buildMapSteps are generators that
+   yield after a few lines, strokes or rows; next.mjs drives them in slices of the frame (at 4x CPU the build had run 140 ms
+   in one piece at the JAPAN press). The arithmetic and its order are the unsliced code's, so the instances are the same
+   bytes (tests/unit/japan-brush.test.mjs compares them); prepareCoast, buildPeaks and buildMap run them through whole. */
+export const MAP_STEP = { lines: 64, strokes: 8, rows: 4, points: 511 };   // points: a mask (2^n - 1), the points of one line between yields
+const drain = it => { let r = it.next(); while (!r.done) r = it.next(); return r.value; };
+export function* prepareCoastSteps(coast = decodeCoastJapan(), { world = null } = {}) {
   const { coords, offsets } = coast;
   const lines = [], small = [];
   const stats = { lines: offsets.length - 1, neighbours: 0, worldLines: 0, strokes: 0, dabs: 0, dropped: 0, points: 0 };
@@ -211,26 +212,35 @@ export function prepareCoast(coast = decodeCoastJapan(), { world = null } = {}) 
     else stats.dropped++;
   };
   for (let k = 0; k + 1 < offsets.length; k++) {
+    if (k && k % MAP_STEP.lines === 0) yield;
     const p0 = offsets[k], p1 = offsets[k + 1];
     if (p1 - p0 < 2) { stats.dropped++; continue; }
     const src = [];
     for (let p = p0; p < p1; p++) src.push([coords[2 * p], coords[2 * p + 1]]);
     take(src, false);
   }
-  if (world) for (const run of worldOutsideBox(world)) take(run, true);
-  const strokes = lines.map(({ pts, closed, extent, k, kx, world: w }) => {
+  yield;
+  if (world) { const runs = worldOutsideBox(world); yield; for (let i = 0; i < runs.length; i++) { if (i && i % MAP_STEP.lines === 0) yield; take(runs[i], true); } }
+  yield;
+  const all = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (i && i % MAP_STEP.strokes === 0) yield;
+    const { pts, closed, extent, k, kx, world: w } = lines[i];
     let s = simplify(pts, SIMPLIFY);
     s = chaikin(s, closed);
     let len = 0;
     for (let i = 0; i + 1 < s.length; i++) len += Math.hypot(s[i + 1][0] - s[i][0], s[i + 1][1] - s[i][1]);
     stats.points += s.length;
-    return { pts: s.map(([x, y]) => [x / kx, y]), closed, len, extent, k, world: w };
-  }).filter(s => s.pts.length >= 2 && s.len > 0);
+    all.push({ pts: s.map(([x, y]) => [x / kx, y]), closed, len, extent, k, world: w });
+  }
+  const strokes = all.filter(s => s.pts.length >= 2 && s.len > 0);
   stats.strokes = strokes.length;
+  yield;
   // the dabs: the largest first, each kept only clear of the coast and of the dabs already kept (a coarse grid for the test)
   const grid = new Map(), G = 1;
   const key = (x, y) => `${Math.floor(x / G)},${Math.floor(y / G)}`;
   for (const s of strokes) for (const [lon, lat] of s.pts) { const x = lon * KX, kk = key(x, lat); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(x, lat); }
+  yield;
   const near = (x, y, d) => {
     for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) {
       const c = grid.get(`${Math.floor(x / G) + gx},${Math.floor(y / G) + gy}`);
@@ -309,7 +319,8 @@ export const FUJI_PX = 27, FUJI_HALF = 23;
 export const PEAK_ABOVE = 0.78, PEAK_TURN = [0.93, 0.995];
 const RELIEF_W = 384, RELIEF_H = 192;
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-export function buildPeaks({ relief = null, land = makeLandLookup() } = {}) {
+export function buildPeaks({ relief = null, land = makeLandLookup() } = {}) { return drain(buildPeaksSteps({ relief, land })); }
+export function* buildPeaksSteps({ relief = null, land = makeLandLookup() } = {}) {
   const out = [];
   const fuji = PEAKS.find(p => p.name === FUJI);
   out.push({ lat: fuji.lat, lon: fuji.lon, h: FUJI_PX, w: FUJI_HALF, k: 1, fuji: true, range: -1 });
@@ -340,9 +351,11 @@ export function buildPeaks({ relief = null, land = makeLandLookup() } = {}) {
     out.push({ lat: p.lat, lon: p.lon, h, w: h * PEAK_HALF, k: 1, fuji: false, range: -2 - i });
   });
   if (relief) {
-    for (let cy = 0; cy < RELIEF_H; cy++) {
+    yield;
+    for (let cy = 0, rows = 0; cy < RELIEF_H; cy++) {
       const lat0 = 90 - (cy + 0.5) * 180 / RELIEF_H;
       if (Math.abs(lat0 - JAPAN_C.lat) > PEAK_CAP) continue;
+      if (++rows % MAP_STEP.rows === 0) yield;
       for (let cx = 0; cx < RELIEF_W; cx++) {
         const lon0 = -180 + (cx + 0.5) * 360 / RELIEF_W;
         if (!relief(lon0, lat0)) continue;
@@ -460,9 +473,17 @@ export function currentLines(currents = CURRENTS) {
   return out;
 }
 
-export function buildMap({ coast = decodeCoastJapan(), world = null, prepared = prepareCoast(coast, { world }), relief = null, land = undefined } = {}) {
+/* Z1 (inspection E4): wash: false skips the lite tier's ear-clipped wash (built.wash empty, washTriangles 0) where a land
+   texture washes the land instead (createJapanMap's landTexture: the tiers with the detail) */
+export function buildMap(opts = {}) { return drain(buildMapSteps(opts)); }
+export function* buildMapSteps({ coast = undefined, world = null, prepared = undefined, relief = null, land = undefined, wash: washWanted = true } = {}) {
+  if (prepared === undefined) {
+    if (coast === undefined) { coast = decodeCoastJapan(); yield; }
+    prepared = yield* prepareCoastSteps(coast, { world });
+  }
   const { strokes, dabs } = prepared;
-  const peaks = buildPeaks({ relief, ...(land ? { land } : {}) });
+  const peaks = yield* buildPeaksSteps({ relief, ...(land ? { land } : {}) });
+  yield;
   let cap = dabs.length + peaks.length + 64 + AIR.length * AIR_SEG;
   for (const c of currentLines()) cap += c.pts.length;
   for (const r of ROADS) cap += r.stations.length * 2;
@@ -487,7 +508,9 @@ export function buildMap({ coast = decodeCoastJapan(), world = null, prepared = 
 
   // ---- the coast: each line grows along its length over COAST_S, in brush strokes of about STROKE_DEG
   const maxLen = Math.max(...strokes.map(s => s.len));
-  strokes.forEach((st, k) => {
+  for (let k = 0; k < strokes.length; k++) {
+    if (k && k % MAP_STEP.strokes === 0) yield;
+    const st = strokes[k];
     const { pts, closed } = st;
     const m = pts.length;
     const lead = 0.12 * (1 - Math.min(1, st.len / maxLen) ** 0.3);
@@ -499,6 +522,7 @@ export function buildMap({ coast = decodeCoastJapan(), world = null, prepared = 
     const dist = (p, q) => Math.hypot((q[0] - p[0]) * kx, q[1] - p[1]);
     const head = new Float32Array(m), calm = new Float32Array(m);
     for (let i = 0; i < m; i++) {
+      if ((i & MAP_STEP.points) === MAP_STEP.points) yield;   // a long line (the mainland's) is several steps
       const p0 = at(i - 2), p1 = at(i + 2);
       head[i] = Math.atan2(p1[1] - p0[1], (p1[0] - p0[0]) * kx);
       let path = 0;
@@ -519,6 +543,7 @@ export function buildMap({ coast = decodeCoastJapan(), world = null, prepared = 
     bounds.push(len);
     let q = 0;
     for (let i = 0; i + 1 < m; i++) {
+      if ((i & MAP_STEP.points) === MAP_STEP.points) yield;
       const d = cum[i + 1] - cum[i];
       if (d <= 0) continue;
       const mid = (cum[i] + cum[i + 1]) / 2;
@@ -535,13 +560,15 @@ export function buildMap({ coast = decodeCoastJapan(), world = null, prepared = 
     if (st.k < 1) stats.neighbourLines++;
     if (st.world) stats.worldLines++;
     // Japan's wash for the lite tier (the other tiers wash every land from the land texture)
-    if (closed && st.k >= 1) {
+    if (washWanted && closed && st.k >= 1) {
       const plane = pts.map(([lon, lat]) => [lon * KX, lat]);
       const tris = earClip(plane);
       for (const i of tris) wash.push(pts[i][1], pts[i][0]);
       stats.washTriangles += tris.length / 3;
+      yield;   // the lite wash's ear clipping: a step of its own
     }
-  });
+  }
+  yield;
   // ---- the dabs: one touch of the brush each, as the coast passes
   dabs.forEach((d, i) => {
     xyz(d.lat, d.lon, a);
@@ -936,140 +963,6 @@ export function driftSeeds(n = DRIFT_MAX) {
   }
   return out;
 }
-/* LV1e (2026-11-28): today's clouds as floating brush clouds. The real cloud field (the Earth level's own, never fetched
-   again) is drawn the way the globe draws mountains: as small glyphs in the same hand, each a little curl-cloud of
-   Japanese painting (two or three overlapping curled strokes and a base stroke with a hooked end), lifted a little off
-   the paper (CLOUD_LIFT, Earth radii: they shift against the map as the ball turns) with a soft shadow on the paper
-   under it, offset away from the real sun. Placed on a jittered grid (CLOUD_CELL degrees, no rows) where the field is
-   high: over the sea from CLOUD_LEVEL, over land only in its top band (CLOUD_TOP: cold ground reads as cloud in the
-   infrared picture), over Japan's own land rarely (CLOUD_JAPAN_TOP, and one cell in CLOUD_JAPAN_KEEP), so the coast and
-   the names stay the first read. Width CLOUD_W map px by the density there, cream at CLOUD_K by the density. They
-   drift with the westerlies at CLOUD_WIND degrees a second, each over CLOUD_LIFE degrees before it fades and returns;
-   still under reduced motion. At most CLOUD_MAX glyphs (about 35 in view on the desktop), CLOUD_PHONE of them on a phone.
-   Two instanced draws (the shadows, the glyphs); none without fresh data. */
-export const CLOUD_LEVEL = 0.875, CLOUD_TOP = 0.94, CLOUD_JAPAN_TOP = 0.955, CLOUD_JAPAN_KEEP = 0.35, CLOUD_CELL = 2.5, CLOUD_CAP = 34;
-export const CLOUD_W = [26, 56], CLOUD_K = [0.42, 0.55], CLOUD_MAX = 110, CLOUD_PHONE = 0.33, CLOUD_LIFT = 0.0055;
-export const CLOUD_WIND = 0.006, CLOUD_LIFE = 2.0, CLOUD_SHADOW = 0.36;
-/** The cloud glyphs (pure): sample(lat, lon) the cloud field 0..1, land(lon, lat) the land mask. Each glyph { lat, lon,
-    f (the field there), w (its width, map px), seed, where: 'sea' | 'land' | 'japan' }, in a random order (any first n
-    are spread over the field), at most `max`. */
-export function placeClouds(sample, { land = makeLandLookup(), max = CLOUD_MAX } = {}) {
-  const out = [];
-  for (let lat = JAPAN_C.lat - CLOUD_CAP; lat <= JAPAN_C.lat + CLOUD_CAP; lat += CLOUD_CELL) {
-    const ky = Math.round(lat * 10), step = CLOUD_CELL / Math.max(0.35, Math.cos(lat * DEG));
-    for (let lon = JAPAN_C.lon - CLOUD_CAP / Math.max(0.35, Math.cos(lat * DEG)); lon <= JAPAN_C.lon + CLOUD_CAP / Math.max(0.35, Math.cos(lat * DEG)); lon += step) {
-      const sd = ky * 31.7 + Math.round(lon * 10) * 0.137;
-      const la = lat + (hash(sd) - 0.5) * CLOUD_CELL * 0.8, lo = lon + (hash(sd + 1) - 0.5) * step * 0.8;
-      if (Math.abs(la) > 62 || arcDeg(la, lo, JAPAN_C.lat, JAPAN_C.lon) > CLOUD_CAP) continue;
-      const f = sample(la, lo);
-      if (!(f >= CLOUD_LEVEL)) continue;
-      const onLand = land(lo, la), japan = onLand && inBox(la, lo) && !isNeighbour(la, lo);
-      if (japan && (f < CLOUD_JAPAN_TOP || hash(sd + 2) >= CLOUD_JAPAN_KEEP)) continue;
-      if (onLand && !japan && f < CLOUD_TOP) continue;
-      const d = smooth(CLOUD_LEVEL, 0.97, f);
-      out.push({ lat: la, lon: lo, f, w: CLOUD_W[0] + (CLOUD_W[1] - CLOUD_W[0]) * d * (0.8 + 0.2 * hash(sd + 3)), seed: hash(sd + 4) * 100, where: japan ? 'japan' : onLand ? 'land' : 'sea', prio: hash(sd + 5) });
-    }
-  }
-  out.sort((a, b) => a.prio - b.prio);
-  return out.slice(0, max);
-}
-/* LV1f (2026-11-28, a sceneDebug trial: ?sceneDebug=1&jclouds=a|b|c|g|0; with no switch the glyphs above, as before).
-   Three looks drawn from the same real field, each one screen quad over the paper (fieldLook in createJapanMap):
-     a  marbled ink (suminagashi): JA_LEVELS nested hair lines of the field, no fill, breathing slowly
-     b  gold-leaf bands as on a folding screen: placeBands fits each large dense mass with two or three level bands
-     c  brush lines: JC_LEVELS contours as a dry, thick-thin brush stroke, broken where the field's edge is soft */
-export const JCLOUD_STYLES = ['g', 'a', 'b', 'c', '0'];
-export const JA_LEVELS = [0.855, 0.87, 0.885, 0.9, 0.915, 0.93], JA_K = [0.3, 0.45], JF_SPAN = 2;
-export const JC_LEVELS = [0.87, 0.91], JC_K = 0.38;
-export const JB_LEVEL = 0.9, JB_LAND = 0.97, JB_CELL = 0.5, JB_MIN = 40, JB_MAX = 24, JB_MASSES = 6, JB_H = [0.22, 0.38], JB_LEAF = 0.55, JB_K = 0.58;
-/** The gold bands (pure): sample(lat, lon) the field 0..1. On a plane local to Japan (x = (lon - 138) cos lat, y = lat,
-    degrees; JB_CELL cells) the dense cells (sea from JB_LEVEL, other land from JB_LAND, never within a degree of
-    Japan's own land) are grouped into masses; each of the JB_MASSES largest (at least JB_MIN cells) takes two or three
-    stacked level bands, each the longest run of its row, so their lengths step as the mass does. Each band
-    { x0, x1, y, h (half height), mass } in those degrees, the largest mass's first. */
-export function placeBands(sample, { land = makeLandLookup(), names = [...LABELS, ...NEAR_LABELS] } = {}) {
-  // a name's ground (about 30 css px a degree on the desktop's ring; a name about two degrees long), kept clear of the leaf
-  const nameAt = names.map(l => {
-    const c = Math.max(0.35, Math.cos(l.lat * DEG)), pl = l.place || [24, 0], la = l.lat - pl[1] / 30;
-    const a = l.lon + pl[0] / 30 / c, len = (l.name.length * 7 + 10) / 30 / c;
-    return l.side === 'l' ? [la, a - len - 0.5 / c, a + 0.5 / c] : [la, a - 0.5 / c, a + len + 0.5 / c];
-  });
-  const C = JB_CELL, R = CLOUD_CAP, nx = Math.round(2 * R / C), ny = nx;
-  const at = (i, j) => ({ x: -R + (i + 0.5) * C, y: JAPAN_C.lat - R + (j + 0.5) * C });
-  const lonOf = (x, y) => 138 + x / Math.max(0.35, Math.cos(y * DEG));
-  const dense = new Uint8Array(nx * ny), jp = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const { x, y } = at(i, j), lon = lonOf(x, y);
-    if (Math.abs(y) > 62 || arcDeg(y, lon, JAPAN_C.lat, JAPAN_C.lon) > R) continue;
-    const onLand = land(lon, y);
-    if (onLand && inBox(y, lon) && !isNeighbour(y, lon)) { jp[j * nx + i] = 1; continue; }
-    const f = sample(y, lon);
-    dense[j * nx + i] = f >= (onLand ? JB_LAND : JB_LEVEL) ? 1 : 0;
-  }
-  // a degree's margin round Japan's land
-  const pad = Math.ceil(1 / C);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    if (!jp[j * nx + i]) continue;
-    for (let b = -pad; b <= pad; b++) for (let a = -pad; a <= pad; a++) {
-      const ii = i + a, jj = j + b;
-      if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) dense[jj * nx + ii] = 0;
-    }
-  }
-  // the masses (4-connected)
-  const id = new Int32Array(nx * ny).fill(-1), masses = [];
-  for (let s = 0; s < nx * ny; s++) {
-    if (!dense[s] || id[s] >= 0) continue;
-    const cells = [s]; id[s] = masses.length;
-    for (let k = 0; k < cells.length; k++) {
-      const c = cells[k], i = c % nx, j = (c - i) / nx;
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const ii = i + a, jj = j + b, t = jj * nx + ii;
-        if (ii >= 0 && jj >= 0 && ii < nx && jj < ny && dense[t] && id[t] < 0) { id[t] = masses.length; cells.push(t); }
-      }
-    }
-    masses.push(cells);
-  }
-  const big = masses.map((cells, m) => ({ cells, m })).filter(o => o.cells.length >= JB_MIN).sort((a, b) => b.cells.length - a.cells.length).slice(0, JB_MASSES);
-  const out = [];
-  big.forEach(({ cells, m }, rank) => {
-    let j0 = ny, j1 = -1;
-    for (const c of cells) { const j = Math.floor(c / nx); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
-    const rows = j1 - j0 + 1, n = rows >= 9 ? 3 : 2;
-    const h = Math.min(JB_H[1], Math.max(JB_H[0], rows * C / n * 0.16));
-    // stacked as one cloud about the mass's middle row, a band's height and a little apart; the middle the longest
-    const STEP = n === 3 ? [[0.18, 0.66], [0, 1], [-0.14, 0.8]] : [[0, 1], [0.2, 0.64]];   // offset (a share of the run), length
-    let jm = 0; for (const c of cells) jm += Math.floor(c / nx); jm /= cells.length;
-    const dj = (1.7 * h) / C;   // overlapping a little: the stack reads as one stepped cloud, as on a screen
-    // each row's longest run of this mass's cells; the stack's length is the longest of them, its middle their mean
-    const runs = [];
-    for (let k = 0; k < n; k++) {
-      const j = Math.min(j1, Math.max(j0, Math.round(jm + (k - (n - 1) / 2) * dj)));
-      let best = [0, -1], run = 0;
-      for (let i = 0; i <= nx; i++) {
-        if (i < nx && id[j * nx + i] === m) { run++; if (run > best[1] - best[0] + 1) best = [i - run + 1, i]; }
-        else run = 0;
-      }
-      if (best[1] >= 0) runs.push({ k, j, x0: at(best[0], j).x - C * 0.5, x1: at(best[1], j).x + C * 0.5 });
-    }
-    if (!runs.length) return;
-    const len = Math.max(...runs.map(r => r.x1 - r.x0)) - 2 * h, mid = runs.reduce((s, r) => s + (r.x0 + r.x1) / 2, 0) / runs.length;
-    const lo = Math.min(...runs.map(r => r.x0)) + h, hi = Math.max(...runs.map(r => r.x1)) - h;
-    for (const r of runs) {
-      const [off, sh] = STEP[r.k], c = mid + off * len * 0.5;
-      let x0 = Math.max(lo, c - len * sh / 2), x1 = Math.min(hi, c + len * sh / 2);   // never past the mass
-      const y = at(0, r.j).y, cy = Math.max(0.35, Math.cos(y * DEG));
-      for (const [la, w, e] of nameAt) {   // a name on the band's line: the band keeps its longer side of it
-        if (Math.abs(y - la) > h + 0.45) continue;
-        const nw = (w - 138) * cy - h - 0.25, ne = (e - 138) * cy + h + 0.25;
-        if (ne <= x0 || nw >= x1) continue;
-        if (nw - x0 >= x1 - ne) x1 = Math.min(x1, nw); else x0 = Math.max(x0, ne);
-      }
-      if (x1 - x0 < 2.5) continue;
-      out.push({ x0, x1, y, h: h * (r.k === (n - 1) / 2 || (n === 2 && r.k === 0) ? 1 : 0.8), mass: rank });
-    }
-  });
-  return out.slice(0, JB_MAX);
-}
 /** The still frame's clock for the drifters (reduced motion): a moment when the fireflies are lit. */
 export const DRIFT_STILL_T = 37.0;
 
@@ -1084,21 +977,26 @@ export function boxesClash(a, b, gap = 4) { return a.x < b.x + b.w + gap && b.x 
 export const LEADER_MIN = 7, LEADER_K = 0.55;
 /** A name's box (css px, y down) for its dot at (x, y): its near end at the dot plus LABELS place (map px, times uk),
     running left ('l') or right ('r') from there, its middle on that line. */
-export function nameBox(l, x, y, uk, w, h) {
+export function nameBox(l, x, y, uk, w, h, out = {}) {
   const ax = x + l.place[0] * uk, ay = y + l.place[1] * uk;
-  return { x: l.side === 'l' ? ax - w : ax, y: ay - h / 2, w, h };
+  out.x = l.side === 'l' ? ax - w : ax; out.y = ay - h / 2; out.w = w; out.h = h;
+  return out;
 }
 /** The leader from a dot at (x, y) toward its name's box (null when the name stands close): start, angle (deg), length. */
-export function leaderLine(l, x, y, uk, box) {
+export function leaderLine(l, x, y, uk, box, out = {}) {
   if (Math.hypot(l.place[0], l.place[1]) < LEADER_MIN) return null;
   const tx = Math.max(box.x - 2, Math.min(box.x + box.w + 2, x)), ty = Math.max(box.y - 2, Math.min(box.y + box.h + 2, y));
   const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy);
   if (d < 6) return null;
   const s = 3 / d;   // clear of the dot
-  return { x: x + dx * s, y: y + dy * s, a: Math.atan2(dy, dx) / DEG, len: d - 3 };
+  out.x = x + dx * s; out.y = y + dy * s; out.a = Math.atan2(dy, dx) / DEG; out.len = d - 3;
+  return out;
 }
 export function insideRing(bx, cx, cy, r, pad = 8) {
-  for (const [x, y] of [[bx.x, bx.y], [bx.x + bx.w, bx.y], [bx.x, bx.y + bx.h], [bx.x + bx.w, bx.y + bx.h]]) if (Math.hypot(x - cx, y - cy) > r - pad) return false;
+  for (let c = 0; c < 4; c++) {   // the four corners (E10: no arrays)
+    const x = c & 1 ? bx.x + bx.w : bx.x, y = c & 2 ? bx.y + bx.h : bx.y;
+    if (Math.hypot(x - cx, y - cy) > r - pad) return false;
+  }
   return true;
 }
 /** The Japan tile as a texture's bytes (pure): R = land, G = Japan's own land (not the neighbours'), row 0 = 46N. */
@@ -1112,8 +1010,7 @@ export function tileBytes({ LAND_JAPAN_W: W, LAND_JAPAN_H: H, LAND_JAPAN_B64: B6
   }
   return { data: out, width: W, height: H };
 }
-export function createJapanMap({ THREE, globe, GLSL, still = false, built = buildMap(), season = null, now = () => Date.now(), tile = null, landTexture = false, cloudStyle = 'g' }) {
-  const jStyle = JCLOUD_STYLES.includes(cloudStyle) ? cloudStyle : 'g';   // LV1f: the trial's switch (sceneDebug only)
+export function createJapanMap({ THREE, globe, GLSL, still = false, built = buildMap(), season = null, now = () => Date.now(), tile = null, landTexture = false }) {
   const lin3 = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };   // linear; the shader encodes sRGB
   const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
   let tileTex = null;
@@ -1577,260 +1474,6 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
   }));
   drift.frustumCulled = false; drift.renderOrder = 6.5;
   mesh.add(drift);
-  /* LV1e: the floating brush clouds (placeClouds): two instanced draws sharing one buffer, the shadows on the paper
-     first, then the glyphs lifted off it. Both take the Earth's matrix each frame (update). None until setClouds. */
-  const cbuf = new Float32Array(CLOUD_MAX * 8);
-  const cg = new THREE.InstancedBufferGeometry();
-  cg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
-  cg.setIndex([0, 1, 2, 2, 1, 3]);
-  const cib = new THREE.InstancedInterleavedBuffer(cbuf, 8);
-  cg.setAttribute('aC', new THREE.InterleavedBufferAttribute(cib, 4, 0));   // lat, lon, width (map px), seed
-  cg.setAttribute('aD', new THREE.InterleavedBufferAttribute(cib, 4, 4));   // the field there, shape (0..1), -, -
-  cg.instanceCount = 0;
-  const UC = { uT: { value: 0 }, uSun: globe.U.uSun, uRes: globe.U.uRes, uDpr: globe.U.uDpr, uK: U.uK, uFade: U.uFade, uWash: U.uWash, uLens: globe.U.uLens, uExposure: globe.U.uExposure, cCream: U.cCream };
-  const cloudVS = shadow => /* glsl */`
-      attribute vec4 aC, aD;
-      uniform vec2 uRes; uniform float uDpr, uK, uT, uFade, uWash; uniform vec3 uSun;
-      varying vec2 vQ; varying float vA, vSeed, vF, vShape, vSunK;
-      void main(){
-        // the drift with the westerlies: each glyph over CLOUD_LIFE degrees, fading at either end of its run
-        float ph = fract(uT * ${(CLOUD_WIND / CLOUD_LIFE).toFixed(6)} + aC.w * 0.0731);
-        float lat = aC.x, lon = aC.y + (ph - 0.5) * ${CLOUD_LIFE.toFixed(2)};
-        float p = radians(90.0 - lat), q = radians(lon + 180.0);
-        vec3 n = vec3(-sin(p) * cos(q), cos(p), sin(p) * sin(q));
-        vec3 nW = normalize(mat3(modelMatrix) * n);
-        vec3 wc = (modelMatrix * vec4(n * ${(R_MAP + (0)).toFixed(4)}, 1.0)).xyz;
-        float sunH = dot(nW, uSun);
-        #ifdef SHADOW
-          vec3 st = uSun - nW * sunH;                                   // away from the sun, along the ground
-          wc += (length(st) > 1e-4 ? -normalize(st) : vec3(0.0)) * ${(CLOUD_LIFT * 1.0).toFixed(4)};
-        #else
-          wc += nW * ${CLOUD_LIFT.toFixed(4)};                          // lifted off the paper
-        #endif
-        vec3 toCam = cameraPosition - wc; float dist = length(toCam);
-        float face = smoothstep(0.12, 0.4, dot(nW, toCam / dist));
-        vec4 c = projectionMatrix * viewMatrix * vec4(wc, 1.0);
-        vec2 hv = uRes * 0.5 / (uDpr * uK);
-        float dk = clamp(pow((length(cameraPosition) - 1.0) / dist, 0.55), 0.45, 1.0);
-        float W = aC.z * dk;
-        vec2 half_ = vec2(0.62, 0.42) * W;
-        vQ = position.xy * half_ / W;                                    // glyph units: the width is 1
-        vSeed = aC.w; vF = aD.x; vShape = aD.y;
-        vSunK = smoothstep(-0.12, 0.3, sunH);
-        vA = face * smoothstep(0.0, 0.12, ph) * smoothstep(0.0, 0.12, 1.0 - ph) * uFade * uWash;
-        vec2 s = c.xy / c.w * hv + position.xy * half_;
-        gl_Position = vA < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(s / hv * c.w, 0.0, c.w);
-      }`;
-  const cloudFS = GLSL + GLSL_NOISE + /* glsl */`
-      uniform vec3 cCream;
-      varying vec2 vQ; varying float vA, vSeed, vF, vShape, vSunK;
-      /* an arc of the brush from angle a0 to a1 (radians, a0 < a1, within -pi..pi), fuller in its middle */
-      float arcK(vec2 p, vec2 c, float r, float a0, float a1, float w, float aa){
-        vec2 d = p - c; float th = atan(d.y, d.x);
-        float t = clamp((th - a0) / (a1 - a0), 0.0, 1.0);
-        float inA = step(a0, th) * step(th, a1);
-        float ww = w * (0.45 + 0.75 * sin(3.14159 * t));
-        return inA * (1.0 - smoothstep(ww - aa, ww + aa, abs(length(d) - r)));
-      }
-      /* the curl at an arc's end (angle ae on the circle c, r): it turns on inward round a circle of half the radius
-         through the end point, over about three quarters of a turn, thinning as it closes */
-      float curlK(vec2 p, vec2 c, float r, float ae, float w, float aa){
-        vec2 e = vec2(cos(ae), sin(ae)), hc = c + e * r * 0.55;
-        vec2 d = p - hc; float rr = r * 0.45;
-        float th = atan(d.x * e.y - d.y * e.x, d.x * e.x + d.y * e.y);   // the angle from the end point, rotated so it starts at 0
-        float t = -th / 4.4;                                             // turning on (counterclockwise seen from the lobe)
-        t = th <= 0.0 ? t : -1.0;
-        float rad = rr * (1.0 - 0.35 * clamp(t, 0.0, 1.0));
-        float ww = w * (1.0 - 0.6 * clamp(t, 0.0, 1.0));
-        return step(0.0, t) * step(t, 0.75) * (1.0 - smoothstep(ww - aa, ww + aa, abs(length(d) - rad)));
-      }
-      void main(){
-        vec2 q = vQ; float sd = vSeed;
-        if (vShape > 0.5) q.x = -q.x;                                     // half of them mirrored
-        #ifdef SHADOW
-          float k = (1.0 - smoothstep(0.25, 1.0, length(q / vec2(0.5, 0.26)))) * ${CLOUD_SHADOW.toFixed(2)} * vSunK * vA;
-          if (k < 0.004) discard;
-          gl_FragColor = vec4(0.0, 0.0, 0.0, k);
-        #else
-          float aa = 0.022, w = 0.03;                                    // about a css px at the glyph's width
-          bool three = fract(sd * 1.37) > 0.4;
-          vec3 l0 = three ? vec3(-0.24, -0.03, 0.16) : vec3(-0.15, -0.02, 0.2);
-          vec3 l1 = three ? vec3(0.0, 0.07, 0.21) : vec3(0.13, 0.04, 0.17);
-          vec3 l2 = vec3(0.23, -0.04, 0.14);
-          float k = 0.0, body = 0.0;
-          k = max(k, arcK(q, l0.xy, l0.z, 0.35, 2.9, w, aa));
-          k = max(k, arcK(q, l1.xy, l1.z, 0.15, 2.75, w * 1.1, aa));
-          if (three) k = max(k, arcK(q, l2.xy, l2.z, -0.2, 2.6, w, aa));
-          // each lobe's left end curls inward (the curl-cloud's spiral): a half circle inside it, turning on the same way
-          k = max(k, curlK(q, l0.xy, l0.z, 2.9, w * 0.75, aa));
-          k = max(k, curlK(q, l1.xy, l1.z, 2.75, w * 0.75, aa));
-          if (three) k = max(k, curlK(q, l2.xy, l2.z, 2.6, w * 0.7, aa));
-          // the last lobe's end curls in: a small hook turning back under it
-          vec3 lz = three ? l2 : l1; float ae = three ? -0.2 : 0.15;
-          vec2 pe = lz.xy + lz.z * vec2(cos(ae), sin(ae)), hc = pe - 0.4 * lz.z * vec2(cos(ae), sin(ae));
-          k = max(k, arcK(q, hc, 0.4 * lz.z, -2.6, ae, w * 0.8, aa));
-          // the base stroke under the lobes, lifting at its right end, its left end hooked up and in
-          float bx = clamp((q.x + 0.46) / 0.9, 0.0, 1.0);
-          float by = -0.17 + 0.03 * sin(q.x * 5.0 + sd) + 0.04 * bx * bx;
-          float bw = w * (0.35 + 0.8 * sin(3.14159 * bx));
-          k = max(k, step(-0.46, q.x) * step(q.x, 0.44) * (1.0 - smoothstep(bw - aa, bw + aa, abs(q.y - by))));
-          k = max(k, arcK(q, vec2(-0.43, -0.1), 0.07, -1.6, 2.4, w * 0.8, aa));
-          // a faint body inside the lobes and above the base, so the glyph floats over what is under it
-          body = max(max(step(length(q - l0.xy), l0.z), step(length(q - l1.xy), l1.z)), three ? step(length(q - l2.xy), l2.z) : 0.0);
-          body *= step(by, q.y) * step(q.x, 0.44) * step(-0.46, q.x);
-          // the brush's dry tooth
-          float g = vn2(q * 38.0 + sd) * 0.7 + vn2(q * 90.0 + sd * 1.7) * 0.3;
-          k *= smoothstep(0.12, 0.3, g + 0.1);
-          float K = mix(${CLOUD_K[0].toFixed(2)}, ${CLOUD_K[1].toFixed(2)}, smoothstep(${CLOUD_LEVEL.toFixed(3)}, 0.97, vF));
-          float a = max(k * K, body * 0.1) * mix(0.45, 1.0, vSunK) * vA * globeK();
-          if (a < 0.004) discard;
-          gl_FragColor = vec4(toSRGB(cCream) * a, a);
-        #endif
-      }`;
-  const mkCloud = shadow => {
-    const cm = new THREE.Mesh(cg, new THREE.ShaderMaterial({
-      uniforms: UC, defines: shadow ? { SHADOW: 1 } : {}, vertexShader: cloudVS(shadow), fragmentShader: cloudFS,
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-      blendSrc: shadow ? THREE.ZeroFactor : THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    }));
-    cm.frustumCulled = false; cm.renderOrder = shadow ? 6.2 : 6.3; cm.matrixAutoUpdate = false; cm.matrixWorldAutoUpdate = false; cm.visible = false;
-    mesh.add(cm);
-    return cm;
-  };
-  const cloudShadow = mkCloud(true), cloudGlyph = mkCloud(false);
-  let cloudGlyphs = [], cloudPhone = false;
-  const cloudCount = () => (cloudPhone ? Math.ceil(cloudGlyphs.length * CLOUD_PHONE) : cloudGlyphs.length);
-  /* LV1f: the trial looks a, b, c (JCLOUD_STYLES): one quad over the ring, each pixel finding the ball under it
-     (paperBase) and reading the field there (a B-spline of the texture: no texel kinks in the lines). Composited over
-     the paper and under the ink, so the coasts and marks stay on top; faded round the names (uNames, css px). */
-  const NAME_MAX = 24, BAND_MAX = JB_MAX;
-  const UF = {
-    ...P, uCloud: { value: blank() }, uCloudPx: { value: new THREE.Vector2(1 / 1024, 1 / 512) }, uT: UC.uT, uK: U.uK, uPeaks: U.uPeaks,
-    uNames: { value: Array.from({ length: NAME_MAX }, () => new THREE.Vector4()) }, uNameN: { value: 0 },
-    uBands: { value: Array.from({ length: BAND_MAX }, () => new THREE.Vector4()) }, uBandN: { value: 0 },
-    cLeaf: { value: lin3('#e8c26a') },
-  };
-  let bandsAll = [], bandsPhone = 0;
-  const fieldFS = GLSL + GLSL_NOISE + GLSL_PAPER + /* glsl */`
-      uniform sampler2D uCloud; uniform vec2 uCloudPx; uniform float uT, uK, uPeaks, uNameN, uBandN; uniform vec3 cLeaf;
-      uniform vec4 uNames[${NAME_MAX}]; uniform vec4 uBands[${BAND_MAX}];
-      // the field, a cubic B-spline over four bilinear taps
-      float fieldAt(vec2 uv){
-        vec2 px = uCloudPx * ${JF_SPAN.toFixed(1)};                       // on a lattice JF_SPAN texels apart: the 8-bit steps smoothed out
-        vec2 st = uv / px - 0.5, i = floor(st), f = st - i;
-        vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
-        vec2 w2 = (1.0 + 3.0 * f + 3.0 * f * f - 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0;
-        vec2 g0 = w0 + w1, g1 = w2 + w3;
-        vec2 h0 = (i - 0.5 + w1 / g0) * px, h1 = (i + 1.5 + w3 / g1) * px;
-        return g0.y * (g0.x * texture2D(uCloud, vec2(h0.x, h0.y)).r + g1.x * texture2D(uCloud, vec2(h1.x, h0.y)).r)
-             + g1.y * (g0.x * texture2D(uCloud, vec2(h0.x, h1.y)).r + g1.x * texture2D(uCloud, vec2(h1.x, h1.y)).r);
-      }
-      // 0 on a name's box (and 9 css px round it), 1 clear of them
-      float namesClear(){
-        vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr; float k = 1.0;
-        for (int i = 0; i < ${NAME_MAX}; i++) {
-          if (float(i) >= uNameN) break;
-          vec4 b = uNames[i]; vec2 d = max(b.xy - p, p - b.zw);
-          k = min(k, smoothstep(1.0, 9.0, max(d.x, d.y)));
-        }
-        return k;
-      }
-      void main(){
-        float m = paperMask() / ${BALL_K.toFixed(2)};
-        vec3 base = paperBase();
-        float lon = gLon - uT * 0.004;                                  // the field drifts east, slowly (still under reduced motion)
-        vec2 uv = vec2(fract((lon + 180.0) / 360.0 + 1.0), (90.0 - gLat) / 180.0);
-        float f = fieldAt(uv);
-        vec2 gr = vec2(dFdx(f), dFdy(f));
-        float gl = max(length(gr), 1e-6);                               // field per device px
-        float dpd = max(length(fwidth(gPG)) * 0.7071, 1e-6);            // degrees per device px
-        // the ground: land and Japan's own land (as the paper reads them)
-        float lw = texture2D(uLand, vec2(gU, (90.0 - gLat) / 180.0)).r;
-        vec2 tl = texture2D(uTile, clamp(gTJ, 0.0, 1.0)).rg;
-        float inT = uTileOn * smoothstep(0.0, 0.045, min(min(gTJ.x, 1.0 - gTJ.x), min(gTJ.y, 1.0 - gTJ.y)));
-        float land = smoothstep(0.3, 0.7, mix(lw, tl.r, inT)), jp = smoothstep(0.3, 0.7, tl.g) * inT;
-        float sunK = smoothstep(-0.12, 0.3, gNdl);
-        #if JSTYLE == 2
-          float edge = smoothstep(0.05, 0.3, gNdv) * m * uWash * namesClear();   // flat leaf never crowds at the limb
-        #else
-          float edge = smoothstep(0.12, 0.5, gNdv) * m * uWash * namesClear();   // lines crowd there: gone before it
-        #endif
-        vec3 col = toSRGB(cCream); float a = 0.0;
-        #if JSTYLE == 1
-          // a: marbled ink, nested hair lines, the inner a little stronger; each breathes on its own slow clock
-          float hw = 0.36 * uDpr;                                       // half a line: about 0.72 css px wide
-          for (int i = 0; i < ${JA_LEVELS.length}; i++) {
-            if (uPeaks < 0.5 && i < 2) continue;                        // a phone's ring keeps the four inner rings
-            float L = 0.0;
-            ${JA_LEVELS.map((v, i) => `if (i == ${i}) L = ${v.toFixed(3)};`).join(' ')}
-            L += 0.005 * sin(uT * 0.05 + float(i) * 1.9);
-            float wv = hw * (0.8 + 0.45 * vn2(gPG * 0.9 + float(i) * 5.1));   // the pull of the ink: a little thicker here and there
-            float ln = 1.0 - smoothstep(max(wv - 0.5, 0.0), wv + 0.6, abs(f - L) / gl);
-            // room to breathe: where the rings crowd (a sharp cloud edge) every other one gives way, then the next
-            float gap = 0.015 / gl / uDpr;                              // css px to the next ring
-            ln *= i == ${JA_LEVELS.length - 1} ? 1.0 : smoothstep(mod(float(i), 2.0) < 0.5 ? 6.0 : 3.0, mod(float(i), 2.0) < 0.5 ? 9.0 : 5.0, gap);
-            a = max(a, ln * mix(${JA_K[0].toFixed(2)}, ${JA_K[1].toFixed(2)}, float(i) / ${(JA_LEVELS.length - 1).toFixed(1)}));
-          }
-          a *= mix(1.0, 0.5, land) * (1.0 - 0.55 * jp) * mix(0.75, 1.0, sunK);
-        #elif JSTYLE == 2
-          // b: gold leaf, level bands with rounded ends; leaf squares, a brighter rim, a glint that moves as the ball turns
-          vec2 p = gPG + vec2(uT * 0.003, 0.0);
-          float d = 1e3; float bid = 0.0;
-          for (int i = 0; i < ${BAND_MAX}; i++) {
-            if (float(i) >= uBandN) break;
-            vec4 B = uBands[i];
-            float e = length(vec2(p.x - clamp(p.x, B.x, B.y), p.y - B.z)) - B.w;
-            if (e < d) { d = e; bid = float(i); }
-          }
-          d += 0.035 * (vn(p.x * 2.6 + bid * 4.1) - 0.5) + 0.015 * (vn(p.x * 9.0 + bid) - 0.5);   // the cut edge, by hand: never ruled
-          float dd = d / dpd;                                           // device px, negative inside
-          float cover = 1.0 - smoothstep(-0.6, 0.6, dd);
-          float rim = (1.0 - smoothstep(0.6 * uDpr, 2.2 * uDpr, -dd)) * cover;
-          vec2 lc = p / ${JB_LEAF.toFixed(2)};                             // the leaf: squares laid edge to edge, each its own tone
-          vec2 ci = floor(lc), fr = fract(lc);
-          float tone = h2(ci);
-          // the seams: where two leaves overlap, a hair-thin brighter line (the leaf doubled)
-          float seam = 1.0 - smoothstep(0.3 * uDpr * dpd / ${JB_LEAF.toFixed(2)}, 0.9 * uDpr * dpd / ${JB_LEAF.toFixed(2)}, min(min(fr.x, 1.0 - fr.x), min(fr.y, 1.0 - fr.y)));
-          float glint = pow(0.5 + 0.5 * sin(tone * 37.0 + dot(gN, vec3(19.0, 13.0, 7.0))), 8.0);
-          float tooth = vn2(p * 45.0 + bid * 3.0);                      // the leaf's own fine crinkle, about two css px, fixed to the ball
-          col = toSRGB(cLeaf) * (0.92 + 0.05 * tone + 0.07 * (tooth - 0.5) + 0.06 * seam) + vec3(0.1, 0.085, 0.04) * glint * 0.6 + vec3(0.12, 0.1, 0.05) * rim;
-          a = cover * (${JB_K.toFixed(2)} + 0.12 * rim + 0.12 * (1.0 - sunK)) * (1.0 - jp);   // by night the leaf holds the light (no dimming: dimmed gold reads brown)
-        #else
-          // c: brush lines, thick-thin by the stroke's direction (the brush held at 45 degrees), dry at the edge, broken where the edge is soft
-          vec2 tg = vec2(-gr.y, gr.x) / gl;
-          float nib = 0.42 + 0.58 * abs(dot(tg, vec2(0.7071, -0.7071)));
-          float gdeg = gl / dpd;                                        // field per degree: a sharp cloud edge or a soft one
-          for (int i = 0; i < ${JC_LEVELS.length}; i++) {
-            if (uPeaks < 0.5 && i == 0) continue;
-            float L = ${JC_LEVELS[0].toFixed(3)}; if (i == 1) L = ${JC_LEVELS[1].toFixed(3)};
-            L += 0.004 * sin(uT * 0.05 + float(i) * 2.3);
-            float gate = smoothstep(0.004, 0.014, gdeg) * smoothstep(0.22, 0.42, vn2(gPG * 0.55 + float(i) * 7.3));
-            float hw = 1.3 * uDpr * uK * nib * (0.25 + 0.75 * gate);
-            float s = abs(f - L) / gl;
-            float k = (1.0 - smoothstep(hw - 0.6, hw + 0.6, s)) * smoothstep(0.05, 0.3, gate);
-            float grain = vn2(gPG * 26.0 + float(i) * 3.0) * 0.7 + vn2(gPG * 70.0) * 0.3;
-            float thr = 0.08 + 0.3 * (1.0 - gate) + 0.25 * smoothstep(0.5, 1.0, s / max(hw, 0.5));
-            k *= smoothstep(thr - 0.07, thr + 0.07, grain);
-            a = max(a, k * (${JC_K.toFixed(2)} + 0.04 * float(i)));
-          }
-          a *= mix(1.0, 0.3, land) * (1.0 - 0.6 * jp) * mix(0.75, 1.0, sunK);   // over land a stroke reads as a river or a border: faint there
-        #endif
-        a = clamp(a * edge * globeK(), 0.0, 1.0);
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(col * a, a);
-      }`;
-  let fieldLook = null;
-  if (jStyle === 'a' || jStyle === 'b' || jStyle === 'c') {
-    fieldLook = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: UF, defines: { JSTYLE: { a: 1, b: 2, c: 3 }[jStyle] },
-      vertexShader: /* glsl */`uniform vec4 uLens; uniform vec2 uRes; void main(){ gl_Position = vec4((uLens.xy + position.xy * (uLens.z + 2.0)) / uRes * 2.0 - 1.0, 0.0, 1.0); }`,
-      fragmentShader: fieldFS,
-      transparent: true, depthWrite: false, depthTest: false,
-      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    }));
-    fieldLook.frustumCulled = false; fieldLook.renderOrder = 5.8; fieldLook.visible = false;
-    mesh.add(fieldLook);
-  }
   let clock = still ? 1e4 : 0, drawing = false, drawn = still, draws = 0, after = 0, labelK = still ? 1 : 0, phone = false;
   // ---- the names
   const labelsRoot = document.createElement('div');
@@ -1855,19 +1498,32 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     if (L.near) el.dataset.mapNear = '1';
     el.textContent = L.name;
     const o = [0, 0, 0]; xyz(L.lat, L.lon, o);
-    return { ...L, near: !!L.near, el, dot, lead, obj: new THREE.Vector3(o[0], o[1], o[2]), w: 0, h: 0, shown: false, want: false, at: { x: 0, y: 0 }, box: { x: 0, y: 0, w: 0, h: 0 }, line: null, tx: '', dtx: '', ltx: '', op: '' };
+    return { ...L, near: !!L.near, el, dot, lead, obj: new THREE.Vector3(o[0], o[1], o[2]), w: 0, h: 0, shown: false, want: false, at: { x: 0, y: 0 }, box: { x: 0, y: 0, w: 0, h: 0 }, line: null, tx: '', dtx: '', ltx: '', op: '',
+      // E10: the places tried, the leader and the numbers last written (placeLabels allocates nothing a frame)
+      cand: { x: 0, y: 0, w: 0, h: 0 }, sealBox: [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }], lineBox: { x: 0, y: 0, a: 0, len: 0 }, opK: NaN,
+      prev: { bx: NaN, by: NaN, ax: NaN, ay: NaN, lx: NaN, ly: NaN, la: NaN, ll: NaN, lOff: true } };
   });
   const wv = new THREE.Vector3(), sp = { x: 0, y: 0 }, nv = new THREE.Vector3(), cv = new THREE.Vector3();
   const placed = [];
+  const clashesPlaced = box => { for (let i = 0; i < placed.length; i++) if (boxesClash(placed[i], box)) return true; return false; };
+  /* inspection E9: every name measured in one pass of reads, no style written between them (one layout, where each
+     name's visible-read-hidden had forced eleven); a hidden name is laid out, so its size reads as shown. Unmeasured
+     (0: not laid out yet) it is read again on the next placing. */
+  let measured = false;
+  const measureLabels = () => {
+    let all = true;
+    for (const l of labels) if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; if (!l.w) all = false; }
+    measured = all;
+  };
   function placeLabels() {
     const k = U.uFade.value * labelK * U.uInk.value;   // T7 dive: the names go with the marks
     const L = globe.layout, uk = U.uK.value;
     phone = L.r < 160;
     placed.length = 0;
+    if (k >= 0.01 && !measured) measureLabels();
     for (const l of labels) {
       l.want = false;
       if (k < 0.01 || (phone && l.side !== 'seal')) continue;
-      if (!l.w) { l.el.style.visibility = 'visible'; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; l.el.style.visibility = 'hidden'; }
       wv.copy(l.obj).applyMatrix4(globe.earth.matrixWorld);
       if (l.near) {   // a neighbour's name only on the near side, well in from the limb
         nv.copy(wv).normalize(); cv.copy(globe.camera.position).sub(wv).normalize();
@@ -1875,39 +1531,62 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       }
       globe.project(wv, sp);
       l.at.x = sp.x; l.at.y = sp.y;
+      /* inspection E10: each name tries its places in its own boxes (cand; the seal's two in sealBox) and keeps the one
+         that fits in box, its leader in lineBox: nothing is allocated a name a frame */
       let ok = null;
       if (l.side === 'seal') {
-        for (const [bx, by] of [[sp.x + (17 + 10.5 + 5) * uk, sp.y + 15 * uk - l.h / 2], [sp.x + 17 * uk - l.w / 2, sp.y + (15 + 10.5 + 4) * uk]]) {
-          const box = { x: bx, y: by, w: l.w, h: l.h };
-          if (!insideRing(box, L.cx, L.cy, L.r) || placed.some(p => boxesClash(p, box))) continue;
+        for (let c = 0; c < 2; c++) {
+          const box = l.sealBox[c];
+          box.x = c === 0 ? sp.x + (17 + 10.5 + 5) * uk : sp.x + 17 * uk - l.w / 2;
+          box.y = c === 0 ? sp.y + 15 * uk - l.h / 2 : sp.y + (15 + 10.5 + 4) * uk;
+          box.w = l.w; box.h = l.h;
+          if (!insideRing(box, L.cx, L.cy, L.r) || clashesPlaced(box)) continue;
           ok = box; break;
         }
       } else {
-        const box = nameBox(l, sp.x, sp.y, uk, l.w, l.h);
-        if (insideRing(box, L.cx, L.cy, L.r, l.near ? 14 : 8) && !placed.some(p => boxesClash(p, box))) ok = box;
+        const box = nameBox(l, sp.x, sp.y, uk, l.w, l.h, l.cand);
+        if (insideRing(box, L.cx, L.cy, L.r, l.near ? 14 : 8) && !clashesPlaced(box)) ok = box;
       }
       if (!ok) continue;
-      placed.push(ok); l.box = ok; l.want = true;
-      l.line = l.side === 'seal' ? null : leaderLine(l, sp.x, sp.y, uk, ok);
+      l.box.x = ok.x; l.box.y = ok.y; l.box.w = ok.w; l.box.h = ok.h;
+      placed.push(l.box); l.want = true;
+      l.line = l.side === 'seal' ? null : leaderLine(l, sp.x, sp.y, uk, l.box, l.lineBox);
     }
     for (const l of labels) {
       const show = l.want;
       l.shown = show;
       const base = l.side === 'seal' ? LABEL_K_TOKYO : (l.near ? LABEL_K_NEAR : LABEL_K);
-      const op = show ? String(+(base * k).toFixed(3)) : '0';
-      if (op !== l.op) {
-        l.op = op; const vis = show ? 'visible' : 'hidden';
-        l.el.style.opacity = op; l.el.style.visibility = vis;
-        if (l.dot) { l.dot.style.opacity = op; l.dot.style.visibility = vis; }
-        if (l.lead) { l.lead.style.opacity = show ? String(+(base * k * LEADER_K).toFixed(3)) : '0'; l.lead.style.visibility = show && l.line ? 'visible' : 'hidden'; }
+      const opK = show ? base * k : 0;
+      if (opK !== l.opK) {   // E10: the opacity's string only when its number changes
+        l.opK = opK;
+        const op = show ? String(+opK.toFixed(3)) : '0';
+        if (op !== l.op) {
+          l.op = op; const vis = show ? 'visible' : 'hidden';
+          l.el.style.opacity = op; l.el.style.visibility = vis;
+          if (l.dot) { l.dot.style.opacity = op; l.dot.style.visibility = vis; }
+          if (l.lead) { l.lead.style.opacity = show ? String(+(base * k * LEADER_K).toFixed(3)) : '0'; l.lead.style.visibility = show && l.line ? 'visible' : 'hidden'; }
+        }
       }
       if (!show) continue;
-      const tx = `translate(${l.box.x.toFixed(1)}px, ${l.box.y.toFixed(1)}px)`;
-      if (tx !== l.tx) { l.tx = tx; l.el.style.transform = tx; }
-      if (l.dot) { const d = `translate(${(l.at.x - (l.near ? 1 : 1.5)).toFixed(1)}px, ${(l.at.y - (l.near ? 1 : 1.5)).toFixed(1)}px)`; if (d !== l.dtx) { l.dtx = d; l.dot.style.transform = d; } }
+      /* E10: the transforms' strings are made again only when their numbers change (then written only when the strings do) */
+      const b = l.box, P = l.prev;
+      if (b.x !== P.bx || b.y !== P.by) {
+        P.bx = b.x; P.by = b.y;
+        const tx = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px)`;
+        if (tx !== l.tx) { l.tx = tx; l.el.style.transform = tx; }
+      }
+      if (l.dot && (l.at.x !== P.ax || l.at.y !== P.ay)) {
+        P.ax = l.at.x; P.ay = l.at.y;
+        const d = `translate(${(l.at.x - (l.near ? 1 : 1.5)).toFixed(1)}px, ${(l.at.y - (l.near ? 1 : 1.5)).toFixed(1)}px)`;
+        if (d !== l.dtx) { l.dtx = d; l.dot.style.transform = d; }
+      }
       if (l.lead) {
-        const ln = l.line, s = ln ? `translate(${ln.x.toFixed(1)}px, ${(ln.y - 0.5).toFixed(1)}px) rotate(${ln.a.toFixed(2)}deg) scaleX(${ln.len.toFixed(1)})` : '';
-        if (s !== l.ltx) { l.ltx = s; l.lead.style.visibility = ln ? 'visible' : 'hidden'; if (ln) l.lead.style.transform = s; }
+        const ln = l.line;
+        if (!ln || ln.x !== P.lx || ln.y !== P.ly || ln.a !== P.la || ln.len !== P.ll || P.lOff) {
+          if (ln) { P.lx = ln.x; P.ly = ln.y; P.la = ln.a; P.ll = ln.len; P.lOff = false; } else P.lOff = true;
+          const s = ln ? `translate(${ln.x.toFixed(1)}px, ${(ln.y - 0.5).toFixed(1)}px) rotate(${ln.a.toFixed(2)}deg) scaleX(${ln.len.toFixed(1)})` : '';
+          if (s !== l.ltx) { l.ltx = s; l.lead.style.visibility = ln ? 'visible' : 'hidden'; if (ln) l.lead.style.transform = s; }
+        }
       }
     }
   }
@@ -1917,14 +1596,23 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
   const lights = new Float32Array(LIGHTS.length).fill(-1);
   let plateT = 0, plate = null;   // JP1: the plate's texture once it has loaded, and its fade-in (0..1)
   const plateK = () => { const t = Math.min(1, plateT); return t * t * (3 - 2 * t); };
+  /* Z2 (inspection E2): the plate's texture alone, not yet drawn: next.mjs uploads it and learns whether WebGL took the
+     pixels before setPlate draws it. An ImageBitmap comes decoded with its colour conversion off (createImageBitmap's
+     colorSpaceConversion 'none'): WebGL ignores the unpack settings for it, so the bytes are those of the <img> uploaded
+     with NoColorSpace (the conversion off) and flipY false */
+  const plateTexture = img => {
+    const t = new THREE.Texture(img);
+    Object.assign(t, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
+    if ('colorSpace' in t) t.colorSpace = THREE.NoColorSpace || '';   // the picture's bytes are the paper's sRGB values, as the shader writes them
+    t.needsUpdate = true;
+    return t;
+  };
   return {
+    plateTexture,
     /** JP1: the plate has loaded (an Image or ImageBitmap of the equirectangular picture over PLATE): it fades in over
-        PLATE_IN s (at once when still). */
-    setPlate(img) {
-      const t = new THREE.Texture(img);
-      Object.assign(t, { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
-      if ('colorSpace' in t) t.colorSpace = THREE.NoColorSpace || '';   // the picture's bytes are the paper's sRGB values, as the shader writes them
-      t.needsUpdate = true;
+        PLATE_IN s (at once when still). Z2: tex, its texture from plateTexture(img) once uploaded (else made here). */
+    setPlate(img, tex = null) {
+      const t = tex || plateTexture(img);
       P.uPlate.value = t;
       plate = { width: img.width, height: img.height };
       plateT = still ? 1 : 0;
@@ -1954,17 +1642,15 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     setScale(r) {
       U.uK.value = Math.min(1.2, Math.max(0.55, r / REF_R)); U.uPeaks.value = r / REF_R >= PEAKS_MIN_SCALE ? 1 : 0;
       sg.instanceCount = r / REF_R >= PEAKS_MIN_SCALE ? DRIFT_DESK : DRIFT_PHONE;
-      cloudPhone = r / REF_R < PEAKS_MIN_SCALE; cg.instanceCount = cloudCount();   // LV1e: a phone's ring takes a third of the clouds
-      UF.uBandN.value = cloudPhone ? bandsPhone : bandsAll.length;                    // LV1f: a phone's ring, the three largest masses' bands
     },
     scale: () => U.uK.value,
     peaks: () => U.uPeaks.value > 0.5,
     /** T7, the dive from the Japan level into Tokyo (next.mjs): null ends it; else { h, tanL, ink }: the paper cast from
         the ring for a camera h Earth radii over the ball (its lens tanL, the limb on the ring), and the marks' share
-        (ink: the coasts, roads, peaks, names, drifters and clouds give way as the view comes down, their screen-space
+        (ink: the coasts, roads, peaks, names and drifters give way as the view comes down, their screen-space
         sizes made for the level's own height). */
     setDive(d) {
-      if (!d) { P.uDive.value.set(0, 0, 0, 0); P.uDiveJ.value.set(0, 0, 0, 0); U.uInk.value = 1; UD.uShow.value = labelK; cloudShadow.visible = cloudGlyph.visible = cloudGlyphs.length > 0; return; }
+      if (!d) { P.uDive.value.set(0, 0, 0, 0); P.uDiveJ.value.set(0, 0, 0, 0); U.uInk.value = 1; UD.uShow.value = labelK; return; }
       P.uDive.value.set(1, d.h, d.tanL, d.ortho ?? 0);
       /* T7 points: the join (the city's ground tones, display rgb) and the plate's size for the strokes' thinning */
       const live = plate && P.uPlate.value !== blankPlate;
@@ -1974,7 +1660,6 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       else { P.uDiveAir.value.set(0, 0, 0); P.uDiveSun.value.set(0, 0, 1, 0); }
       U.uInk.value = d.ink;
       UD.uShow.value = labelK * d.ink;
-      cloudShadow.visible = cloudGlyph.visible = cloudGlyphs.length > 0 && d.ink > 0.5;
     },
     dive: () => (P.uDive.value.x > 0.5 ? { h: P.uDive.value.y, ink: +U.uInk.value.toFixed(3) } : null),
     /** Per frame, after the globe has posed the Earth. The draw-in starts the first time the map shows, once. */
@@ -1982,7 +1667,6 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       const ew = globe.earth.matrixWorld;
       mesh.matrix.copy(ew); mesh.matrixWorld.copy(ew);
       if (washMesh) washMesh.matrixWorld.copy(ew);
-      cloudShadow.matrixWorld.copy(ew); cloudGlyph.matrixWorld.copy(ew);   // LV1e: the clouds turn with the ball
       const cam = globe.camera;
       P.uClipToWorld.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
       P.uObjRot.value.setFromMatrix4(ew).transpose();
@@ -1991,15 +1675,10 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       setClock(clock);
       if (plate && plateT < 1) { plateT += dt / PLATE_IN; P.uPlateOn.value = plateK(); }
       if (drawn && !still) { after += dt; labelK = Math.min(1, labelK + dt / LABEL_IN); }
-      if (!still) { UD.uT.value += dt; UD.uShow.value = labelK * U.uInk.value; U.uFlow.value += dt; UC.uT.value += dt; }   // LV1e: the clouds' drift too
+      if (!still) { UD.uT.value += dt; UD.uShow.value = labelK * U.uInk.value; U.uFlow.value += dt; }
       for (let i = 0; i < LIGHTS.length; i++) lights[i] = drawn && !still ? lightAt(after, LIGHTS[i]) : -1;
       U.uRoadL.value.set(lights[0], lights[1], lights[2]); U.uAirL.value.set(lights[3] ?? -1, lights[4] ?? -1, lights[5] ?? -1);   // LV1d: two air routes (ids 3, 4)
       placeLabels();
-      if (fieldLook) {   // LV1f: the names' boxes, so the trial's clouds clear them
-        let n = 0;
-        for (const l of labels) if (l.shown && n < NAME_MAX) { UF.uNames.value[n++].set(l.box.x, l.box.y, l.box.x + l.box.w, l.box.y + l.box.h); }
-        UF.uNameN.value = n;
-      }
     },
     /** Skip the draw-in (reduced motion). */
     finish() { drawing = false; drawn = true; clock = 1e4; setClock(clock); labelK = 1; UD.uShow.value = 1; if (plate) { plateT = 1; P.uPlateOn.value = 1; } },   // P6b: its names and drifters too
@@ -2011,52 +1690,11 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     lights: () => LIGHTS.map((L, i) => ({ line: L.line, at: +lights[i].toFixed(4) })),
     /** What the paper is: a ball (the ray cast onto the sphere), with or without the land texture and the gold's pictures. */
     paper: () => ({ kind: 'sphere', landTexture, tile: !!tileTex, liteWash: !!washMesh, wash: +U.uWash.value.toFixed(3) }),
-    /** LV1d: today's clouds as ink wash on the paper: the Earth level's own field (clouds.mjs), never fetched again here;
-        null (or never called) leaves the paper clear. */
-    setClouds(field) {
-      cloudGlyphs = [];
-      const img = field?.image;
-      if (fieldLook) { fieldLook.visible = false; bandsAll = []; bandsPhone = 0; UF.uBandN.value = 0; }
-      if (img?.data && img.width && img.height && jStyle !== '0') {
-        const { data, width: fw, height: fh } = img;
-        const sample = (lat, lon) => {
-          const x = ((Math.floor((lon + 180) / 360 * fw) % fw) + fw) % fw, y = Math.min(fh - 1, Math.max(0, Math.floor((90 - lat) / 180 * fh)));
-          return data[y * fw + x] / 255;
-        };
-        if (jStyle === 'g') cloudGlyphs = placeClouds(sample);
-        else {   // LV1f: the trial's looks read the texture itself
-          UF.uCloud.value = field; UF.uCloudPx.value.set(1 / fw, 1 / fh);
-          if (jStyle === 'b') {
-            bandsAll = placeBands(sample);
-            bandsAll.forEach((b, i) => UF.uBands.value[i].set(b.x0, b.x1, b.y, b.h));
-            bandsPhone = bandsAll.filter(b => b.mass < 3).length;
-            UF.uBandN.value = cloudPhone ? bandsPhone : bandsAll.length;
-          }
-          fieldLook.visible = jStyle !== 'b' || bandsAll.length > 0;
-        }
-      }
-      cloudGlyphs.forEach((c, i) => { cbuf.set([c.lat, c.lon, c.w, c.seed, c.f, hash(c.seed + 7) > 0.5 ? 1 : 0, 0, 0], i * 8); });
-      cib.needsUpdate = true;
-      cg.instanceCount = cloudCount();
-      cloudShadow.visible = cloudGlyph.visible = cloudGlyphs.length > 0;
-    },
-    /** LV1e: the floating brush clouds: on, how many glyphs, how many drawn (a phone a third), how many face the viewer
-        inside the ring now, where they stand (sea, land's top band, Japan), and the drift clock (s). */
-    clouds() {
-      const n = cg.instanceCount, L = globe.layout, o = [0, 0, 0];
-      let inView = 0;
-      for (let i = 0; i < n; i++) {
-        const c = cloudGlyphs[i]; xyz(c.lat, c.lon, o, 0, 1);
-        wv.set(o[0], o[1], o[2]).applyMatrix4(globe.earth.matrixWorld);
-        nv.copy(wv).normalize(); cv.copy(globe.camera.position).sub(wv).normalize();
-        if (nv.dot(cv) < 0.12) continue;
-        globe.project(wv, sp);
-        if (Math.hypot(sp.x - L.cx, sp.y - L.cy) < L.r * 0.95) inView++;
-      }
-      const where = w => cloudGlyphs.slice(0, n).filter(c => c.where === w).length;
-      if (jStyle !== 'g') return { on: !!fieldLook?.visible, style: jStyle, bands: bandsAll.map(b => [+b.x0.toFixed(1), +b.x1.toFixed(1), +b.y.toFixed(1), +b.h.toFixed(2), b.mass]), bandsDrawn: UF.uBandN.value, drift: +UC.uT.value.toFixed(3) };   // LV1f
-      return { on: cloudGlyphs.length > 0, style: 'glyph', glyphs: cloudGlyphs.length, drawn: n, inView, sea: where('sea'), land: where('land'), japan: where('japan'), drift: +UC.uT.value.toFixed(3) };
-    },
+    /** The Japan level draws no clouds (the owner's choice; the ?jclouds trial and its looks are gone). Kept for the
+        calls next.mjs makes with the Earth level's field: nothing is drawn or kept. */
+    setClouds() {},
+    /** The read-out: never on; style '0' (none); no cloud meshes built. */
+    clouds: () => ({ on: false, style: '0', glyphMeshes: 0 }),
     /** LV1d: the currents' drift clock (s): it runs with the page, and stands still under reduced motion. */
     flow: () => U.uFlow.value,
     /** LV1d: the compass rose's centre on screen (css px) and whether it is drawn (the desktop's ring; never a phone's). */

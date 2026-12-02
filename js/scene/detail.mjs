@@ -223,9 +223,10 @@ export async function buildLandTexture({ land05 }, { pause = () => null } = {}) 
 }
 
 /** Coast segments in object space at radius r: seg = (ax, ay, az, bx, by, bz, kind) per segment.
-    kind 1 = the world coast, 2 = the Japan coast (brighter inside the footprint). */
-export function buildCoastSegments({ coastW, coastJ }, { r = 1.0015 } = {}) {
-  const lines = [[coastW.decodeCoastWorld(), 1], [coastJ.decodeCoastJapan(), 2]];
+    kind 1 = the world coast, 2 = the Japan coast (brighter inside the footprint). world: the world coast already decoded
+    (Z1, inspection E11: next.mjs decodes it once for this and the Japan map); else it is decoded here. */
+export function buildCoastSegments({ coastW, coastJ }, { r = 1.0015, world = null } = {}) {
+  const lines = [[world || coastW.decodeCoastWorld(), 1], [coastJ.decodeCoastJapan(), 2]];
   let total = 0;
   for (const [{ offsets }] of lines) total += offsets[offsets.length - 1];
   const seg = new Float32Array(total * 7), a = new Float32Array(3), b = new Float32Array(3);

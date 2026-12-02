@@ -34,24 +34,13 @@
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <link rel="preload" href="../fonts/zen-kaku-gothic-new-400-en.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <link rel="preload" href="../fonts/zen-kaku-gothic-new-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<!-- Step L2: the page's layout follows the scene engine, and on phones it moves whole sections, so the switch is
-     set here, before the stylesheet and the first paint. The same rule as chooseEngine() in js/scene-bootstrap.mjs
-     (tests/unit/scene-switch.test.mjs runs both over one table): the new scene is the default; ?scene=live
-     keeps the old scene for the tab, ?scene=next clears that choice; with storage unavailable, the query alone. -->
+<!-- Step L2: the page's layout follows the scene (html[data-scene="next"]), and on phones it moves whole sections,
+     so the attribute is set here, before the stylesheet and the first paint, by script: without scripting there is
+     no scene and the page keeps its plain layout (tests/unit/scene-switch.test.mjs). -->
 <script id="scene-switch">
-(function () {
-  var asked = new URLSearchParams(location.search).get('scene'), next;
-  try {
-    if (asked === 'live') sessionStorage.setItem('scene.engine', 'live');
-    else if (asked === 'next') sessionStorage.removeItem('scene.engine');
-    next = sessionStorage.getItem('scene.engine') !== 'live';
-  } catch (e) {
-    next = asked !== 'live';
-  }
-  if (next) document.documentElement.dataset.scene = 'next';
-})();
+document.documentElement.dataset.scene = 'next';
 </script>
-<link rel="stylesheet" href="../css/site.css?v=3.54" />
+<link rel="stylesheet" href="../css/site.css?v=3.55" />
 <noscript>
   <style>
     /* No-JS truth: kill the boot screen and reveal everything the engine would */
@@ -236,7 +225,6 @@
      made by tools/build-scene-still.mjs and is never asked for while the scene runs. -->
 <div class="scene-still" aria-hidden="true"></div>
 <noscript><div class="scene-still is-on" aria-hidden="true"></div></noscript>
-<div class="scene-debug" aria-hidden="true"></div>
 <div class="scene-atmosphere" aria-hidden="true">
   <div class="scene-glass"></div>
   <canvas class="scene-droplets"></canvas>
@@ -575,9 +563,10 @@
       <div class="sec-label"><span class="idx">[ 04 ]</span><span class="txt" data-en="Projects / Case studies" data-ja="制作 / 事例">制作 / 事例</span><span class="rule"></span></div>
       <h2 class="heading-xl" id="projects-title" data-reveal data-en="Case Studies" data-ja="制作事例">制作事例</h2>
       <div data-stagger>
-        <a class="row" href="../case/night-shift-studio/" data-reveal data-cursor="read →">
+        <a class="row" id="case-night-shift-studio" href="../case/night-shift-studio/" data-reveal data-cursor="read →">
           <div class="proj-grid">
             <span class="proj-idx">01</span>
+            <picture class="proj-shot"><source type="image/avif" srcset="../images/case/night-shift-studio-thumb.avif" /><img src="../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
             <div>
               <h3 class="row-title">Night-Shift Studio</h3>
               <p class="row-sub" data-en="Hand over an ad order at night. By morning there is a board of checked creative directions, and a plain list of anything it could not verify." data-ja="夜に広告の依頼を渡すと、朝には検証済みのクリエイティブの方向性が並び、確認できなかった点も一覧で報告されます。">夜に<wbr>広告の<wbr>依頼を<wbr>渡すと、<wbr>朝には<wbr>検証済みの<wbr>クリエイティブの<wbr>方向性が<wbr>並び、<wbr>確認できなかった<wbr>点も<wbr>一覧で<wbr>報告されます。</p>
@@ -585,9 +574,10 @@
             <div class="proj-end"><span class="proj-tech">Python · Agent pipeline · Retrieval</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
           </div>
         </a>
-        <a class="row" href="../case/production-kit/" data-reveal data-cursor="read →">
+        <a class="row" id="case-production-kit" href="../case/production-kit/" data-reveal data-cursor="read →">
           <div class="proj-grid">
             <span class="proj-idx">02</span>
+            <picture class="proj-shot"><source type="image/avif" srcset="../images/case/production-kit-thumb.avif" /><img src="../images/case/production-kit-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
             <div>
               <h3 class="row-title">Production Kit</h3>
               <p class="row-sub" data-en="The team’s production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it." data-ja="制作チームのルールを、AI&nbsp;がそのまま守れて、コードで自動チェックできる形に書き直したもの。Night-Shift Studio&nbsp;はこのキットの上で動きます。">制作チームの<wbr>ルールを、<wbr>AI&nbsp;がそのまま<wbr>守れて、<wbr>コードで<wbr>自動チェックできる<wbr>形に<wbr>書き直したもの。<wbr><span class="jp-glue">Night-Shift</span> Studio&nbsp;は<wbr>このキットの<wbr>上で<wbr>動きます。</p>
@@ -595,9 +585,10 @@
             <div class="proj-end"><span class="proj-tech">Agent Skills · Claude&nbsp;Code · Python</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
           </div>
         </a>
-        <a class="row" href="../case/open-web-production/" data-reveal data-cursor="read →">
+        <a class="row" id="case-open-web-production" href="../case/open-web-production/" data-reveal data-cursor="read →">
           <div class="proj-grid">
             <span class="proj-idx">03</span>
+            <picture class="proj-shot"><source type="image/avif" srcset="../images/case/open-web-production-thumb.avif" /><img src="../images/case/open-web-production-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
             <div>
               <h3 class="row-title">Open-Web Campaign Production</h3>
               <p class="row-sub" data-en="Ad creative built and converted into open-web display formats, inside strict weight budgets." data-ja="広告クリエイティブを、厳しい容量制限のもとでオープンウェブの表示フォーマットへ制作・変換。">広告クリエイティブを、<wbr>厳しい容量制限のもとで<wbr>オープンウェブの<wbr>表示フォーマットへ<wbr><span class="jp-glue">制作・変換。</span></p>
@@ -605,9 +596,10 @@
             <div class="proj-end"><span class="proj-tech">HTML · CSS · JavaScript</span><span class="proj-year">2025 — <span class="row-arrow" aria-hidden="true">→</span></span></div>
           </div>
         </a>
-        <a class="row" href="../case/daikieos/" data-reveal data-cursor="read →">
+        <a class="row" id="case-daikieos" href="../case/daikieos/" data-reveal data-cursor="read →">
           <div class="proj-grid">
             <span class="proj-idx">04</span>
+            <picture class="proj-shot"><source type="image/avif" srcset="../images/case/daikieos-thumb.avif" /><img src="../images/case/daikieos-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
             <div>
               <h3 class="row-title">daikieOS — Personal Website 3.0</h3>
               <p class="row-sub" data-en="This site. No build step, and an optional real-time 3D scene. The page keeps working if every optional part fails." data-ja="このサイト。ビルド工程なし、任意で動くリアルタイム 3D&nbsp;シーン付き。任意の部品がすべて失敗しても、ページは動き続けます。">このサイト。<wbr>ビルド工程なし、<wbr>任意で<wbr>動くリアルタイム 3D&nbsp;シーン付き。<wbr>任意の<wbr>部品がすべて<wbr>失敗しても、<wbr>ページは<wbr>動き続けます。</p>
@@ -615,9 +607,10 @@
             <div class="proj-end"><span class="proj-tech">three.js · GLSL · ES modules</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
           </div>
         </a>
-        <a class="row" href="../case/tokyo-data-globe/" data-reveal data-cursor="read →">
+        <a class="row" id="case-tokyo-data-globe" href="../case/tokyo-data-globe/" data-reveal data-cursor="read →">
           <div class="proj-grid">
             <span class="proj-idx">05</span>
+            <picture class="proj-shot"><source type="image/avif" srcset="../images/case/tokyo-data-globe-thumb.avif" /><img src="../images/case/tokyo-data-globe-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
             <div>
               <h3 class="row-title">Tokyo Data Globe</h3>
               <p class="row-sub" data-en="A particle Earth built from land-only points, with a great-circle arc that draws itself Dallas to Tokyo. The standalone scene lab behind this site’s centrepiece." data-ja="陸地だけの点で構成されたパーティクル地球儀と、ダラスから東京へ自ら描かれていく大圏コース。このサイトの中心にあるシーンの実験場です。">陸地だけの<wbr>点で<wbr>構成された<wbr>パーティクル地球儀と、<wbr>ダラスから<wbr>東京へ<wbr>自ら描かれていく<wbr>大圏コース。<wbr>このサイトの<wbr>中心にある<wbr>シーンの<wbr>実験場です。</p>
@@ -625,9 +618,10 @@
             <div class="proj-end"><span class="proj-tech">three.js · GLSL · Natural Earth</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
           </div>
         </a>
-        <a class="row" href="../case/tokyo-apartment-hunt/" data-reveal data-cursor="read →">
+        <a class="row" id="case-tokyo-apartment-hunt" href="../case/tokyo-apartment-hunt/" data-reveal data-cursor="read →">
           <div class="proj-grid">
             <span class="proj-idx">06</span>
+            <span class="proj-shot proj-shot--none" aria-hidden="true"></span>
             <div>
               <h3 class="row-title">Tokyo Apartment Hunt</h3>
               <p class="row-sub" data-en="An apartment search that runs itself on a schedule, in Japanese and English. It runs only on my own computer." data-ja="決まった時刻に自動で走る住まい探し。日本語と英語に対応。動くのは自分の端末の中だけです。">決まった<wbr>時刻に<wbr>自動で<wbr>走る住まい探し。<wbr>日本語と<wbr>英語に<wbr>対応。<wbr>動くのは<wbr>自分の<wbr>端末の<wbr>中だけです。</p>
@@ -816,8 +810,7 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "../js/vendor/three-0.187.0/three.module.min.js",
-    "three/addons/": "../js/vendor/three-0.187.0/examples/jsm/"
+    "three": "../js/vendor/three-0.187.0/three.module.min.js"
   }
 }
 </script>
@@ -839,9 +832,11 @@ document.getElementById('year').textContent = new Date().getFullYear();
     document.body.classList.add('revealed');
     document.dispatchEvent(new Event('boot:done'));
   }
+  /* P8 (inspection 2026-11-29): the entry module's own failure only; a failed optional script (js/own-ads.mjs)
+     used to fire this too, latching the force-reveal and removing #boot under a running boot.js */
   window.addEventListener('error', function (e) {
     var t = e.target;
-    if (t && t.tagName === 'SCRIPT') setTimeout(reveal, 0);
+    if (t && t.tagName === 'SCRIPT' && /\/js\/boot\.mjs(\?|$)/.test(t.src || '')) setTimeout(reveal, 0);
   }, true);
   setTimeout(reveal, 10000);
   /* boot.js's finish() also adds .revealed — on a NORMAL boot drop it, so the
@@ -853,7 +848,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 
-<script type="module" src="../js/boot.mjs?v=62"></script>
+<script type="module" src="../js/boot.mjs?v=63"></script>
 <script type="module" src="../js/own-ads.mjs?v=2"></script>
 </body>
 </html>

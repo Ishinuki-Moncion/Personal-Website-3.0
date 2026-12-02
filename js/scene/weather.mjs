@@ -19,6 +19,7 @@
    of the rain study (1 while the page arrives as the pure ring, 0 once the hologram Earth is inside).
    The backdrop paints that body itself, so in one context nothing drawn later has to cover anything. */
 import * as THREE from 'three';
+import { LOOP_GLSL, gustAt, shaderTime } from './weather-clock.mjs?v=1';   // C6: the clock's loop (no jump once an hour)
 
 const CAM_H = 1.6;                                  // camera height above the wet ground (m)
 const TAN = Math.tan((50 / 2) * Math.PI / 180);     // 50 degree vertical field of view
@@ -26,20 +27,13 @@ const Z0 = 2, Z1 = 40;                              // rain volume depth
 const FOCAL = 12;                                   // focal plane (m)
 // AWAY_GLOW and AWAY_RAIN, today's room light, are GLSL constants in COMMON (7.0 and 0.13); lightDebug reports them
 const AWAY_GLOW = 7.0, AWAY_RAIN = 0.13;
-/* TRIAL T2, the middle sections' light, three variants the owner chooses from (?light=a|b|c, next.mjs). Hues from his
+/* T2, the middle sections' light: the cyan, the owner's choice of 2026-11-28 from three trial variants. Hues from his
    photographs of Tokyo Bay at dusk (docs/rebuild/references/owner-bay/, patch averages); the strengths are the
    scene's own, set low so the copy wins: sky/band are linear multipliers of the colour, floor how much of it the wet
    floor mirrors, rain how much the rain and the ripple rings catch. bandW: the afterglow's height (NDC). */
 export const LIGHTS = {
-  a: { name: 'teal dusk', sky: '#6da3a8', band: '#d99c8a', skyK: 0.035, bandK: 0.2, bandW: 0.07, floorK: 1.3, rainK: 0.05, veil: 2.2 },
-  b: { name: 'ember', sky: '#bc6d52', band: '#ef7c3e', skyK: 0.012, bandK: 0.21, bandW: 0.07, floorK: 1.3, rainK: 0.05, veil: 2.2 },
-  c: { name: 'cyan', sky: '#2f8fa8', band: '#5cc9de', skyK: 0.03, bandK: 0.18, bandW: 0.07, floorK: 1.3, rainK: 0.05, veil: 0, dim: 1.0, feather: false },
+  c: { name: 'cyan', sky: '#2f8fa8', band: '#5cc9de', skyK: 0.03, bandK: 0.18, bandW: 0.07, floorK: 1.3, rainK: 0.05, dim: 1.0 },   // dim: how far a section's veil value lowers it (next.mjs)
 };
-/* With a variant lit, the floor under the copy is lit too and the veil has more to take away: it is stronger (veil,
-   a factor on the section's veil, capped at 1) and its edge is a wide smoothstep ramp (fourteen cells, 112 css px,
-   against today's four): neighbouring boxes on a row merge into one soft dimming and the light gives way round the
-   copy instead of a dark card being cut out of it. */
-export const LIGHT_FEATHER = [0.013, 0.049, 0.104, 0.175, 0.259, 0.352, 0.45, 0.55, 0.648, 0.741, 0.825, 0.896, 0.951, 0.987];
 
 const COMMON = /* glsl */`
 precision highp float;
@@ -80,6 +74,7 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
 }
+${LOOP_GLSL}
 vec3 encode(vec3 c) {               // roll hot values off by the brightest channel (hue kept: no neutral white), then sRGB
   c = max(c, 0.0); float m = max(max(c.r, c.g), c.b);
   c = m > 1e-6 ? c * ((1.0 - exp(-m)) / m) : c;
@@ -169,8 +164,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
           vec2 pp = p * s + float(l) * vec2(0.37, 0.61);
           vec2 cell = floor(pp); vec2 f = fract(pp);
           vec4 h = hash42(cell + float(l) * 17.0);
-          float per = 0.85 + 0.5 * h.w;
-          float a = fract(t / per + h.z);
+          float a = fract(t * loopRate(1.0 / (0.85 + 0.5 * h.w)) + h.z);   // C6: whole cycles in LOOP_S
           vec2 dv = f - (0.25 + 0.5 * h.xy);
           float d = length(dv);
           float x = d - a * 0.27;
@@ -242,7 +236,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
           vec3 pool = CYAN * 0.075 * (uGlobeR * uGlobeR / dl2) * max(toL.y / sqrt(dl2), 0.0) * (1.0 - 0.6 * pud) * (1.0 - 0.8 * uPool) * uStage;
           // glints: grains of wet aggregate catching the smear
           vec2 gc = floor(gq * 55.0);
-          float glint = step(0.994, hash12(gc)) * detail * (0.5 + 0.5 * sin(uTime * 7.0 + hash12(gc + 3.0) * 40.0));
+          float glint = step(0.994, hash12(gc)) * detail * (0.5 + 0.5 * sin(6.2831853 * fract(uTime * loopRate(7.0 / 6.2831853)) + hash12(gc + 3.0) * 40.0));   // C6
           vec3 wide = globeRefl(vec2(q.x * 0.55, q.y), 0.6);
           col = alb + pool + refl * refK * (1.0 + 0.8 * rimL) + wide * glint * 0.8 * (1.0 - pud) * uStage;
           // ripple crests in puddles pick up the light column
@@ -298,7 +292,8 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
           float rad = uGlobeR * mix(0.10, 1.0, clamp(fy, 0.0, 1.0));
           float x = clamp(length(Pb.xz - uGlobe.xz) / rad, 0.0, 1.0);
           float thick = sqrt(max(1.0 - x * x, 0.0));
-          float mist = vnoise(vec2(Pb.x * 0.9, Pb.y * 0.7 - uTime * 0.22)) * 0.6 + vnoise(vec2(Pb.x * 2.3 + 4.0, Pb.y * 1.6 - uTime * 0.41)) * 0.4;
+          // C6: each drifts a whole number of noise cells a loop through a noise that tiles by that number
+          float mist = vnoiseY(vec2(Pb.x * 0.9, Pb.y * 0.7 - uTime * loopRate(0.22)), loopCount(0.22)) * 0.6 + vnoiseY(vec2(Pb.x * 2.3 + 4.0, Pb.y * 1.6 - uTime * loopRate(0.41)), loopCount(0.41)) * 0.4;
           float base = mix(1.0, 0.35, clamp(fy, 0.0, 1.0));
           col += CYAN * k * thick * base * (0.005 + 0.014 * mist * mist) * uBeamK;
         }
@@ -363,9 +358,10 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     uniform float uZN;
     // one impact per instance per cycle; position re-rolled each cycle from (seed, cycle index)
     void impact(out vec2 c, out float a, out float per, out vec4 h) {
-      per = 0.9 * (0.8 + 0.4 * aSeed.w);
-      float tc = uTime / per + aSeed.z;
-      float k = floor(tc); a = fract(tc);
+      float rate = loopRate(1.0 / (0.9 * (0.8 + 0.4 * aSeed.w)));   // C6: whole cycles in LOOP_S, the cycle's index modulo them
+      per = 1.0 / rate;
+      float tc = uTime * rate + aSeed.z;
+      float k = mod(floor(tc), loopCount(rate)); a = fract(tc);
       h = hash42(vec2(aSeed.x * 137.0 + k * 1.37, aSeed.y * 91.0 - k * 0.71));
       float z = uZN * pow(40.0 / uZN, pow(h.x, 1.25));
       c = vec2((h.y * 2.0 - 1.0) * z * uTan * uAspect * 1.04, z);
@@ -465,7 +461,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         float yScr = (-1.0 - uShift) * halfH - 0.4;
         float yBot = mix(yScr, max(-uCamH, yScr), uGround);
         float L = yTop - yBot;
-        float fallen = mod(aSeed.z * L + vt * uTime, L);
+        float fallen = L * fract(aSeed.z + uTime * loopRate(vt / L));   // C6: whole falls in LOOP_S
         float age = fallen / vt;
         float shear = 1.0 + 5.0 / z;
         float vx = uWind * 2.6 * shear * (0.85 + 0.3 * h2.x);
@@ -619,14 +615,14 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
   function setRingRain(k) { U.uRingRain.value = Math.max(0, Math.min(1, k)); }
 
   // ---------------------------------------------------------------- clock: the wind leans, with slow gusts
+  /* C6 (weather-clock.mjs): `time` is never wrapped (a float64); the shaders get it reduced to their loop */
   let time = still ? 9.35 : 0, windNow = 0.2;
   function update(dt) {
     if (still) { U.uTime.value = time; U.uWind.value = 0.2; return; }
     time += dt;
-    if (time > 3600) time -= 3600;
-    const gust = 0.16 * Math.sin(time * 0.29) + 0.09 * Math.sin(time * 0.71 + 1.3) + 0.04 * Math.sin(time * 1.9 + 0.4);
+    const gust = gustAt(time);
     U.uWind.value = windNow + gust * (0.5 + 0.8 * Math.abs(windNow));
-    U.uTime.value = time;
+    U.uTime.value = shaderTime(time);
   }
 
   return { meshes, U, streaks: nStreaks, ripples: nRipples, setDensity, drawn: () => ({ streaks: streakGeo.instanceCount, ripples: rippleGeo.instanceCount }), place, setTokyo, setRing, setRingRain, setSun, setStage, setAway, setLight, setLit, lightDebug, update };

@@ -25,9 +25,9 @@
     void stateFlashEl.offsetWidth;                 // reflow → restart the snap-in
     stateFlashEl.classList.add('show');
   }
-  /* The new scene (Night over Tokyo, step 2; the default, the old one behind ?scene=live) sets window.__sceneOwnsStateWord and names the
+  /* The scene (Night over Tokyo, step 2; the only one since the older scene was removed) sets window.__sceneOwnsStateWord and names the
      LEVEL (ORBIT, JAPAN, TOKYO) through this same word when its view arrives, once per arrival; the section
-     change below then leaves the word alone. The live scene never sets it: unchanged there. */
+     change below then leaves the word alone. Where it is not set (no scene), the word is the section's. */
   window.__flashState = flashState;
   const GLYPHS = 'ｱｲｳｴｵｶｷｸ01<>/\\#$%日本開発ABCDEF';
 
@@ -100,18 +100,24 @@
     })(performance.now());
   }
 
-  function checkReveals() {
-    const vh = innerHeight;
+  /* P11 (inspection 2026-11-29): reads, then writes. Adding `seen` or starting a counter between two rect reads made
+     the engine lay the page out again for the next read; the reads now all happen first (dueReveals), the writes
+     after (showReveals). Indices are collected in descending order, so the splices stay valid. */
+  function dueReveals(vh) {
+    const due = { reveals: [], counters: [], coord: false };
     for (let i = reveals.length - 1; i >= 0; i--) {
-      const el = reveals[i];
-      const top = el.getBoundingClientRect().top;
-      if (top < vh * 0.92) { el.classList.add('seen'); reveals.splice(i, 1); }
+      if (reveals[i].getBoundingClientRect().top < vh * 0.92) due.reveals.push(i);
     }
     for (let i = counters.length - 1; i >= 0; i--) {
-      const el = counters[i];
-      if (el.getBoundingClientRect().top < vh * 0.85) { runCounter(el); counters.splice(i, 1); }
+      if (counters[i].getBoundingClientRect().top < vh * 0.85) due.counters.push(i);
     }
-    if (coordEl && coordEl.getBoundingClientRect().top < vh * 0.92) {
+    due.coord = !!coordEl && coordEl.getBoundingClientRect().top < vh * 0.92;
+    return due;
+  }
+  function showReveals(due) {
+    for (const i of due.reveals) { reveals[i].classList.add('seen'); reveals.splice(i, 1); }
+    for (const i of due.counters) { const el = counters[i]; counters.splice(i, 1); runCounter(el); }
+    if (due.coord && coordEl) {
       const el = coordEl; coordEl = null;             // one-shot, never re-arms
       window.scramble(el, el.textContent, { duration: 900 });
     }
@@ -128,30 +134,44 @@
   let ticking = false;
   let lastActive = 'home';
   function frame() {
+    /* ---- reads (P11: every rect is read before anything is written) ---- */
     const y = scrollY;
-    const max = Math.max(1, document.body.scrollHeight - innerHeight);
-    if (progress && !SDA) progress.style.width = (y / max * 100) + '%';
-    if (nav) nav.classList.toggle('scrolled', y > 40);
+    const vh = innerHeight;
+    const max = Math.max(1, document.body.scrollHeight - vh);
 
-    if (!reduced && !SDA) {
-      for (const el of parallaxEls) {
-        const speed = parseFloat(el.getAttribute('data-parallax')) || 0.1;
-        const rect = el.getBoundingClientRect();
-        const center = rect.top + rect.height / 2 - innerHeight / 2;
-        el.style.transform = `translate3d(0, ${(-center * speed).toFixed(1)}px, 0)`;
-      }
-    }
+    const drift = (!reduced && !SDA) ? parallaxEls.map(el => {
+      const speed = parseFloat(el.getAttribute('data-parallax')) || 0.1;
+      const rect = el.getBoundingClientRect();
+      const center = rect.top + rect.height / 2 - vh / 2;
+      return `translate3d(0, ${(-center * speed).toFixed(1)}px, 0)`;
+    }) : null;
 
-    checkReveals();
+    const due = dueReveals(vh);
 
     let active = 'home';
     for (const id of sections) {
       const s = document.getElementById(id);
-      if (s && s.getBoundingClientRect().top <= innerHeight * 0.4) active = id;
+      if (s && s.getBoundingClientRect().top <= vh * 0.4) active = id;
     }
-    if (scrollY < 80) active = 'home';
-    Object.entries(hudLinks).forEach(([k, a]) => a.classList.toggle('active', k === active));
-    Object.entries(navLinks).forEach(([k, a]) => a.classList.toggle('active', k === active));
+    if (y < 80) active = 'home';
+
+    /* ---- writes ---- */
+    /* P11: where scroll timelines are missing the bar is scaled, as the stylesheet's scroll timeline does (full
+       width, origin at the left: css/site.css .scroll-progress), not resized: no layout per scroll frame */
+    if (progress && !SDA) progress.style.transform = `scaleX(${y / max})`;
+    if (nav) nav.classList.toggle('scrolled', y > 40);
+    if (drift) drift.forEach((t, i) => { parallaxEls[i].style.transform = t; });
+    showReveals(due);
+    /* P14 (inspection 2026-11-29): the current section is said as well as shown: aria-current with the class, in the
+       same step (written only when it changes, not every scroll frame) */
+    const mark = ([k, a]) => {
+      const on = k === active;
+      if (a.classList.contains('active') === on && a.hasAttribute('aria-current') === on) return;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    };
+    Object.entries(hudLinks).forEach(mark);
+    Object.entries(navLinks).forEach(mark);
 
     // entering a new section refocuses the scene story + flashes the state-word.
     // v3.1 (one signal per section change): the amber __scenePing ring-flash was

@@ -52,10 +52,16 @@ export function readHeroAnchors(doc = document) {
    them: the look (30% of the width); room on the right for the level buttons (half the width less 82 px); the
    hero's buttons ending above the fixed theme button ((svh - 549) / 2); 160 px at most; 44 px at least. The top
    is 82 px, clear of the nav once it has its scrolled background (the review of this step: 66 cut the ring). */
-export const STAGE = { top: 82, gap: 24, rVw: 0.30, side: 82, fit: 549, rMax: 160, rMin: 44 };
-/** The phone stage's radius (css px) for a viewport w wide whose small viewport height is svh. */
-function stageRadius(w, svh) {
-  return Math.max(STAGE.rMin, Math.min(STAGE.rVw * w, 0.5 * w - STAGE.side, (svh - STAGE.fit) / 2, STAGE.rMax));
+export const STAGE = { top: 82, gap: 24, rVw: 0.30, side: 82, fit: 549, rMax: 160, rMin: 44, tabletW: 700, rVhTablet: 0.22 };
+/** S12: a tablet held upright (at least 700 px wide and taller than wide, an iPad in portrait). It keeps the phone's
+    stacked composition (the Earth above, the copy under it), but its stage follows the screen: the 160 px cap is
+    lifted and 22% of the height takes its place (820 x 1180: 246 px). The stylesheet's portrait media query at
+    min-width 700px says the same. */
+export function isTablet(w, h) { return w >= STAGE.tabletW && h > w; }
+/** The phone stage's radius (css px) for a viewport w x h whose small viewport height is svh. */
+function stageRadius(w, svh, h = svh) {
+  const cap = isTablet(w, h) ? STAGE.rVhTablet * svh : STAGE.rMax;
+  return Math.max(STAGE.rMin, Math.min(STAGE.rVw * w, 0.5 * w - STAGE.side, (svh - STAGE.fit) / 2, cap));
 }
 
 /** { cx, cy, r, phone, horizon, reflCap } for a w x h viewport. stage: the new layout is on (html[data-scene="next"]);
@@ -67,7 +73,7 @@ export function composition(w, h, anchors = null, { stage = false, svh = h } = {
   const rMax = 0.31 * w;
   let r;
   if (stage) {
-    r = stageRadius(w, svh);
+    r = stageRadius(w, svh, h);
   } else if (anchors?.kicker) {
     r = Math.max(36, Math.min(rMax, (anchors.kicker.top - 10 - TOP) / 2));   // the room above the first line of copy
   } else {

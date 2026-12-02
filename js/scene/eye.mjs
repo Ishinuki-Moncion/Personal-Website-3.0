@@ -107,9 +107,11 @@ export function createEye({ globe, detail = true }) {
   }
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   /** Sunlight on the eye, from the globe's own sun (world space, as the eye). */
+  const wA = [0, 0, 0], sA = [0, 0, 0];
   function light() {
     const s = globe.U.uSun.value;
-    shadow = inEarthShadow([world.x, world.y, world.z], [s.x, s.y, s.z]);
+    wA[0] = world.x; wA[1] = world.y; wA[2] = world.z; sA[0] = s.x; sA[1] = s.y; sA[2] = s.z;   // C9: no arrays a frame
+    shadow = inEarthShadow(wA, sA);
     const d = world.dot(s);
     const perp = Math.hypot(world.x - s.x * d, world.y - s.y * d, world.z - s.z * d);
     U.uShade.value = d < 0 ? 1 - smooth(0.96, 1.04, perp) : 0;       // soft only at the shadow's edge

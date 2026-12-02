@@ -162,7 +162,10 @@
   function runDecrypt() {
     titleLines.forEach((line, li) => {
       clearLineStyles(line);
-      if (line.textContent !== line.dataset.line) line.textContent = line.dataset.line;
+      /* P4 (inspection 2026-11-29): always, not only when the text differs. Rise leaves one span per letter whose
+         text still equals data-line, so the old check kept the spans and the scramble, which needs a text node
+         first, quit at once: Decrypt after Rise did nothing. */
+      line.textContent = line.dataset.line;
       seq(li * HERO_BEATS.decryptLineMs, () => {
         line.classList.add('scramble-on');
         scrambleNameInPlace(line, 950).then(() => line.classList.remove('scramble-on'));
@@ -334,8 +337,20 @@
   function onRailScroll() { if (railTick || !rail) return; railTick = true; requestAnimationFrame(checkRail); }
   addEventListener('scroll', onRailScroll, { passive: true });
   addEventListener('resize', onRailScroll, { passive: true });
-  /* the active link changes in effects.js's frame; a second look after it */
-  addEventListener('scroll', () => setTimeout(onRailScroll, 120), { passive: true });
+  /* the active link changes in effects.js's frame; a second look after it, 120 ms after the last scroll event.
+     P13 (inspection 2026-11-29): one timer for a whole burst (it was one per scroll event); a timer that fires early
+     waits out the rest of the 120 ms from the latest event. */
+  let railLastScroll = 0, railTimer = 0;
+  function railSecondLook() {
+    const left = 120 - (performance.now() - railLastScroll);
+    if (left > 1) { railTimer = setTimeout(railSecondLook, left); return; }
+    railTimer = 0;
+    onRailScroll();
+  }
+  addEventListener('scroll', () => {
+    railLastScroll = performance.now();
+    if (!railTimer) railTimer = setTimeout(railSecondLook, 120);
+  }, { passive: true });
 
   /* ---------------- GALLERY LIGHTBOX ---------------- */
   const lb = $('.lightbox');
@@ -478,17 +493,35 @@
     }
   }
 
+  /* P5 (inspection 2026-11-29): fade out, swap, fade in when the new photograph is READY. The fade used to be lifted
+     the moment src was assigned, so the old photograph stood under the new caption for the whole download; and a
+     close (or a second step) inside the 180 ms still started the download of a photograph nobody was waiting for.
+     One pending swap at a time: a newer show() or a close cancels the older one. */
+  let lbSwapTimer = 0;
+  let lbSwapToken = 0;
+  function cancelLbSwap() {
+    clearTimeout(lbSwapTimer);
+    lbSwapTimer = 0;
+    lbSwapToken++;
+  }
   function show(i) {
     fillStrip();   // P5: the strip's pictures, the first time anything is shown
     lbIndex = (i + sources.length) % sources.length;
     if (lbImg) {
+      cancelLbSwap();
+      const token = lbSwapToken;
       lbImg.classList.add('swapping');
-      setTimeout(() => {
+      lbSwapTimer = setTimeout(() => {
+        lbSwapTimer = 0;
+        if (token !== lbSwapToken) return;
         sizeLbImgFor(lbIndex);
         lbImg.src = sources[lbIndex];
         const t = shots[lbIndex] && shots[lbIndex].getAttribute('data-title');
         lbImg.alt = (t ? t + ' — ' : '') + 'gallery photograph ' + (lbIndex + 1) + ' of ' + sources.length;
-        lbImg.classList.remove('swapping');
+        /* a photograph that fails still fades in (its alt text is what there is to show) */
+        const fadeIn = () => { if (token === lbSwapToken) lbImg.classList.remove('swapping'); };
+        const ready = typeof lbImg.decode === 'function' ? lbImg.decode() : Promise.resolve();
+        ready.then(fadeIn, fadeIn);
       }, 180);
     }
     if (lbPos) lbPos.textContent = String(lbIndex + 1).padStart(2, '0') + '/' + String(sources.length).padStart(2, '0');
@@ -532,8 +565,8 @@
 
      That second open was ordinarily reachable. openLb() sets inert synchronously
      but defers the visible open behind Promise.race([decode, 250ms]); during
-     that window the lightbox has no `.open` class, so background.js's tap-select
-     guard does not bail, and because the body is already inert
+     that window the lightbox has no `.open` class, so the older scene's tap-select
+     guard (that scene has since been removed) did not bail, and because the body is already inert
      elementFromPoint returns BODY so its `closest(...)` guard does not bail
      either. selectPlace() then calls domRef.click(), and HTMLElement.click()
      fires listeners INSIDE an inert subtree. An impatient double-tap on a globe
@@ -667,6 +700,7 @@
     if (!lb) return;
     lbOpenPending = false;
     lbOpenRequest++;
+    cancelLbSwap();   // P5: a photograph the visitor has left is not fetched
     lb.classList.remove('open');
     lb.setAttribute('aria-hidden', 'true');
     lb.inert = true;
@@ -897,6 +931,26 @@
   /* occasional hero title glitch — dramatic but restrained, paused when hidden */
   if (!reduced) {
     const h1 = $('.hero h1');
+    /* P12 (inspection 2026-11-29): the colour split's three layers (css/site.css .glx-split), built once. The name is
+       drawn by ::before from data-t, so the heading's text is unchanged. */
+    if (h1) {
+      const split = document.createElement('span');
+      split.className = 'glx-split';
+      split.setAttribute('aria-hidden', 'true');
+      for (const k of ['c0', 'c', 'o']) {
+        const layer = document.createElement('span');
+        layer.className = `glx-layer ${k}`;
+        titleLines.forEach((line, i) => {
+          if (i) layer.appendChild(document.createElement('br'));
+          const copy = document.createElement('span');
+          copy.className = line.classList.contains('amberline') ? 'glx-line warm' : 'glx-line';
+          copy.dataset.t = line.dataset.line || line.textContent;
+          layer.appendChild(copy);
+        });
+        split.appendChild(layer);
+      }
+      h1.appendChild(split);
+    }
     setInterval(() => {
       if (!h1 || document.hidden || !heroStarted || motionHeld()) return;
       if (Math.random() < 0.55) { h1.classList.add('glx'); setTimeout(() => h1.classList.remove('glx'), 420); }

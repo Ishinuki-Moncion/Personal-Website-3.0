@@ -29,6 +29,20 @@ export const DESKTOP_LITE_THRESHOLD_MS = 60;
    already the floor, and there is nothing below them to demote to. */
 export const DEMOTE_BELOW_FPS = { 'mobile-rich': 45, high: 20 };
 
+/* C1 (inspection 2026-11-29): where a demotion is kept for the tab. js/gpu-probe.mjs reads this key on every load and
+   hands `demoted` to classifyTier as probeDemoted (above). The older scene (since removed) wrote it from its watchdog;
+   the scene (js/scene/next.mjs) writes it when its speed governor is slow at the floor of its ladder with a verdict
+   under DEMOTE_BELOW_FPS for its tier: the ladder could not rescue this machine, so its next load starts lite. */
+export const TIER_PROBE_KEY = 'v34.tierProbe';
+
+/** The record to store for a slow verdict at the governor's floor, or null when it does not demote (a tier with no bar:
+    lite and reduced are already the floor; a verdict at or over the bar). */
+export function floorDemotion(tier, fps) {
+  const bar = DEMOTE_BELOW_FPS[tier];
+  if (bar === undefined || !(fps < bar)) return null;
+  return { tier: 'lite', score: null, demoted: true, by: 'governor', fps: Math.round(fps * 10) / 10 };
+}
+
 export function classifyTier({ reduced, coarse, small, forced, probeTier, probeReason, probeDemoted, score }) {
   if (reduced) return 'reduced';
   if (coarse) {
@@ -74,65 +88,4 @@ export function classifyTier({ reduced, coarse, small, forced, probeTier, probeR
     (Number.isFinite(score) && score > DESKTOP_LITE_THRESHOLD_MS)
     ? 'lite'
     : 'high';
-}
-
-export function estimatePostFxBytes({ width, height, dpr, finalSamples, bloomSamples, bloomScale }) {
-  const bpp = 8;
-  const pixels = width * height * dpr * dpr;
-  const finalPair = 2 * pixels * bpp * (1 + finalSamples);
-  const bloomPixels = pixels * bloomScale * bloomScale;
-  const bloomPair = 2 * bloomPixels * bpp * (1 + bloomSamples);
-  const bloomInternalsConservative = bloomPixels * bpp;
-  return Math.ceil(finalPair + bloomPair + bloomInternalsConservative);
-}
-
-/* "Sustained for four seconds" is a WALL-CLOCK requirement, so the hold is
-   measured from the first low sample rather than accumulated per frame.
-
-   Accumulating per-frame deltas cannot express it, because every delta is
-   ambiguous: a ten-second interval is either a device rendering at 0.1fps or a
-   render loop that was not running at all (a lost context, a backgrounded tab).
-   Counting it demotes a healthy device off one suspension — the v3.4b defect.
-   Clamping each delta instead silently reinterprets the rule as a frame COUNT:
-   under a 250ms clamp, "four seconds" became "sixteen frames", so a device
-   rendering at 3fps needed 5.3s to be rescued while one at 60fps needed 4.0s.
-   The slower the device, the longer it waited — backwards, and measurably so:
-   a runner rendering 14 frames in 4.3s never demoted at all.
-
-   Measuring the window from its first sample, and RESTARTING it whenever two
-   samples are further apart than any real frame, resolves both. A suspension
-   can contribute nothing, because it restarts the window rather than filling
-   it; and while the loop is genuinely running the window advances in true
-   seconds whatever the frame rate. It follows that reaching holdSeconds takes
-   at least ceil(holdSeconds / maxGapSeconds) consecutive low samples, so no
-   single frame can ever satisfy the rule on its own. */
-/* The gap that separates "the loop was not running" from "the loop is running
-   badly". Both look identical from a (fps, timestamp) pair, so this constant is
-   where the ambiguity is resolved, and it must sit ABOVE the slowest real frame:
-   set to 1s it re-created the very defect the clamp had — a desktop measured at
-   1.3fps (770ms frames) restarted its window on almost every sample and could
-   never be rescued, while a machine at 48fps was rescued in four seconds.
-   Three seconds is longer than any frame a browser still presenting will take,
-   and shorter than a suspension worth discounting. The honest limit: a device
-   below ~0.33fps never accumulates a window at all — it is beyond what changing
-   tier would rescue, and pretending otherwise would just re-open the A2 hole. */
-export function createFpsDemoter({ threshold = 45, holdSeconds = 4, maxGapSeconds = 3, onDemote }) {
-  let lowSince = null;
-  let lastSample = null;
-  let lowSeconds = 0;
-  let demoted = false;
-  return {
-    /* `nowSeconds` is an absolute monotonic clock, not a delta. */
-    sample(fps, nowSeconds) {
-      if (demoted) return;
-      const gap = lastSample === null ? Infinity : nowSeconds - lastSample;
-      lastSample = nowSeconds;
-      if (fps >= threshold) { lowSince = null; lowSeconds = 0; return; }
-      if (lowSince === null || gap > maxGapSeconds) { lowSince = nowSeconds; lowSeconds = 0; return; }
-      lowSeconds = nowSeconds - lowSince;
-      if (lowSeconds >= holdSeconds) { demoted = true; onDemote(); }
-    },
-    get demoted() { return demoted; },
-    get lowSeconds() { return lowSeconds; }
-  };
 }

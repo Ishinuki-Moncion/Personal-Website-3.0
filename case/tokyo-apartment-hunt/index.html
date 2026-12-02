@@ -6,12 +6,11 @@
 <title>Tokyo Apartment Hunt — Ishinuki Daikie</title>
 <meta name="description" content="A personal search tool that runs on a schedule, with a Japanese and English interface. It runs only on my own computer, with no hosting and no account." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/" />
-<!-- S1 (audit 2.15): the home page's theme colour, and the language of the page said the way the home pages say it.
-     A case page is English only, so it names itself for en and as the default. -->
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
-<link rel="alternate" hreflang="en" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/" />
-<link rel="alternate" hreflang="x-default" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/" />
 <meta property="og:type" content="article" />
+<meta property="og:site_name" content="daikieOS" />
 <meta property="og:title" content="Tokyo Apartment Hunt" />
 <meta property="og:description" content="A personal search tool that runs on a schedule, with a Japanese and English interface. It runs only on my own computer, with no hosting and no account." />
 <meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/" />
@@ -24,24 +23,90 @@
 <meta name="twitter:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
-<link rel="stylesheet" href="../../css/site.css?v=3.54" />
-<link rel="stylesheet" href="../../css/case.css?v=5" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<link rel="stylesheet" href="../../css/site.css?v=3.55" />
+<link rel="stylesheet" href="../../css/case.css?v=6" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/#article",
+  "headline": "Tokyo Apartment Hunt",
+  "description": "A personal search tool that runs on a schedule, with a Japanese and English interface. It runs only on my own computer, with no hosting and no account.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/#work"
+  },
+  "keywords": "Python, Server-rendered HTML, Scheduled automation"
+}
+</script>
 </head>
-<body class="packet-body">
+<body class="packet-body" data-case="tokyo-apartment-hunt">
 <a class="skip-link" href="#packet-main">Skip to content</a>
 
-<header class="packet-head">
-  <a class="packet-home" href="../../">← <span>Ishinuki Daikie</span></a>
-  <a class="packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
-  <span class="packet-idx" translate="no">CASE_06</span>
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
 </header>
 
 <main class="packet" id="packet-main">
   <article>
-    <p class="packet-kicker">Engineering case study — personal tool</p>
-    <h1>Tokyo Apartment Hunt</h1>
-    <p class="packet-summary">An apartment search that runs itself on a schedule. My only jobs are to adjust the criteria and read the results.</p>
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_06</span><span class="packet-kicker-text">Engineering case study — personal tool</span></p>
+      <h1>Tokyo Apartment Hunt</h1>
+      <p class="packet-summary">An apartment search that runs itself on a schedule. My only jobs are to adjust the criteria and read the results.</p>
+    </header>
 
+    <div class="packet-col">
     <dl class="packet-meta">
       <div><dt>Period</dt><dd>2026</dd></div>
       <div><dt>Role</dt><dd>Sole designer and engineer.</dd></div>
@@ -65,39 +130,66 @@
       </ol>
     </nav>
 
-
       <section class="packet-section" id="the-problem-is-repetition">
-        <h2><a class="anchor" href="#the-problem-is-repetition">The problem is repetition</a></h2>
+        <h2>The problem is repetition</h2>
         <p>Finding an apartment in Tokyo on a fixed budget, in certain wards, near certain stations, is not a hard search. It is the same search, every day, for weeks.</p>
         <p>The cost is remembering to run it, and noticing what changed since yesterday.</p>
         <p>So the goal was to take me out of the repetition but keep me in the decision. A scheduled run does the whole search and produces a summary. Adjusting the criteria and reading the results is all that is left for me.</p>
       </section>
 
       <section class="packet-section" id="a-local-tool-on-purpose">
-        <h2><a class="anchor" href="#a-local-tool-on-purpose">A local tool, on purpose</a></h2>
+        <h2>A local tool, on purpose</h2>
         <p>It runs on one computer for one person. There is no hosting, no account, and no data leaves the laptop. For a search about where someone will live, that is the right default.</p>
         <p>You start it by double-clicking a launcher that opens a browser page. If the usual port is taken, the local server picks a free one.</p>
         <p>It shuts itself down a few minutes after the last tab closes, but never during a run. Software on your own computer should not need remembering or a manual shutdown.</p>
       </section>
 
       <section class="packet-section" id="two-languages-each-rendered-whole">
-        <h2><a class="anchor" href="#two-languages-each-rendered-whole">Two languages, each rendered whole</a></h2>
+        <h2>Two languages, each rendered whole</h2>
         <p>The interface is in Japanese and English, and it remembers your choice. The server renders each page in the chosen language. It does not ship both and switch in the browser, and it does not use machine translation.</p>
         <p>That matters for housing. Japanese listing terms are precise: deposit and key money, the guarantor arrangement, the stove type, the move-in window. Where a term is a term, it stays in Japanese in both versions.</p>
       </section>
 
       <section class="packet-section" id="comparing-and-watching-change">
-        <h2><a class="anchor" href="#comparing-and-watching-change">Comparing, and watching change</a></h2>
+        <h2>Comparing, and watching change</h2>
         <p>Results appear in a filterable table that remembers what you have seen, so a dismissed listing stays dismissed.</p>
         <p>Favourites open side by side, grouped by what decides these choices: cost, commute and location, and the property itself. That includes details that are easy to miss until move-in.</p>
         <p>Every run is kept, so the tool also shows how prices and availability move over time. One run shows what is on the market. The history shows whether waiting is working.</p>
       </section>
+    </div>
   </article>
 
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../tokyo-data-globe/" rel="prev">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/tokyo-data-globe-thumb.avif" /><img src="../../images/case/tokyo-data-globe-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_05</span><span class="pager-title">Tokyo Data Globe</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../night-shift-studio/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/night-shift-studio-thumb.avif" /><img src="../../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_01</span><span class="pager-title">Night-Shift Studio</span></span>
+    </a>
+  </nav>
+
   <p class="packet-foot">
-    <a href="../../#projects">← All case studies</a>
-    <a href="../../#contact">Start a conversation →</a>
+    <a href="../../#case-tokyo-apartment-hunt" data-home="#case-tokyo-apartment-hunt">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
   </p>
 </main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — daikieOS</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
 </body>
 </html>

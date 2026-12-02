@@ -11,37 +11,19 @@
    from 60 to 72 degrees (the source mirrors its polar data there). On a small Earth (the phone) the outer line goes. */
 import * as THREE from 'three';
 import { GLSL_GLOBE } from './globe.mjs?v=9';
+import { FW, FH, FIELD_SLICE_MS, fieldSteps } from './clouds-field.mjs?v=1';   // the working field (the trial's r4 look was tuned at this size) and its steps
 
-const FW = 1024, FH = 512;          // the working field (the trial's r4 look was tuned at this size)
 const ZOOM_IN = 1.6, ZOOM_OUT = 2.6;
 const lin = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 
-/* Box blur along rows (wrapping: the date line) or columns (clamped: the poles are faded anyway). */
-function boxBlur(src, w, h, r, horizontal) {
-  const out = new Float32Array(src.length), n = 2 * r + 1;
-  if (horizontal) {
-    for (let y = 0; y < h; y++) {
-      const row = y * w; let s = 0;
-      for (let k = -r; k <= r; k++) s += src[row + ((k + w) % w)];
-      for (let x = 0; x < w; x++) {
-        out[row + x] = s / n;
-        s += src[row + ((x + r + 1) % w)] - src[row + ((x - r + w) % w)];
-      }
-    }
-  } else {
-    for (let x = 0; x < w; x++) {
-      let s = 0;
-      for (let k = -r; k <= r; k++) s += src[Math.min(h - 1, Math.max(0, k)) * w + x];
-      for (let y = 0; y < h; y++) {
-        out[y * w + x] = s / n;
-        s += src[Math.min(h - 1, y + r + 1) * w + x] - src[Math.max(0, y - r) * w + x];
-      }
-    }
-  }
-  return out;
-}
+/* inspection E6: the field is built in slices that give the frame back (clouds-field.mjs fieldSteps), the picture
+   decoded off the main thread where createImageBitmap exists (the <img> as before where it does not); the resize to
+   the working field and its read-back are one step each, in their own tasks. From the same pixels the steps give
+   the one-task build's bytes (unit test). The two decodes: the same bytes in WebKit; in Chromium the field differs
+   by 3 of 255 at most (tests/browser/scene-clouds.spec.mjs). */
+const nextTask = () => new Promise(r => setTimeout(r, 0));
 
-function decode(jpg) {
+function decodeImg(jpg) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -49,30 +31,57 @@ function decode(jpg) {
     img.src = `data:image/jpeg;base64,${jpg}`;
   });
 }
+async function decode(jpg, bitmap) {
+  if (bitmap && typeof createImageBitmap === 'function') {
+    try {
+      const bin = atob(jpg), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    } catch { /* the <img> below */ }
+  }
+  return decodeImg(jpg);
+}
 
-/** The heavy-blurred field as a one-channel texture, and how long its build held the main thread (ms, after decode). */
-async function buildField(jpg) {
-  const img = await decode(jpg);
-  const t0 = performance.now();
+/** The field's bytes (FW x FH) from the clouds file's JPEG; timing: { ms (work), maxStep, steps }. bitmap false: the
+    <img> decode (tests compare the two). */
+export async function fieldBytes(jpg, { bitmap = true, timing = { ms: 0, maxStep: 0, steps: 0 } } = {}) {
+  const img = await decode(jpg, bitmap);
+  const step = (t0) => { const dt = performance.now() - t0; timing.ms += dt; timing.maxStep = Math.max(timing.maxStep, dt); timing.steps++; };
+  let t0 = performance.now();
   const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
   cx.drawImage(img, 0, 0, FW, FH);
+  if (typeof img.close === 'function') img.close();
+  step(t0); await nextTask(); t0 = performance.now();
   const px = cx.getImageData(0, 0, FW, FH).data;
-  let f = new Float32Array(FW * FH);
-  for (let i = 0; i < FW * FH; i++) f[i] = (px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114) / 255;
-  for (let i = 0; i < 3; i++) f = boxBlur(boxBlur(f, FW, FH, 4, true), FW, FH, 4, false);
-  const data = new Uint8Array(FW * FH);
-  for (let i = 0; i < FW * FH; i++) data[i] = Math.round(Math.min(1, Math.max(0, f[i])) * 255);
+  cv.width = cv.height = 0;
+  step(t0); await nextTask(); t0 = performance.now();
+  const it = fieldSteps(px);
+  let r = it.next();
+  for (;;) {
+    if (r.done) break;
+    if (performance.now() - t0 > FIELD_SLICE_MS) { step(t0); await nextTask(); t0 = performance.now(); }
+    r = it.next();
+  }
+  step(t0);
+  return r.value;
+}
+
+/** The heavy-blurred field as a one-channel texture, and the main thread's work on it (ms, after the decode; its
+    longest step). */
+async function buildField(jpg) {
+  const timing = { ms: 0, maxStep: 0, steps: 0 };
+  const data = await fieldBytes(jpg, { timing });
   const t = new THREE.DataTexture(data, FW, FH, THREE.RedFormat, THREE.UnsignedByteType);
   Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, unpackAlignment: 1, colorSpace: THREE.NoColorSpace });
   t.needsUpdate = true;
-  return { tex: t, ms: performance.now() - t0 };
+  return { tex: t, ms: timing.ms, maxStep: timing.maxStep };
 }
 
 /** Build the layer from a read clouds file ({ jpg }) and hang it from the globe's earth. Resolves once it is built. */
 export async function createClouds({ globe, data }) {
-  const { tex, ms: buildMs } = await buildField(data.jpg);
+  const { tex, ms: buildMs, maxStep: buildMaxStep } = await buildField(data.jpg);
   const G = globe.U;
   const U = {
     uLens: G.uLens, uFade: G.uFade, uExposure: G.uExposure, uReveal: G.uReveal, uSun: G.uSun, uDpr: G.uDpr, uObjPx: G.uObjPx,
@@ -149,7 +158,7 @@ export async function createClouds({ globe, data }) {
     /** lines: how many iso-lines are drawn now (0 when the layer is faded out). */
     lines: () => (!mesh.visible ? 0 : (U.uObjPx.value / U.uDpr.value > 150 ? 3 : 2)),
     zoomK: () => U.uZoomK.value,
-    buildMs: +buildMs.toFixed(1),
+    buildMs: +buildMs.toFixed(1), buildMaxStep: +buildMaxStep.toFixed(1),   // E6: the work and its longest piece between yields
     /** LV1d: the blurred field itself, so the Japan level's ink globe washes the same clouds in (japan.mjs setClouds)
         without a second fetch or build. Read only: this layer's own drawing is unchanged. */
     field: tex,

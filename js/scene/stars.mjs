@@ -23,7 +23,7 @@
    - The 288 brightest are in the first view (a static import); the rest load after the first frame (loadRest). */
 import * as THREE from 'three';
 import { decodeStarsBright } from './data/stars-bright.mjs?v=1';
-import { gmstDeg, siderealRows, latLonToVec, magToSize, magToAlpha, bvToColor, DEG } from './sky-math.mjs?v=1';
+import { gmstDeg, latLonToVec, magToSize, magToAlpha, bvToColor, DEG } from './sky-math.mjs?v=1';
 
 export const SKY_FOV = 62;                 // degrees, vertical (the live site's starfield lens)
 const FADE_S = 1.5;                        // the rest fades in over this long, by the clock (not by frames)
@@ -149,7 +149,9 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
   /** Recompose the frame from the clock (the Earth's pose plays no part); advance the rest's fade. */
   function update(dt) {
     gmst = gmstDeg(Date.now());
-    sid.set(...siderealRows(gmst).flat());
+    /* C9: siderealRows(gmst) written in place (that function returns four new arrays, and .flat() a fifth, a frame) */
+    const c = Math.cos(gmst * DEG), s = Math.sin(gmst * DEG);
+    sid.set(c, 0, -s, 0, 1, 0, s, 0, c);
     v3m.setFromMatrix4(m4.extractRotation(camera.matrixWorldInverse));
     R.multiplyMatrices(v3m, eRest).multiply(sid);
     /* By the clock: the scene's step is capped at 50 ms a frame, so on a slow renderer a fade counted in steps

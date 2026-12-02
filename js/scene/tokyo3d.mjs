@@ -1,42 +1,38 @@
-/* The TOKYO level (T7, the owner's pick of 2026-11-29 with the gentle bend; it replaced the block-print city this
- * module first drew). What T7 brought: the true ground and water (data/tokyo-ground.bin.gz,
- * tools/build-tokyo-ground.mjs: OpenStreetMap's water outlines and coast as a signed distance, crisp at any zoom; open
- * land in the city green), the light from one (time, weather) state (tokyo-light.mjs; the Sun is the globe's), the
- * buildings coloured by their use with a window grid from their storeys (the city files' stream 'u'), shadows marched
- * over the blocks' height field toward the Sun (desktop only), red aviation lights on the tallest roofs, the designed
- * bend (the ground falls away about a little planet of 40 km: one uniform, uBendK; tokyo-light.mjs BEND), clouds on
- * the curved sky, what moves (tokyo-movers.mjs: trains, boats, a plane, cars) and the time control's state (setLook).
+/* The TOKYO level (T7, the owner's pick of 2026-11-29): the city itself inside the ring, seen from over the bay at a
+ * slant, on the designed gentle bend (the ground falls away about a little planet of 40 km: one uniform, uBendK;
+ * tokyo-light.mjs BEND), each bend name with its own fitted camera (BEND_CAMS) and the debug views in CAMS3D.
  *
- * What follows is the first city's description, still true of the parts kept (the round-2 capsule trains it
- * describes are gone: tokyo-movers.mjs moves the trains now):
- *
- * The TOKYO level (TOKYO 3D, stage 2): the city itself at night, seen from over the bay at a high slant, inside the
- * ring. Its buildings are Project PLATEAU's LOD1 solids for eight wards (Chiyoda, Chuo, Minato, Shinjuku, Koto, Taito,
- * Sumida, Bunkyo), baked by tools/build-tokyo-city.mjs into two files (data/tokyo-city-a.bin.gz: every block of 14 m
- * and over, loaded first and alone on a phone; data/tokyo-city-b.bin.gz: the rest, on the desktop, after);
- * 出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成 (SOURCES.md). The streets,
- * water, rail lines, trains and names come from data/tokyo-map.mjs (OpenStreetMap, ODbL) through tokyo.mjs, whose
- * pure parts (camera, timetables, trains' paths, name placement) this module reuses; its old diagram picture
- * (createTokyoMap) is no longer drawn.
+ * What it draws: the true ground and water (data/tokyo-ground.bin.gz, tools/build-tokyo-ground.mjs: OpenStreetMap's
+ * water outlines and coast as a signed distance; open land in the city green); the buildings, Project PLATEAU's LOD1
+ * solids for eight wards baked by tools/build-tokyo-city.mjs into two files (data/tokyo-city-a.bin.gz: every block of
+ * 14 m and over, first and alone on a phone; data/tokyo-city-b.bin.gz: the rest, on the desktop, after), coloured by
+ * their use with a window grid from their storeys, shadows marched over their height field toward the Sun (desktop),
+ * red aviation lights on the tallest roofs; on the desktop the detailed models about Tokyo Station
+ * (data/tokyo-lod2.bin.gz), swapped in with a dissolve;
+ * 出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成 (SOURCES.md).
+ * The light is one (time, weather) state (tokyo-light.mjs; the Sun is the globe's), with clouds on the curved sky;
+ * what moves is tokyo-movers.mjs (trains, boats, a plane, cars); the time control's state comes in through setLook.
+ * From tokyo.mjs it reuses the flat map's pure parts: the camera maths, the runs of data/tokyo-map.mjs (OpenStreetMap,
+ * ODbL), the ground's masks and the names' anchors (buildCitySteps), the names' placement.
  *
  * Frames: the level's flat map (metres, x east, y north, z up), the ground falling away with the Earth's curve,
  * heights drawn VEX times their true size so the skyline reads at a ring of 560 px. Everything writes and tests the
  * city's own depth (cleared when the city starts drawing). What should glow is authored above 1.0 (linear): the glow
- * pass of another track lifts it; without it the picture stands as it is.
+ * pass lifts it; without it the picture stands as it is.
  *
- * Built in slices (no main-thread task over about 15 ms of this module's own work, measured in stats.timing); the
- * picture comes up from its lights once a page load (windows, then streets, then trains: DRAW_S); under reduced
- * motion it is simply there and the trains stand at stations. No allocation per frame, except the names' placement
- * when the camera has turned (throttled). */
+ * Built in slices (no main-thread task over about 15 ms of this module's own work, measured in stats.timing; larger
+ * slices only on a software rasteriser, sliceBudget); the picture comes up from its lights once a page load (DRAW_S);
+ * under reduced motion it is simply there and the trains stand at stations. No allocation per frame, except the
+ * names' placement when the camera has turned (throttled). */
 import {
   makeCamera, fitFocal, project, layerRuns, buildCitySteps, hexRGB, R_EARTH, FOLLOW_K, HAZE, HAZE_DAY, GROUND, WATER, CITY_GLOW, ICE,
-  WARM, BOXM, ground, TOWERS, HILLS, HILL_K, FUJI, PHONE_NAMES, trainAt, placeNames, PALACE,
-} from './tokyo.mjs?v=1';
+  WARM, BOXM, ground, TOWERS, PHONE_NAMES, trainAt, placeNames, PALACE,
+} from './tokyo.mjs?v=2';
 import { TOKYO_LINES } from './data/tokyo-map.mjs?v=1';
 import { loadCityAsync } from './data/tokyo-city.mjs?v=2';
 import { TOKYO, latLonToXYZ } from './data/places.mjs?v=2';
-import { lightState, hourJST, BENDS, BEND } from './tokyo-light.mjs?v=1';
-import { buildMovers3, buildCars3, INST_FLOATS, NC_MAX, CAR_FLOATS, MOVER3, TIME_K3 } from './tokyo-movers.mjs?v=1';
+import { lightState, hourJST, BENDS, BEND } from './tokyo-light.mjs?v=2';
+import { buildMovers3, buildCars3, INST_FLOATS, NC_MAX, CAR_FLOATS, MOVER3, TIME_K3 } from './tokyo-movers.mjs?v=2';
 import { decodeLod2Async } from './data/tokyo-lod2.mjs?v=1';
 
 export const URL_G = new URL('./data/tokyo-ground.bin.gz?v=1', import.meta.url).href;
@@ -77,10 +73,11 @@ export function bentHit(p, d, focus, k) {
   return B < 0 && D > 0 ? 2 * C / (-B + Math.sqrt(D)) : Infinity;
 }
 /** sin of the bent horizon's elevation seen from p looking along the heading of F (negative: under the horizontal). */
+const dipRay = [0, 0, 0];   // inspection T8: the search's ray, one array (it had made 30 a frame)
 export function horizonDipZ(p, F, focus, k) {
-  const l = Math.hypot(F[0], F[1]) || 1, fx = F[0] / l, fy = F[1] / l;
+  const l = Math.hypot(F[0], F[1]) || 1, fx = F[0] / l, fy = F[1] / l, d = dipRay;
   let lo = -Math.PI / 2 + 0.01, hi = 0.2;   // lo hits the ground, hi misses
-  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2, d = [fx * Math.cos(m), fy * Math.cos(m), Math.sin(m)]; if (bentHit(p, d, focus, k) < Infinity) lo = m; else hi = m; }
+  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; d[0] = fx * Math.cos(m); d[1] = fy * Math.cos(m); d[2] = Math.sin(m); if (bentHit(p, d, focus, k) < Infinity) lo = m; else hi = m; }
   return Math.sin(hi);
 }        // round 2: only blocks over this are glass towers; below, warm concrete, cream, brick, stone
 /** The designed bend's constant 1 / (2 Rb) for a name (tokyo-light.mjs BENDS; the level's is gentle); 0 = flat. One
@@ -128,14 +125,10 @@ export function fitFocalBent(c, k) {
   for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (bentHit(cam.pos, up(m), focus, k) < Infinity) lo = m; else hi = m; }
   return c.horizon / hi;
 }
-/* Round 2: each bend has its own camera, its focal fitted to the bent horizon. STRONG looks down more steeply from
-   higher (50 degrees off the vertical, 8 km out) so the planet's cap fills the lower two thirds of the ring and its
-   horizon falls about 0.27 ring radii from the middle to the ring's sides, echoing the ring's own curve: Tokyo Station
-   and the palace a little right of the middle, Tokyo Tower at the left, the bay off Harumi at the bottom, Shinjuku's
-   towers on the limb. GENTLE keeps the skyline view's heading and target, looking down a little more (66 degrees, 6 km out; the old
+/* Round 2: the bend has its own camera, its focal fitted to the bent horizon (the strong bend, not chosen, is gone).
+   GENTLE keeps the skyline view's heading and target, looking down a little more (66 degrees, 6 km out; the old
    74-degree view put the bent horizon under its own axis), its horizon at 0.44, falling about 0.06 to the sides. */
 const BEND_CAMS0 = {
-  strong: { name: 'strong', tilt: 50, heading: 312, dist: 8000, horizon: 0.33, target: [T0[0] - 1250, T0[1] - 650], lowFar: 12500 },
   gentle: { ...CAMS0.skyline, name: 'gentle', tilt: 66, dist: 6000, horizon: 0.44 },
 };
 export const BEND_CAMS = Object.fromEntries(Object.entries(BEND_CAMS0).map(([k, c]) => [k, Object.freeze({ ...c, focal: fitFocalBent(c, BEND_K(k)) })]));
@@ -147,12 +140,6 @@ export const BEND_CAMS = Object.fromEntries(Object.entries(BEND_CAMS0).map(([k, 
    middle, the palace upper left and the Marunouchi and Otemachi towers in the middle, as the reference frames them. */
 const PROOF0 = { name: 'proof', tilt: 68, heading: 315, dist: 3000, horizon: 0.6, target: [T0[0] - 70, T0[1] + 500] };
 CAMS3D.proof = Object.freeze({ ...PROOF0, focal: fitFocalBent(PROOF0, BEND_K(BEND)) });
-/** The proof camera with some of its numbers changed (debug: ?proofCam=tilt,heading,dist,dx,dy,horizon; dx, dy metres
-    from Tokyo Station), fitted the same way. */
-export function proofCam([tilt, heading, dist, dx, dy, horizon] = []) {
-  const c = { ...PROOF0, tilt: tilt ?? PROOF0.tilt, heading: heading ?? PROOF0.heading, dist: dist ?? PROOF0.dist, horizon: horizon ?? PROOF0.horizon, target: [T0[0] + (dx ?? PROOF0.target[0] - T0[0]), T0[1] + (dy ?? PROOF0.target[1] - T0[1])] };
-  return Object.freeze({ ...c, focal: fitFocalBent(c, BEND_K(BEND)) });
-}
 export const NEAR = 40, FAR = 220000;
 export const VEX = 1.35;                       // the heights' exaggeration
 export const FLOOR_M = 3.7, BAY_M = 3.4;
@@ -692,18 +679,111 @@ const L2_DITHER = /* glsl */`
 
 const pause = () => new Promise(r => setTimeout(r, 0));
 /* A pause between slices that reads how long the browser was away (its frames ran meanwhile): when frames are slow
-   (a software rasteriser, a weak machine), the next slice grows to a quarter of that time, at most SLICE_MAX ms, so
+   on a software rasteriser, the next slice grows to a quarter of that time, at most SLICE_MAX ms, so
    the build keeps its share of the time instead of stretching to minutes; at 60 frames a second it stays SLICE_MS
    (stage 3: on a software rasteriser the city had taken over two minutes to land). */
+/* Z1 (inspection T9): only on a software rasteriser (softGL: next.mjs reads the renderer's name). On a real GPU a slow
+   frame is most often the build's own slice, so growing the slice with it fed itself (556 ms tasks at 4x CPU); there
+   the slices stay SLICE_MS. Time the page spent hidden is not slowness either (hidden: the slice stays SLICE_MS). */
 export const SLICE_MAX = 250;
-export const sliceBudget = away => Math.min(SLICE_MAX, Math.max(SLICE_MS, away * 0.25));
+export const sliceBudget = (away, { soft = false, hidden = false } = {}) => (soft && !hidden ? Math.min(SLICE_MAX, Math.max(SLICE_MS, away * 0.25)) : SLICE_MS);
+let hiddenFlips = 0;   // visibility changes seen (a pause that spans one was partly hidden)
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { hiddenFlips++; });
 async function yieldTo(timing) {
-  const t = performance.now();
+  const t = performance.now(), f = hiddenFlips;
   await pause();
-  timing.budget = sliceBudget(performance.now() - t);
+  const hidden = f !== hiddenFlips || (typeof document !== 'undefined' && document.hidden);
+  timing.budget = sliceBudget(performance.now() - t, { soft: timing.soft, hidden });
   timing.budgetMax = Math.max(timing.budgetMax || SLICE_MS, timing.budget);
 }
 const budgetOf = timing => timing.budget || SLICE_MS;
+
+/* Z2 (inspection T10): THE CITY'S OPENNESS (createTokyoCity makeOcc) as steps. A generator yields after a few buildings,
+   rows, columns or cells, and the level gives the frame back whenever its slice is spent (runSteps there), so no part of
+   it runs whole between two yields (at 4x CPU makeOcc had run 391 ms and blur2 386 ms in one piece). The arithmetic and
+   its order are the unsliced code's, so the map's bytes are the same (tests/unit/tokyo3d-weight.test.mjs compares them
+   for the shipped files). The grid: occD the cover, occH the cover weighted by sqrt(height / 150 m), occM the cover
+   times the height; tmpA, tmpB, nD, nX the blur's scratch; data the texture's RGBA bytes. */
+export const OCC_STEP = { buildings: 256, lines: 16, cells: 1 << 15 };
+export function occGrid(occN, occPx, cx0, cy0) {
+  const occNN = occN * occN, f = () => new Float32Array(occNN);   // allocated zeroed: no fill
+  return { occN, occNN, occPx, cx0, cy0, occD: f(), occH: f(), occM: f(), tmpA: f(), tmpB: f(), nD: f(), nX: f(), data: new Uint8Array(occNN * 4) };
+}
+/** Inspection T12: once the last file is in, the grid's float layers and the blur's scratch (seven of N x N floats: 28 MB
+    on the desktop) are let go; the texture's bytes (data) stay, so a lost context uploads them again. */
+export function occRelease(g) {
+  g.occD = g.occH = g.occM = g.tmpA = g.tmpB = g.nD = g.nX = null;
+  return g;
+}
+/** every building's footprint area laid flat onto the grid with its height (adds to what is there) */
+export function* occSplatSteps(g, d) {
+  const { occN, occPx, cx0, cy0, occD, occH, occM } = g, S = OCC_STEP.buildings;
+  for (let b = 0; b < d.n; b++) {
+    if (b && b % S === 0) yield;
+    let a = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let r = d.ringStart[b]; r < d.ringStart[b + 1]; r++) {
+      const v0 = d.vertStart[r], v1 = d.vertStart[r + 1];
+      for (let v = v0, w = v1 - 1; v < v1; w = v++) {
+        const x = d.xy[2 * v], y = d.xy[2 * v + 1];
+        a += (d.xy[2 * w] - x) * (d.xy[2 * w + 1] + y);
+        if (r === d.ringStart[b]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+    }
+    a = Math.abs(a) / 2;
+    if (!(a > 1) || !(x1 >= x0)) continue;
+    const hb = Math.max(d.height[b], d.peak[b] > d.height[b] * TOWER.ratio && d.peak[b] > TOWER.min ? d.peak[b] : 0);
+    const i0 = Math.max(0, Math.floor((x0 - cx0) / occPx)), i1 = Math.min(occN - 1, Math.floor((x1 - cx0) / occPx));
+    const j0 = Math.max(0, Math.floor((y0 - cy0) / occPx)), j1 = Math.min(occN - 1, Math.floor((y1 - cy0) / occPx));
+    if (i1 < i0 || j1 < j0) continue;
+    const k = a / ((i1 - i0 + 1) * (j1 - j0 + 1) * occPx * occPx), hn = Math.sqrt(Math.min(hb, 150) / 150);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * occN + i; occD[c] += k; occH[c] += k * hn; occM[c] += k * hb; }
+  }
+}
+/* a box blur of radius r along x then y, twice (outside the grid counts as open land); yields every OCC_STEP.lines rows
+   or columns */
+function* blur2Steps(g, src, dst, r) {
+  const N = g.occN, inv = 1 / (2 * r + 1), L = OCC_STEP.lines;
+  let a = src, b = g.tmpA;
+  for (let it = 0; it < 2; it++) {
+    for (let j = 0; j < N; j++) {   // along x
+      if (j && j % L === 0) yield;
+      const o = j * N; let s = 0;
+      for (let i = 0; i <= r; i++) s += a[o + i];
+      for (let i = 0; i < N; i++) { b[o + i] = s * inv; const ia = i + r + 1, ir = i - r; if (ia < N) s += a[o + ia]; if (ir >= 0) s -= a[o + ir]; }
+    }
+    yield;
+    const c = it === 1 ? dst : g.tmpB;
+    for (let i = 0; i < N; i++) {   // along y
+      if (i && i % L === 0) yield;
+      let s = 0;
+      for (let j = 0; j <= r; j++) s += b[j * N + i];
+      for (let j = 0; j < N; j++) { c[j * N + i] = s * inv; const ja = j + r + 1, jr = j - r; if (ja < N) s += b[ja * N + i]; if (jr >= 0) s -= b[jr * N + i]; }
+    }
+    yield;
+    a = c;
+  }
+}
+/** the grid blurred into the texture's bytes. R: the cover near; G: the weighted cover near; B: the weighted cover wide
+    (radius rW); A: the mean height of what stands near (m / 2) */
+export function* occPackSteps(g, rW) {
+  const { occNN, occD, occH, occM, data, nD, nX } = g, C = OCC_STEP.cells, rN = 1;
+  yield* blur2Steps(g, occD, nD, rN);
+  yield* blur2Steps(g, occH, nX, rN);
+  for (let c0 = 0; c0 < occNN; c0 += C) {
+    for (let c = c0, c1 = Math.min(occNN, c0 + C); c < c1; c++) { data[4 * c] = Math.min(255, nD[c] * 255 + 0.5); data[4 * c + 1] = Math.min(255, nX[c] * 255 + 0.5); }
+    yield;
+  }
+  yield* blur2Steps(g, occH, nX, rW);
+  for (let c0 = 0; c0 < occNN; c0 += C) {
+    for (let c = c0, c1 = Math.min(occNN, c0 + C); c < c1; c++) data[4 * c + 2] = Math.min(255, nX[c] * 255 + 0.5);
+    yield;
+  }
+  yield* blur2Steps(g, occM, nX, rN);
+  for (let c0 = 0; c0 < occNN; c0 += C) {
+    for (let c = c0, c1 = Math.min(occNN, c0 + C); c < c1; c++) data[4 * c + 3] = Math.min(255, nX[c] / Math.max(nD[c], 0.03) / 2 + 0.5);
+    yield;
+  }
+}
 
 /* What is built (TOKYO 3D, stage 3: the level made light). The camera is fixed but for the follow's small turn
    (FOLLOW_K times the follow's 10.5 / zoom degrees: at most about 2.5 degrees of yaw and 1.1 of pitch at Tokyo,
@@ -988,8 +1068,11 @@ function ribbonArrays(runs, z, width, rgb, k, out) {
   }
 }
 
-export async function createTokyoCity({ THREE, globe, still = false, follow = null, phone = false, holdDraw = null, cam: camIn = null, look: lookIn = null, lod2 = false, lod2Debug = null, prime = null, busy = null }) {
-  const timing = { maxSlice: 0, slices: 0, steps: {} };
+export async function createTokyoCity({ THREE, globe, still = false, follow = null, phone = false, holdDraw = null, cam: camIn = null, look: lookIn = null, lod2 = false, prime = null, busy = null, softGL = false, redraw = null }) {
+  /* T3 (inspection 2026-11-29): the low buildings and the detailed models land late; under reduced motion or paused no
+     frame loop draws them, so each asks for a frame when it is added (next.mjs: settles a paused level, then one frame) */
+  const lateDrawn = () => { if (typeof redraw === 'function') { try { redraw(); } catch { /* the next frame shows it */ } } };
+  const timing = { maxSlice: 0, slices: 0, steps: {}, soft: !!softGL };   // softGL: a software rasteriser draws (sliceBudget)
   let tm = performance.now();
   const mark = k => { const n = performance.now(); timing.steps[k] = Math.round(n - tm); tm = n; };
   const bend = BENDS[lookIn?.bend] != null ? lookIn.bend : BEND;   // the designed bend (gentle); others only under ?sceneDebug=1 (next.mjs)
@@ -1016,7 +1099,8 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   };
   const bendK0 = U.uBendK.value;
   /** T7 dive: the low buildings and the detailed models are built after a dive in flight (busy: next.mjs, the story's). */
-  const waitQuiet = async () => { while (dive || (typeof busy === 'function' && busy())) await new Promise(r => setTimeout(r, 150)); };
+  const quiet = () => !dive && !(typeof busy === 'function' && busy());
+  const waitQuiet = async () => { while (!quiet()) await new Promise(r => setTimeout(r, 150)); };
   let dive = null;   // T7 dive: { tilt, heading, dist, target, focal, bendK, mask: [x, y, r0, r1], fogT, roofK, follow, labels }
   const look = { time: lookIn?.time ?? null, weather: lookIn?.weather || 'clear' };
   const LS = {};
@@ -1032,11 +1116,11 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   /* r4 l2: the detailed models' file (desktop only; next.mjs decides), asked for as soon as the first file is in (asked
      for beside it, its gunzip had slowed the first file by about 20 ms and the landing by 30 to 50): fetched and
      gunzipped while the level builds, decoded and built after it lands */
-  const l2S = { state: lod2 ? 'waiting' : 'off', buildings: 0, triangles: 0, vertices: 0, chunks: 0, gpuBytes: 0, blockHideBytes: 0 };
+  const l2S = { state: lod2 ? 'waiting' : 'off', rawHeld: lod2, buildings: 0, triangles: 0, vertices: 0, chunks: 0, gpuBytes: 0, blockHideBytes: 0 };
   const l2T0 = performance.now();
   const A = await loadCityAsync(URL_A, { slice: () => budgetOf(timing), pause: () => yieldTo(timing) });
   timing.fetchA = A.fetchMs; mark('a');
-  const l2RawP = lod2 ? fetchLod2Raw() : null;
+  let l2RawP = lod2 ? fetchLod2Raw() : null;   // T12: let go once read (the promise had held the unzipped bytes for the page's life)
   if (l2RawP) { l2S.state = 'fetching'; l2RawP.then(r => { l2S.fetchMs = Math.round(performance.now() - l2T0); l2S.rawBytes = r.byteLength; if (l2S.state === 'fetching') l2S.state = 'fetched'; }, () => {}); }
   const GR = await groundP;
   const tex8 = (data, n) => {
@@ -1084,7 +1168,8 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   async function fillCover(d) {
     let t0 = performance.now();
     for (let b = 0; b < d.n; b++) {
-      if ((b & 1023) === 1023) { const dt = performance.now() - t0; if (dt > budgetOf(timing)) { timing.maxSlice = Math.max(timing.maxSlice, dt); timing.slices++; await yieldTo(timing); t0 = performance.now(); } }
+      /* Z2 (T10): the slice is checked every 64 buildings (every 1024 had run 150 ms between checks at 4x CPU) */
+      if ((b & 63) === 63) { const dt = performance.now() - t0; if (dt > budgetOf(timing)) { timing.maxSlice = Math.max(timing.maxSlice, dt); timing.slices++; await yieldTo(timing); t0 = performance.now(); } }
       g2.fillStyle = hStyle[Math.min(255, Math.max(0, Math.round((d.ground[b] + Math.max(d.height[b], d.peak[b] > d.height[b] * TOWER.ratio && d.peak[b] > TOWER.min ? d.peak[b] : 0)) / 1.5)))];   // the drawn top (above sea level, as the walls)
       g2.beginPath();
       for (let r = d.ringStart[b]; r < d.ringStart[b + 1]; r++) {
@@ -1111,92 +1196,35 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
      R: the cover near (sigma about 37 m); G: the cover near, weighted by sqrt(height / 150 m); B: the same weighted
      cover wide (sigma about 120 m); A: the mean height of what stands near (m / 2). (re-implemented from the idea of
      jeantimex/tokyo's contact shadows: a flat mask from above, blurred, darkening the ground) */
-  const occN = phone ? 512 : 1024, occPx = (cw * cpx) / occN, occNN = occN * occN;
-  let occD = new Float32Array(occNN), occH = new Float32Array(occNN), occM = new Float32Array(occNN);
-  const occData = new Uint8Array(occNN * 4);
+  const occN = phone ? 512 : 1024, occPx = (cw * cpx) / occN;
+  const occ = occGrid(occN, occPx, cx0, cy0), occData = occ.data;   // Z2 (T10): the grid and its steps at module level
   const occTex = new THREE.DataTexture(occData, occN, occN, THREE.RGBAFormat, THREE.UnsignedByteType);
   Object.assign(occTex, { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 });
-  async function splatOcc(d, w) {
+  /* Z2 (inspection T10): a generator's steps run until the slice is spent, then the frame is given back (yieldTo), as
+     the build's other slices; w.ms counts the work */
+  async function runSteps(it, w) {
     let t0 = performance.now();
-    for (let b = 0; b < d.n; b++) {
-      if ((b & 2047) === 2047) { const dt = performance.now() - t0; if (dt > budgetOf(timing)) { w.ms += dt; timing.maxSlice = Math.max(timing.maxSlice, dt); timing.slices++; await yieldTo(timing); t0 = performance.now(); } }
-      let a = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let r = d.ringStart[b]; r < d.ringStart[b + 1]; r++) {
-        const v0 = d.vertStart[r], v1 = d.vertStart[r + 1];
-        for (let v = v0, w = v1 - 1; v < v1; w = v++) {
-          const x = d.xy[2 * v], y = d.xy[2 * v + 1];
-          a += (d.xy[2 * w] - x) * (d.xy[2 * w + 1] + y);
-          if (r === d.ringStart[b]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-        }
-      }
-      a = Math.abs(a) / 2;
-      if (!(a > 1) || !(x1 >= x0)) continue;
-      const hb = Math.max(d.height[b], d.peak[b] > d.height[b] * TOWER.ratio && d.peak[b] > TOWER.min ? d.peak[b] : 0);
-      const i0 = Math.max(0, Math.floor((x0 - cx0) / occPx)), i1 = Math.min(occN - 1, Math.floor((x1 - cx0) / occPx));
-      const j0 = Math.max(0, Math.floor((y0 - cy0) / occPx)), j1 = Math.min(occN - 1, Math.floor((y1 - cy0) / occPx));
-      if (i1 < i0 || j1 < j0) continue;
-      const k = a / ((i1 - i0 + 1) * (j1 - j0 + 1) * occPx * occPx), hn = Math.sqrt(Math.min(hb, 150) / 150);
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * occN + i; occD[c] += k; occH[c] += k * hn; occM[c] += k * hb; }
+    for (let r = it.next(); !r.done; r = it.next()) {
+      const dt = performance.now() - t0;
+      if (dt > budgetOf(timing)) { w.ms += dt; timing.maxSlice = Math.max(timing.maxSlice, dt); timing.slices++; await yieldTo(timing); t0 = performance.now(); }
     }
     w.ms += performance.now() - t0;
   }
-  const tmpA = new Float32Array(occNN), tmpB = new Float32Array(occNN);
-  /* a box blur of radius r along x then y, twice (outside the grid counts as open land) */
-  function blur2(src, dst, r) {
-    const N = occN, inv = 1 / (2 * r + 1);
-    let a = src, b = tmpA;
-    for (let it = 0; it < 2; it++) {
-      for (let j = 0; j < N; j++) {   // along x
-        const o = j * N; let s = 0;
-        for (let i = 0; i <= r; i++) s += a[o + i];
-        for (let i = 0; i < N; i++) { b[o + i] = s * inv; const ia = i + r + 1, ir = i - r; if (ia < N) s += a[o + ia]; if (ir >= 0) s -= a[o + ir]; }
-      }
-      const c = it === 1 ? dst : tmpB;
-      for (let i = 0; i < N; i++) {   // along y
-        let s = 0;
-        for (let j = 0; j <= r; j++) s += b[j * N + i];
-        for (let j = 0; j < N; j++) { c[j * N + i] = s * inv; const ja = j + r + 1, jr = j - r; if (ja < N) s += b[ja * N + i]; if (jr >= 0) s -= b[jr * N + i]; }
-      }
-      a = c;
-    }
-  }
-  const nD = new Float32Array(occNN), nX = new Float32Array(occNN);
   async function makeOcc(d, last) {
     const w = { ms: 0 };
-    await splatOcc(d, w);
-    let t0 = performance.now(), work = w.ms;
-    const rN = 1, rW = phone ? 2 : 4;
-    blur2(occD, nD, rN);
-    blur2(occH, nX, rN);
-    for (let c = 0; c < occNN; c++) { occData[4 * c] = Math.min(255, nD[c] * 255 + 0.5); occData[4 * c + 1] = Math.min(255, nX[c] * 255 + 0.5); }
-    work += performance.now() - t0; await yieldTo(timing); t0 = performance.now();
-    blur2(occH, nX, rW);
-    for (let c = 0; c < occNN; c++) occData[4 * c + 2] = Math.min(255, nX[c] * 255 + 0.5);
-    blur2(occM, nX, rN);
-    for (let c = 0; c < occNN; c++) occData[4 * c + 3] = Math.min(255, nX[c] / Math.max(nD[c], 0.03) / 2 + 0.5);
+    await runSteps(occSplatSteps(occ, d), w);
+    await runSteps(occPackSteps(occ, phone ? 2 : 4), w);
     occTex.needsUpdate = true;
-    if (last) occD = occH = occM = null;   // the grids are not needed once the last file is in
-    work += performance.now() - t0;
-    (timing.occMs || (timing.occMs = [])).push(Math.round(work));
+    if (last) occRelease(occ);   // the grids and the scratch are not needed once the last file is in (T12)
+    (timing.occMs || (timing.occMs = [])).push(Math.round(w.ms));
   }
   await makeOcc(A, phone);
   mark('occ');
   U.uOcc.value = occTex;
 
   // ---- the ground, the water and the sky: one quad over the ring, each pixel casting its ray onto the curved ground
-  const RN = HILLS.length + 1;
-  const ridgePts = [...HILLS.map(([lon, lat, h]) => [lon, lat, h]), [FUJI.lon, FUJI.lat, FUJI.h]];   // true heights
-  const ridgeV = Array.from({ length: RN }, () => new THREE.Vector3(9, -9, 0)), ridgeTmp = ridgePts.map(() => [0, 0, 0]);
-  const pp = [0, 0, 0];
-  const updateRidge = () => {
-    ridgePts.forEach(([lon, lat, h], i) => {
-      const [x, y] = ground(lon, lat);
-      project(cam, x, y, h, pp);
-      const r = ridgeTmp[i]; r[0] = pp[2] > 0 ? pp[0] : 9; r[1] = pp[1]; r[2] = Math.hypot(x - cam.pos[0], y - cam.pos[1]) - 4000;
-    });
-    ridgeTmp.sort((a, b) => a[0] - b[0]);
-    ridgeTmp.forEach((r, i) => ridgeV[i].set(r[0], r[1], r[2]));
-  };
+  /* the hills' horizon line (the ridge in the ring) is not computed: HILLS_DRAWN is off and no shader reads it
+     (inspection T7: it ran every frame, bound to nothing) */
   const DOME = [T0[0] - 2500, T0[1] + 1500, 1800];
   /* T7: the ground, the water and the sky in one quad over the ring, each pixel casting its ray onto the curved
      ground. Inside the ground file's box the water is the baked signed distance (crisp at any zoom: the edge is
@@ -1650,8 +1678,8 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     g.setIndex(new THREE.BufferAttribute(BA.I, 1));
     const mesh = new THREE.Mesh(g, bMat);
     mesh.frustumCulled = false; mesh.renderOrder = 5.41;
-    if (key === 'b' && prime) prime(mesh).then(() => root.add(mesh));   // T7 points: on the GPU a frame before it is drawn
-    else root.add(mesh);
+    if (key === 'b' && prime) prime(mesh).then(() => { root.add(mesh); lateDrawn(); });   // T7 points: on the GPU a frame before it is drawn
+    else { root.add(mesh); if (key === 'b') lateDrawn(); }   // T3
     const s = BA.stats;
     Object.assign(parts[key], { state: 'landed', buildings: s.buildings, outView: s.outView, small: s.small, backWalls: s.backWalls, towers: s.towers, vertices: BA.P.length / 3, triangles: BA.I.length / 3, bytes: BA.P.byteLength + BA.X.byteLength + BA.I.byteLength });
   };
@@ -1902,6 +1930,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     depthWrite: false, depthTest: false, ...premul,
   }));
   rainMesh.frustumCulled = false; rainMesh.renderOrder = 5.46;
+  rainMesh.visible = false;   // inspection T15: drawn only when wet (dry, it covered the ring to discard every pixel); set in update
   root.add(rainMesh);
   mark('scene');
 
@@ -1936,8 +1965,10 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     const key = `${L.cx.toFixed(1)},${L.cy.toFixed(1)},${L.r.toFixed(1)},${cam.F[0].toFixed(6)},${cam.F[1].toFixed(6)},${cam.F[2].toFixed(6)}`;
     if (key !== placedKey) {
       placedKey = key;
+      /* inspection E9 (the Japan map's, the same here): the names measured in one pass of reads, no style toggled between
+         them (a hidden name is laid out: its size reads as shown) */
+      for (const l of labels) if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
       labels.forEach((l, i) => {
-        if (!l.w) { l.el.style.visibility = 'visible'; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; l.el.style.visibility = 'hidden'; }
         { const ex = l.x - U.uFocus.value.x, ey = l.y - U.uFocus.value.y; project(cam, l.x, l.y, 30 - (ex * ex + ey * ey) * U.uBendK.value, lp); }
         const it = items[i];
         it.x = L.cx + lp[0] * L.r; it.y = L.cy - lp[1] * L.r; it.w = l.w; it.h = l.h;
@@ -1986,10 +2017,13 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       await fillCover(Bd);   // T7 dive: their cover during a dive too (seen from high above their roofs are drawn flat from it)
       await waitQuiet();     // T7 dive: built once the dive has landed (built during it they cost frames of 60 to 90 ms)
       await makeOcc(Bd, true);   // round 4 c2: the openness with the low buildings in it
-      const keep = b => { const v = Bd.vertStart[Bd.ringStart[b]]; return keepLow(Bd.xy[2 * v], Bd.xy[2 * v + 1], camBase, base.lowFar || LOW.far); };
-      addPart(await buildingArrays(THREE, Bd, keep, timing, cams, size), 'b');
+      const keep = b => { const v = Bd.vertStart[Bd.ringStart[b]]; return keepLow(Bd.xy[2 * v], Bd.xy[2 * v + 1], camBase, LOW.far); };
+      const BA = await buildingArrays(THREE, Bd, keep, timing, cams, size);
+      await waitQuiet();   // inspection T5: asked again before its upload and priming (the build ran slices since)
+      parts.b.primedQuiet = quiet();
+      addPart(BA, 'b');
       parts.b.file = Bd.n;
-    } catch (e) { parts.b.state = 'failed'; parts.b.error = String(e).slice(0, 200); }
+    } catch (e) { parts.b.state = 'failed'; parts.b.error = String(e).slice(0, 200); occRelease(occ); }   // T12: no later file needs the grids
   };
   const camBase = makeCamera(base);
 
@@ -2051,15 +2085,16 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   }
   const loadL2 = async () => {
     try {
-      const raw = await l2RawP;
+      let raw = await l2RawP;
+      l2RawP = null;
       await waitQuiet();   // T7 dive: decoded and built once the dive has landed
       l2S.state = 'decoding';
       const tm0 = performance.now(), sl = { maxSlice: 0, slices: 0 };
       let t0 = performance.now();
       const L = await decodeLod2Async(raw, { welded: true, slice: () => Math.min(L2.slice, budgetOf(timing)), pause: async () => { const dt = performance.now() - t0; sl.maxSlice = Math.max(sl.maxSlice, dt); sl.slices++; await yieldTo(timing); t0 = performance.now(); } });
       sl.maxSlice = Math.max(sl.maxSlice, performance.now() - t0);
+      raw = null; l2S.rawHeld = false;   // T12: the decode's views die with L at the end of this function
       l2S.decodeMs = Math.round(performance.now() - tm0); l2S.decodeMaxStep = +sl.maxSlice.toFixed(1); l2S.decodeSlices = sl.slices;
-      if (lod2Debug?.afterB) { while (parts.b.state === 'waiting' || parts.b.state === 'loading') await new Promise(r => setTimeout(r, 50)); }
       l2S.state = 'building';
       const tb0 = performance.now();
       const R = await buildLod2(L, A, timing, cams, size);
@@ -2080,13 +2115,16 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         bytes += ch.P.byteLength + ch.Bi.byteLength + ch.I.byteLength;
       }
       Object.assign(l2S, { buildings: R.stats.buildings, outView: R.stats.outView, small: R.stats.small, triangles: R.stats.triangles, backTris: R.stats.backTris, flipped: R.stats.flipped, eaved: R.stats.eaved, vertices: R.stats.vertices, chunks: R.chunks.length, gpuBytes: bytes, file: { buildings: L.n, triangles: L.nt } });
-      if (prime) for (const m of l2Meshes) await prime(m);   // T7 points: a chunk a frame on the GPU before the swap
+      /* T7 points: a chunk a frame on the GPU before the swap. Inspection T5: quiet is asked again before each chunk (it
+         was asked once, before the decode: a visitor who had left Tokyo since got the priming in the move back out) */
+      if (prime) for (const m of l2Meshes) { await waitQuiet(); l2S.primedQuiet = l2S.primedQuiet !== false && quiet(); await prime(m); }
       l2Hide = R.hide;
       hideBlocks(0); hideBlocks(1);
       l2S.blockHideBytes = (parts.a.vertices || 0) + (parts.b.vertices || 0);
       for (const m of l2Meshes) root.add(m);
       l2Fade = still || U.uFade.value < 0.002 ? 1 : 0;
       l2S.state = 'ready'; l2S.readyMs = Math.round(performance.now() - l2T0);
+      lateDrawn();   // T3
     } catch (e) {
       l2S.state = 'failed'; l2S.error = String(e).slice(0, 200);
       for (const m of l2Meshes) root.remove(m);
@@ -2096,8 +2134,43 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
 
   // ---- per frame
   const setCam = () => { U.uCamPos.value.fromArray(cam.pos); U.uCamF.value.fromArray(cam.F); U.uCamR.value.fromArray(cam.R); U.uCamU.value.fromArray(cam.U); };
-  setCam(); updateRidge();
+  setCam();
   let clock = 0, nightK = 1, drawT = still ? 1e4 : 0, drawing = false, drawn = still, draws = 0;
+  let idle = false, worked = 0;   // inspection T6: the update's early return (idle) and the frames it did its work (tests)
+  /* stage 3: night from the sun's true height at Tokyo (day, dusk and night in between), its direction for the
+     blocks' shading; the globe's yes/no is the fallback. T7: the whole light from one state: the globe's sun, Tokyo's
+     hour (pinned by ?time=, else now), the weather. */
+  /* inspection T8: the light is worked out again only when what it is made of changes: the globe's sun (moved every 30
+     to 60 s), Tokyo's minute (or the pinned hour) and the weather. Between, the uniforms keep their values and nothing
+     is allocated (the light state's colour mixes and the sun's turn had made dozens of arrays a frame). */
+  const lightWas = { x: NaN, y: NaN, z: NaN, hour: NaN, weather: '' };
+  let lightRuns = 0;
+  function applyLight() {
+    const s = globe.sun, live = look.time == null, hour = live ? hourJST(Date.now()) : look.time;
+    const hourKey = live ? Math.floor(hour * 60) : -1 - hour;   // live: the minute; pinned (negative): the hour itself
+    const sunOk = s && Number.isFinite(s.x);
+    const W = lightWas;
+    if (sunOk && s.x === W.x && s.y === W.y && s.z === W.z && hourKey === W.hour && look.weather === W.weather) return;
+    W.x = sunOk ? s.x : NaN; W.y = sunOk ? s.y : NaN; W.z = sunOk ? s.z : NaN; W.hour = hourKey; W.weather = look.weather;
+    lightRuns++;
+    if (sunOk) sunLocal(s, sunV);
+    else { sunV[0] = 0; sunV[1] = 0; sunV[2] = globe.tokyoIsNight() ? -0.5 : 0.5; }
+    U.uSun.value.set(sunV[0], sunV[1], sunV[2]);
+    lightState(sunV, hour, look.weather, LS);
+    U.uSunCol.value.fromArray(LS.sunCol); U.uZen.value.fromArray(LS.zen); U.uMid.value.fromArray(LS.mid); U.uHor.value.fromArray(LS.hor); U.uAmb.value.fromArray(LS.amb);
+    U.uSunSide.value.fromArray(LS.sunside); U.uHaze.value.fromArray(LS.haze); U.uLimb.value.fromArray(LS.limb); U.uCloudLit.value.fromArray(LS.cloudLit);
+    U.uCloud.value = LS.cloud; U.uCloudH.value = LS.cloudH; U.uCloudA.value = LS.cloudA;
+    U.uWin.value.set(LS.win[0], LS.win[1], LS.win[2], LS.lamps);
+    U.uLit.value.set(LS.pools, LS.winVis, 0, 0);
+    U.uSunK.value = LS.sunK; U.uDay.value = LS.day; U.uTwi.value = LS.twi; U.uHazeK.value = LS.hazeK; U.uWet.value = LS.wet;
+    rainMesh.visible = LS.wet > 0;
+    U.uGlitter.value = LS.glitter; U.uOver.value = LS.over; U.uCityGlow.value = LS.cityGlow; U.uTraffic.value = LS.traffic;
+    nightK = LS.dark;
+    U.uNight.value = nightK;
+  }
+  /** T6: what reads the light while the update rests (the dive's first frame asks diveTones before the update runs)
+      gets it as of now, as when the update ran every frame. */
+  const freshLight = () => { if (idle || !LS.amb) applyLight(); };
   const sample = { s: 0, a: 1, dwell: false };
   const stats = {
     lines: TOKYO_LINES.length, trains: 0, cars: 0, towers: LANDMARKS.length, bridges: 0, ships: 0, riverLights: 0, primary: C.stats.primary,
@@ -2113,49 +2186,49 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     fade: () => U.uFade.value,
     setScale() {}, scale: () => 1,
     update(dt) {
-      const fk = dive ? dive.follow : 1;
-      const yaw = follow ? follow.outYaw * FOLLOW_K[0] * fk : 0, pitch = follow ? -follow.outPitch * FOLLOW_K[1] * fk : 0;
-      makeCamera(dive || base, yaw, pitch, cam); setCam(); updateRidge();
-      U.uFocal.value = cam.f;
-      if (dive) U.uFocus.value.set(dive.target[0], dive.target[1]); else U.uFocus.value.set(base.target[0], base.target[1]);
-      U.uBendK.value = dive ? dive.bendK : bendK0;
+      /* the draw-in's, the swap's and the names' timers run as before at every level (a few numbers) */
       const shown = U.uFade.value > 0.002;
       const held = typeof holdDraw === 'function' && holdDraw();
       if (!drawn && !drawing && !held && U.uFade.value > 0.05) { drawing = true; draws++; }
       if (drawing) { drawT += dt; if (drawT >= DRAW_S) { drawing = false; drawn = true; drawT = 1e4; } }
       U.uDraw.value = drawT;
       /* r4 l2: the swap's dissolve, L2.fade seconds once the models are in (at once when unseen or under reduced
-         motion); ?l2fade=<0..1> (debug) holds it for a still */
+         motion) */
       if (l2Meshes.length) {
         l2Fade = still || !shown ? 1 : Math.min(1, l2Fade + dt / L2.fade);
-        U.uL2Fade.value = lod2Debug?.fadePin != null ? lod2Debug.fadePin : l2Fade * l2Fade * (3 - 2 * l2Fade);   // T7 points2: eased in and out
+        U.uL2Fade.value = l2Fade * l2Fade * (3 - 2 * l2Fade);   // T7 points2: eased in and out
       }
-      if (!still && shown) { clock += dt; U.uClock.value = clock; }
-      /* stage 3: night from the sun's true height at Tokyo (day, dusk and night in between), its direction for the
-         blocks' shading; the globe's yes/no is the fallback */
-      if (globe.sun && Number.isFinite(globe.sun.x)) sunLocal(globe.sun, sunV);
-      else { sunV[0] = 0; sunV[1] = 0; sunV[2] = globe.tokyoIsNight() ? -0.5 : 0.5; }
-      U.uSun.value.set(sunV[0], sunV[1], sunV[2]);
-      U.uDipZ.value = horizonDipZ(cam.pos, cam.F, U.uFocus.value, U.uBendK.value);
-      /* T7: the whole light from one state: the globe's sun, Tokyo's hour (pinned by ?time=, else now), the weather */
-      lightState(sunV, look.time ?? hourJST(Date.now()), look.weather, LS);
-      U.uSunCol.value.fromArray(LS.sunCol); U.uZen.value.fromArray(LS.zen); U.uMid.value.fromArray(LS.mid); U.uHor.value.fromArray(LS.hor); U.uAmb.value.fromArray(LS.amb);
-      U.uSunSide.value.fromArray(LS.sunside); U.uHaze.value.fromArray(LS.haze); U.uLimb.value.fromArray(LS.limb); U.uCloudLit.value.fromArray(LS.cloudLit);
-      U.uCloud.value = LS.cloud; U.uCloudH.value = LS.cloudH; U.uCloudA.value = LS.cloudA;
-      U.uWin.value.set(LS.win[0], LS.win[1], LS.win[2], LS.lamps);
-      U.uLit.value.set(LS.pools, LS.winVis, 0, 0);
-      U.uSunK.value = LS.sunK; U.uDay.value = LS.day; U.uTwi.value = LS.twi; U.uHazeK.value = LS.hazeK; U.uWet.value = LS.wet;
-      U.uGlitter.value = LS.glitter; U.uOver.value = LS.over; U.uCityGlow.value = LS.cityGlow; U.uTraffic.value = LS.traffic;
-      nightK = LS.dark;
-      U.uNight.value = nightK;
       if (drawn && !still) labelK = Math.min(1, labelK + dt / 0.6);
+      /* inspection T6: not shown and no dive set, the camera, the horizon, the light and the names are not worked out
+         (they ran every frame at every level once loaded). next.mjs sets the fade (applyDraw) and the dive (the story)
+         before this call, so on the frame the city becomes visible or a dive starts the whole update runs before the
+         draw; the warm-up's unseen draws discard at fade 0, whatever the uniforms. The names are hidden once on the way
+         out; diveTones, light and night bring the light up to date when read while idle (freshLight). */
+      if (!shown && !dive) {
+        if (!idle) { idle = true; placeLabels(); }
+        return;
+      }
+      idle = false; worked++;
+      const fk = dive ? dive.follow : 1;
+      const yaw = follow ? follow.outYaw * FOLLOW_K[0] * fk : 0, pitch = follow ? -follow.outPitch * FOLLOW_K[1] * fk : 0;
+      makeCamera(dive || base, yaw, pitch, cam); setCam();
+      U.uFocal.value = cam.f;
+      if (dive) U.uFocus.value.set(dive.target[0], dive.target[1]); else U.uFocus.value.set(base.target[0], base.target[1]);
+      U.uBendK.value = dive ? dive.bendK : bendK0;
+      if (!still && shown) { clock += dt; U.uClock.value = clock; }
+      applyLight();
+      U.uDipZ.value = horizonDipZ(cam.pos, cam.F, U.uFocus.value, U.uBendK.value);
       placeLabels();
     },
-    finish() { drawing = false; drawn = true; drawT = 1e4; U.uDraw.value = drawT; labelK = 1; },
+    finish() {
+      drawing = false; drawn = true; drawT = 1e4; U.uDraw.value = drawT; labelK = 1;
+      if (l2Meshes.length) { l2Fade = 1; U.uL2Fade.value = 1; }   // T3: the models' swap too
+    },
     /** T7 points: the city's ground as the dive sees it from high above (display rgb, about the ground shader's mean
         over the wards' edge: the flat roofs and the plain under the one light, the night's glow, the rain's darkening,
         the thin haze under the eye), for the Japan map to take on round the city's rim: { land, sea }. */
     diveTones() {
+      freshLight();
       if (!LS.amb) return null;
       const sz = Math.max(sunV[2], 0), sk = LS.sunK, day = LS.day, dq = Math.min(1, Math.max(0, (day - 0.05) / 0.45)), dk = 1 - dq * dq * (3 - 2 * dq);
       const share = 0.5 * (LS.win[0] + LS.win[1]) * LS.lamps;
@@ -2211,10 +2284,10 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     /** What moves: how many of each, the time-lapse, the share of the cars' pool driving now. */
     movers: () => ({ trains: M3.stats.trains, boats: M3.stats.boats, planes: M3.stats.planes, cars: stats.cars, lines: M3.stats.lines, timeK: TIME_K3, traffic: +U.uTraffic.value.toFixed(3), moving: !still && U.uClock.value > 0 }),
     /** The light state as last applied (tokyo-light.mjs): the Sun's height, day/dark, overcast, wet, lamps. */
-    light: () => ({ el: +(LS.el ?? 0).toFixed(2), day: +(LS.day ?? 0).toFixed(3), dark: +(LS.dark ?? 0).toFixed(3), twi: +(LS.twi ?? 0).toFixed(3), over: LS.over ?? 0, wet: LS.wet ?? 0, lamps: +(LS.lamps ?? 0).toFixed(3), win: (LS.win || []).map(v => +v.toFixed(3)), bendK: U.uBendK.value }),
+    light: () => (freshLight(), { el: +(LS.el ?? 0).toFixed(2), day: +(LS.day ?? 0).toFixed(3), dark: +(LS.dark ?? 0).toFixed(3), twi: +(LS.twi ?? 0).toFixed(3), over: LS.over ?? 0, wet: LS.wet ?? 0, lamps: +(LS.lamps ?? 0).toFixed(3), rainMesh: rainMesh.visible, win: (LS.win || []).map(v => +v.toFixed(3)), bendK: U.uBendK.value, updates: worked, runs: lightRuns }),
     labels: () => labels.map(l => ({ name: l.name, shown: l.shown, box: l.shown ? [Math.round(l.box.x), Math.round(l.box.y), Math.round(l.box.w), Math.round(l.box.h)] : null, at: l.shown ? [+l.leader.lx.toFixed(1), +l.leader.y0.toFixed(1), +(l.leader.x1 ?? l.leader.lx).toFixed(1), +l.leader.y1.toFixed(1)] : null })),
     phone: () => phone,
-    night: () => +nightK.toFixed(3),
+    night: () => (freshLight(), +nightK.toFixed(3)),
     /** r4 l2: the detailed models: state (off, fetching, fetched, decoding, building, ready, failed), what was built,
         the times (fetchMs from the ask; decodeMs, buildMs wall clock; their longest single step), the swap's share and
         the GPU bytes (the models' buffers and data texture; blockHideBytes the blocks' hide bytes). */

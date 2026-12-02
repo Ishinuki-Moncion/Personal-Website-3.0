@@ -15,7 +15,7 @@
  *
  * Paths and timetables share one float texture (PATH_N wide, two rows a route: the path's points by distance, then
  * the timetable's place and strength at PATH_N moments over its period), as tokyo.mjs's own trains did. */
-import { layerRuns, cumulative, pointAt, timetable, trainAt, trainPhases, stillPhase, ground, PATH_N } from './tokyo.mjs?v=1';
+import { layerRuns, cumulative, pointAt, timetable, trainAt, trainPhases, stillPhase, ground, PATH_N } from './tokyo.mjs?v=2';
 import { TOKYO_LINES } from './data/tokyo-map.mjs?v=1';
 
 /** The time-lapse: everything moves TIME_K3 times faster than life (tokyo.mjs's old trains ran 30 times). */

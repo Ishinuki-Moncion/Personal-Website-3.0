@@ -6,17 +6,15 @@ window.__SCENE_READY_FIRED = false;
 
 /* The page's layout follows the scene engine through html[data-scene="next"]. That attribute is set by the inline
    script in the page's head, before the stylesheet and the first paint (step L2;
-   tests/unit/scene-switch.test.mjs holds that script to chooseEngine()). Step L1 set it from here, by importing
+   tests/unit/scene-switch.test.mjs). Step L1 set it from here, by importing
    the scene's bootstrap first. That fetched a scene module before the page had painted, on every visit, new
    scene or not: against the rule this file opens with, and tests/browser/boot-isolation.spec.mjs failed on it
    when the whole suite was next run. Nothing of the scene is imported here before the page's own behaviour. */
 
-/* Bumped for every module this branch modified: js/background.js (postFX
-   re-gate + timebase reset), js/boot.js (navigation-anchored cap) and
-   js/app.js (ownership-scoped inert + per-photo lightbox sizing). Without
-   these, a returning visitor keeps the CACHED module and none of the fixes —
-   including the Critical inert lockout — ever reach them. */
-const V = { bg: '8.0', boot: '3.5', cursor: '3.2', fx: '3.9', app: '5.7', probe: '6', next: '14' };
+/* One token a module, bumped whenever that module's bytes change (tests/unit/cache-versions.test.mjs pins each).
+   Without it a returning visitor keeps the CACHED module and none of a release's fixes ever reach them. The older
+   scene's token (`bg`) went with that scene. */
+const V = { boot: '3.5', cursor: '3.3', fx: '4.0', app: '5.8', probe: '7', next: '15' };
 
 /* v3.4b: this is a COORDINATOR, not a serial dependency chain (spec 2026-07-21
    §A3). It shipped as four unguarded sequential `await import()` calls, so a
@@ -37,7 +35,12 @@ async function load(specifier, label) {
 }
 
 /* Essential interactive behavior first, so its handlers exist before the reveal. */
-await load(`./app.js?v=${V.app}`, 'app');
+/* P6 (inspection 2026-11-29): the hero's one-line description is typed in by app.js alone (the <noscript> copy of it
+   does not apply with scripts on), so a failed app.js left it blank: it is set here from the page's own text. */
+if (!(await load(`./app.js?v=${V.app}`, 'app'))) {
+  const sub = document.querySelector('.hero-sub-text');
+  if (sub && !sub.textContent) sub.textContent = sub.dataset.text || '';
+}
 
 /* Mutually independent, so they load concurrently.
    js/cursor.js IS decorative — it draws the HUD reticle and nothing else.
@@ -72,6 +75,11 @@ if (!(await load(`./boot.js?v=${V.boot}`, 'boot'))) {
    standing between the visitor and a permanently blank scrolling page. */
 if (!effectsOk) {
   document.body.classList.add('revealed');
+  /* P7 (inspection 2026-11-29): "after boot:done" holds for an arrival only. A chosen "Reboot sequence" dispatches
+     boot:done from its finish(), about a second after this line, and index.html's handler then strips the class:
+     every section went blank. This listener is registered after index.html's, so it runs after it and puts the
+     class back. */
+  document.addEventListener('boot:done', () => document.body.classList.add('revealed'));
 }
 
 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -105,8 +113,8 @@ try {
    whether the scene fails, or the thing that catches scene failures fails. */
 let status;
 try {
-  const { bootstrapScene } = await import('./scene-bootstrap.mjs?v=2');
-  status = await bootstrapScene({ version: V.bg, probeVersion: V.probe, nextVersion: V.next });
+  const { bootstrapScene } = await import('./scene-bootstrap.mjs?v=3');
+  status = await bootstrapScene({ probeVersion: V.probe, nextVersion: V.next });
 } catch (error) {
   document.getElementById('scene-root')?.replaceChildren();
   document.body.dataset.scene = 'unavailable';

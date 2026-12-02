@@ -158,8 +158,9 @@
    the shipped bytes. Regenerate both together with `npm run fonts:build`. */
 /* Q9 (audit 2.9, the owner's word 2026-11-29): one Japanese family for all Japanese text, Zen Kaku Gothic New at
    400 (body), 500 and 700 (headings). It stands second in the Latin stacks (--font-display, --font-mono below), so
-   it draws every Japanese character on both pages. M PLUS Rounded 1c 400 is retired; the 500 face below is kept
-   only for the older scene's canvas labels (js/background.js, ?scene=live), which name it directly. */
+   it draws every Japanese character on both pages. M PLUS Rounded 1c 400 is retired; the 500 face below was kept
+   only for the older scene's canvas labels, and that scene has been removed: nothing names it now (dropping it is a
+   follow-up, with the fonts). */
 @font-face { font-family: 'Zen Kaku Gothic New'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('../fonts/zen-kaku-gothic-new-400.woff2') format('woff2');
   unicode-range: U+3000-3056, U+3058-3065, U+3067-3091, U+3093-30A3, U+30A5, U+30A8-30AE, U+30B1-30B2, U+30B4, U+30B6-30B8, U+30BA-30BF, U+30C1-30C6, U+30CA, U+30CC-30CF, U+30D1-30D5, U+30D8-30DA, U+30DC-30DF, U+30E1-30E4, U+30E6-30E7, U+30EB-30EC, U+30EE-30F2, U+30F4-30FA, U+30FD-30FF, U+4E00, U+4E0A-4E0B, U+4E26, U+4E2D, U+4E86, U+4E8B, U+4ED5, U+4ED8, U+4EF6, U+4EFB, U+4F1A, U+4F34, U+4F4D, U+4F4F, U+4F7F, U+4F8B, U+4F9D, U+4FA1, U+4FDD, U+4FEE, U+50CD, U+5100, U+5171, U+518D, U+5206-5207, U+521D, U+523B, U+5275, U+529B, U+52D5, U+52D9, U+5316, U+5352, U+5354, U+53B3, U+5408, U+540C, U+5411, U+544A, U+54C1, U+554F, U+570F, U+5728, U+5730, U+578B, U+5831, U+5834, U+58EB, U+5909, U+591A, U+591C, U+5927, U+5931, U+59D4, U+5B66, U+5B88, U+5B9F, U+5BB9, U+5BFE, U+5C0E, U+5C65, U+5E2B, U+5E38, U+5E74, U+5E83, U+5F53, U+5F62, U+5F71, U+5F8C, U+5FC3, U+5FDC, U+6027, U+60F3, U+610F, U+6240, U+624B, U+62C5, U+62E0, U+6307, U+63A2, U+63A5, U+63CF, U+63DB, U+64AE, U+6557, U+6587, U+65B9, U+6642, U+66F8, U+66FF-6700, U+6708-6709, U+671D, U+671F, U+672B, U+6765, U+67FB, U+6821, U+691C, U+696D, U+69CB, U+69D8, U+6A5F, U+6C7A, U+6CBF, U+6E08, U+6E21, U+6F14, U+70B9, U+73FE, U+7403, U+7406, U+751F, U+7528, U+753B, U+7684, U+76E3, U+76F4, U+76F8, U+7814, U+78BA, U+793A, U+7A0B, U+7A76, U+7AEF, U+7B97, U+7BC9, U+7C73, U+7D0D, U+7D42, U+7D99-7D9A, U+7DD2, U+7DE8, U+8077, U+80FD, U+81EA, U+82F1, U+8868, U+8907, U+898B, U+89A7, U+8A00, U+8A08, U+8A17, U+8A2D, U+8A3C, U+8A71, U+8A8D, U+8AC7, U+8B1B, U+8D70, U+8D77, U+8D8A, U+9001, U+904B, U+9053, U+90E8, U+91CD, U+91CF, U+9650, U+9678, U+96C6, U+983C, U+9A13, U+9AD8, U+FF01-FF07, U+FF0A, U+FF0C-FF19, U+FF1B-FF5E, U+FFE0-FFE6; }
@@ -279,8 +280,11 @@ button { font: inherit; color: inherit; background: none; border: none; }
    only need to lock scrolling; content sits underneath and is revealed by the
    boot wipe. Below-the-fold [data-reveal] content DOES sit at opacity 0 until
    app.js's observer lands .seen; if the module chain dies, the body.revealed
-   watchdog override (see "reveal primitives") force-shows it. */
-body[data-booting] { overflow: hidden; }
+   watchdog override (see "reveal primitives") force-shows it.
+   P1 (inspection 2026-11-29): only a chosen "Reboot sequence" shows the boot screen (body.rebooting, index.html
+   #boot-ask), so only it locks the scroll. An arrival used to be locked, with nothing on screen to say why, until
+   app.js, effects.js, cursor.js and boot.js had all loaded (seconds on a slow line). */
+body.rebooting[data-booting] { overflow: hidden; }
 
 /* ============================================================
    Layered scene roots
@@ -319,17 +323,6 @@ body[data-booting] { overflow: hidden; }
 body[data-scene-lost] #scene-root { visibility: hidden; }
 body[data-scene-lost] :is(.scene-labels, .scene-targets, .scene-instrument, .scene-levels, .scene-map-labels, .scene-city-labels) { display: none !important; }   /* (their own rules set display and visibility: this has to win; the last two are the Japan and Tokyo levels' names, which stood over the still when the context went at a level) */
 @media print { .scene-still { display: none !important; } }
-.scene-debug {
-  position: fixed; right: 18px; bottom: 18px; z-index: 220;
-  max-width: min(360px, calc(100vw - 36px)); padding: 10px 12px;
-  border: 1px solid var(--line-2); background: var(--panel-bed);
-  color: var(--cyan); font-family: var(--font-mono); font-size: var(--step--2);
-  letter-spacing: 0.08em; line-height: 1.55; text-transform: uppercase;
-  box-shadow: var(--glow-signal);
-  pointer-events: none; opacity: 0; visibility: hidden;
-}
-.scene-debug.on { opacity: 0.9; visibility: visible; }
-
 .scene-atmosphere {
   position: fixed;
   inset: 0;
@@ -542,12 +535,24 @@ body.menu-open .nav-burger span:nth-child(3) { transform: translateY(-6.5px) rot
   .nav-links, .nav-meta { display: none; }
   .nav-burger { display: flex; }
 }
+/* S12 (audit 2.13): the language button is one line at every width (at 320 px its words wrapped to two and the
+   button stood against the name). Under 360 px the row gives back the room it needs: the button's padding and
+   tracking, the gaps, and the name a size down (12 px, the nav's links' size). */
+.brand .name, .lang-btn { white-space: nowrap; }
+@media (max-width: 359.98px) {
+  .brand { gap: 6px; }
+  .brand .name { font-size: 12px; }
+  .nav-right { gap: 6px; }
+  .lang-btn { padding-inline: 6px; letter-spacing: var(--track-13); }
+}
 
 /* ============================================================
    MOBILE MENU overlay
    ============================================================ */
+/* P10 (inspection 2026-11-29): no backdrop blur under a 0.97 scrim: it cost a full-screen blur of the live canvas
+   every frame for a difference measured below what the eye can see (b4p captures) */
 .mobile-menu { position: fixed; inset: 0; z-index: var(--z-menu); background: var(--scrim);
-  backdrop-filter: blur(10px); display: flex; flex-direction: column;
+  display: flex; flex-direction: column;
   padding: clamp(20px, 6vw, 40px); opacity: 0; visibility: hidden; pointer-events: none;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   transform: translateY(-10px);
@@ -634,8 +639,11 @@ body.menu-open .mm-links a:nth-child(6) { transition-delay: .42s; }
   .seg :is(button, a).on { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
 }
 
+/* P11 (inspection 2026-11-29): full width, scaled from the left on every engine: the scroll timeline below animates
+   the scale, and js/effects.js writes the same scaleX() where timelines are missing (no width, so no layout) */
 .scroll-progress {
-  position: fixed; left: 0; top: 0; height: 2px; width: 0; z-index: 101;
+  position: fixed; left: 0; top: 0; height: 2px; width: 100%; z-index: 101;
+  transform: scaleX(0); transform-origin: 0 50%;
   background: linear-gradient(90deg, var(--amber), var(--cyan)); box-shadow: 0 0 10px var(--cyan);
 }
 
@@ -709,7 +717,13 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
   text-shadow: var(--glow-signal); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .hero-kicker .bar { width: 46px; height: 1px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .hero h1 { min-height: 1.64em; /* v3.6f: two lines at line-height .82, held during the scramble */ font-weight: 200; letter-spacing: -0.035em; line-height: 0.82;
-  font-size: clamp(64px, 13vw, 230px); color: var(--name-cool); text-shadow: var(--bloom-signal); }
+  /* S12: the upper limit was a fixed 230 px, reached at 1769 px wide; above that the Earth kept growing and the name
+     did not (2560 x 1440: 573 px of nothing between them). The limit now follows the screen as the Earth does: 12vw
+     (230 px at 1920), never more than 21.3% of the height (the Earth's radius is 31%, so a wide, short screen does not
+     get a taller name), and never more than 0.3 of the room left of the Earth (66vw less its radius), so a square
+     window keeps the name clear of the ring; never under the old 230 px. Below 1920 x 1080 nothing changes. */
+  font-size: clamp(64px, 13vw, max(230px, min(12vw, 21.3vh, (66vw - min(31vh, 30vw)) * 0.3)));
+  color: var(--name-cool); text-shadow: var(--bloom-signal); }
 .hero h1 .amberline { color: var(--name-warm); text-shadow: var(--bloom-event); }
 .hero h1 .ch { display: inline-block; }
 /* S1 (audit 2.1): the decrypt scrambles in place. The served letters keep the line's box and hand their paint to an
@@ -719,20 +733,57 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .hero h1 .name-scr > span { position: absolute; display: block; text-align: center; white-space: pre;
   -webkit-text-fill-color: currentColor; text-shadow: var(--glow-signal); pointer-events: none; }
 /* occasional RGB-split glitch for drama (driven by JS, gated on reduced-motion) */
-.hero h1.glx { animation: heroGlx .4s linear; }
+.hero h1.glx { animation: heroGlx .4s linear; position: relative; isolation: isolate; }
 @keyframes heroGlx {
-  0%   { transform: none; filter: none; }
-  18%  { transform: translateX(-3px) skewX(-1.2deg);
-         filter: drop-shadow(4px 0 var(--event)) drop-shadow(-4px 0 var(--signal)); }
-  34%  { transform: translateX(3px);
-         filter: drop-shadow(-3px 0 var(--event)) drop-shadow(3px 0 var(--signal)); }
-  50%  { transform: translateX(-2px) skewX(0.6deg); clip-path: inset(8% 0 62% 0); filter: none; }
+  0%   { transform: none; }
+  18%  { transform: translateX(-3px) skewX(-1.2deg); }
+  34%  { transform: translateX(3px); }
+  50%  { transform: translateX(-2px) skewX(0.6deg); clip-path: inset(8% 0 62% 0); }
   52%  { clip-path: inset(0 0 0 0); }
-  68%  { transform: translateX(1px);
-         filter: drop-shadow(2px 0 var(--line-3)); }
-  100% { transform: none; filter: none; }
+  68%  { transform: translateX(1px); }
+  100% { transform: none; }
 }
-@media (prefers-reduced-motion: reduce) { .hero h1.glx { animation: none; } }
+/* P12 (inspection 2026-11-29): the colour split was `filter: drop-shadow()` on the name, re-filtered every frame of
+   the glitch. It is now three copies of the name's silhouette (glyphs and halo, so the same alpha a drop-shadow
+   takes) behind it, built once by js/app.js, moved by transform and faded by opacity only:
+     o  = the first shadow (--event), +4 px then -3 px;
+     c  = the second (--signal, a copy of the name), -4 px then +3 px, then the 68% shadow (--line-3 is --signal at
+          0.46) at +2 px;
+     c0 = the second shadow's copy of the first (their offsets cancel: always 0), whose alpha is the product of the
+          two ramps. */
+.hero h1 .glx-split { position: absolute; inset: 0; z-index: -1; display: none; pointer-events: none; user-select: none; }
+.hero h1.glx .glx-split { display: block; }
+.glx-layer { position: absolute; inset: 0; opacity: 0; color: var(--glx); -webkit-text-fill-color: var(--glx); }
+.glx-layer.o { --glx: var(--event); }
+.glx-layer.c, .glx-layer.c0 { --glx: var(--signal); }
+.glx-line::before { content: attr(data-t);
+  text-shadow: 0 0 30px color-mix(in srgb, var(--glx) 35%, transparent), 0 0 80px color-mix(in srgb, var(--glx) 14%, transparent); }
+.glx-line.warm::before { text-shadow: 0 0 30px color-mix(in srgb, var(--glx) 40%, transparent); }
+.hero h1.glx .glx-layer.o  { animation: heroGlxO .4s linear; }
+.hero h1.glx .glx-layer.c  { animation: heroGlxC .4s linear; }
+.hero h1.glx .glx-layer.c0 { animation: heroGlxC0 .4s linear; }
+@keyframes heroGlxO {
+  0%   { opacity: 0; transform: none; }
+  18%  { opacity: 1; transform: translateX(4px); }
+  34%  { opacity: 1; transform: translateX(-3px); }
+  50%, 100% { opacity: 0; transform: none; }
+}
+@keyframes heroGlxC {
+  0%   { opacity: 0; transform: none; }
+  18%  { opacity: 1; transform: translateX(-4px); }
+  34%  { opacity: 1; transform: translateX(3px); }
+  50%  { opacity: 0; transform: none; }
+  68%  { opacity: 0.46; transform: translateX(2px); }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes heroGlxC0 {
+  0%   { opacity: 0; }
+  9%   { opacity: 0.25; }
+  18%, 34% { opacity: 1; }
+  42%  { opacity: 0.25; }
+  50%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .hero h1.glx, .hero h1.glx .glx-layer { animation: none; } }
 .hero-sub { margin-top: clamp(20px, 3vw, 34px); max-width: 46ch; font-size: clamp(15px, 1.4vw, 19px);
   color: var(--muted); line-height: 1.6; }
 /* v3.6f: reserve the typed line's final height before typing starts. An invisible
@@ -816,6 +867,11 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .about-portrait .ptag { position: absolute; bottom: 10px; left: 12px; font-family: var(--font-mono);
   font-size: var(--step--1); letter-spacing: 0.1em; color: var(--cyan); text-shadow: var(--glow-signal); }
 .stat-row { display: flex; gap: clamp(20px, 4vw, 48px); margin-top: 36px; flex-wrap: wrap; }
+/* S12: in a tablet's two-column About (700 to 1023 px wide) the text column is 360 to 480 px, and the three stats broke
+   two and one; there they stand three across, a label on two lines where it needs them */
+@media (min-width: 700px) and (max-width: 1023.98px) {
+  .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+}
 
 /* P5 — persistent oscilloscope graticule substrate behind data-dense regions
    (reuses the .boot-grid gradient recipe at --graticule, 0.045α — well below the
@@ -835,7 +891,8 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
    value + typographically-demoted unit; the unit never glows. */
 .readout { display: inline-flex; align-items: baseline; }
 .readout-unit { color: var(--muted); font-size: 0.5em; margin-left: 2px; letter-spacing: 0.04em; }
-@media (max-width: 800px) { .about-grid { grid-template-columns: 1fr; } .about-portrait { max-width: 420px; } }
+/* S12: from 700 px (a tablet held upright, 768 and 820) the text stands beside the portrait, as on a desktop */
+@media (max-width: 699.98px) { .about-grid { grid-template-columns: 1fr; } .about-portrait { max-width: 420px; } }
 
 /* ============================================================
    WORK + PROJECTS rows
@@ -897,6 +954,38 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
   .work-grid, .proj-grid { grid-template-columns: 1fr; }
   .proj-grid .proj-idx { display: none; }
 }
+/* s14 (audit 2.5): each case row shows its page's picture, small, between the index and the title (the apartment
+   search has none yet: its slot stays empty, so the titles keep one line). Each row has an id (#case-<slug>), the
+   case page's return target. The picture is decorative here (alt=""): the link's name is the row's title and
+   line. */
+.proj-grid:has(.proj-shot) { grid-template-columns: auto clamp(136px, 13vw, 200px) 7fr 4fr; }
+.proj-shot { display: block; align-self: start; aspect-ratio: 16 / 10; overflow: hidden; margin-top: 6px;
+  background: var(--ink-2); box-shadow: 0 0 0 1px var(--line-2); transition: box-shadow var(--t-base) var(--ease-out); }
+.proj-shot img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.84;
+  transition: opacity var(--t-base) var(--ease-out); }
+.proj-shot--none { background: none; box-shadow: none; }
+.row:hover .proj-shot, .row:focus-visible .proj-shot { box-shadow: 0 0 0 1px var(--line-3), var(--glow-signal); }
+.row:hover .proj-shot img, .row:focus-visible .proj-shot img { opacity: 1; }
+.proj-shot--none, .row:hover .proj-shot--none, .row:focus-visible .proj-shot--none { box-shadow: none; }
+#projects a.row[id] { scroll-margin-top: 88px; }
+/* on a phone the picture stands beside the title; the line and the readouts take the full width under both */
+@media (max-width: 720px) {
+  .proj-grid:has(.proj-shot) { grid-template-columns: 1fr 104px; column-gap: 14px; row-gap: 0; }
+  .proj-grid:has(.proj-shot) > div:not(.proj-end) { display: contents; }
+  .proj-grid:has(.proj-shot) .row-title { grid-column: 1; grid-row: 1; align-self: start; }
+  .proj-grid:has(.proj-shot) > .proj-shot { grid-column: 2; grid-row: 1; margin-top: 4px; }
+  .proj-grid:has(.proj-shot) .row-sub { grid-column: 1 / -1; grid-row: 2; }
+  .proj-grid:has(.proj-shot) > .proj-end { grid-column: 1 / -1; grid-row: 3; margin-top: 10px; }
+  .proj-grid:has(.proj-shot--none) > .proj-shot { display: none; }
+  .proj-grid:has(.proj-shot--none) .row-title { grid-column: 1 / -1; }
+}
+@media print { .proj-shot { display: none; } }
+/* NO cross-document view transition (`@view-transition { navigation: auto }`). It was built for the row's picture
+   to become the case page's, and taken out before release (2026-11-30): in Chromium 149 (the tests' headless shell
+   and the full browser's headless mode, in software and on the GPU) every same-origin navigation from a page that
+   opted in (a row to its case page, the language button) left the page arrived at with no animation frame at all
+   for as long as it was watched (16 s), a "Transition was skipped" page error, and no click taken; with the rule
+   removed the same page gave frames at once. The pages simply change, as before. */
 
 /* ============================================================
    GALLERY
@@ -920,7 +1009,8 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
    (2+3+3+3+2, symmetric bookends). At the 2-col breakpoint it reads as a clean
    full-width closing row. */
 .gallery-grid .shot:last-child { grid-column: span 2; aspect-ratio: 8 / 5; }
-@media (max-width: 880px) { .gallery-grid { grid-template-columns: repeat(2, 1fr); } }
+/* S12: three columns from 700 px (a tablet held upright), as on a desktop */
+@media (max-width: 699.98px) { .gallery-grid { grid-template-columns: repeat(2, 1fr); } }
 /* v3.1 audit fix 1 (CONFIRMED mobile bug): a span-2 tile in the 1-col grid forced an
    implicit ~2px second track that collapsed alternating tiles. Both spanning tiles
    drop to auto/4:5 here so no implicit tracks exist at phone width. These overrides
@@ -978,8 +1068,11 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .shot.lit .media { filter: none; }
 
 /* lightbox */
-.lightbox { position: fixed; inset: 0; z-index: var(--z-lightbox); background: var(--scrim-photo); /* v3.2o: the photograph is the ONLY light event — scrim sinks a notch shy of solid so the blur still reads as glass */
-  backdrop-filter: blur(8px); display: flex; flex-direction: column; opacity: 0; pointer-events: none;
+.lightbox { position: fixed; inset: 0; z-index: var(--z-lightbox); background: var(--scrim-photo); /* v3.2o: the photograph is the ONLY light event — the scrim sinks a notch shy of solid.
+     P10 (inspection 2026-11-29): no backdrop blur under it. Behind a 0.985 scrim the blur changed the picture by at most
+     4 levels of 255 in 18 pixels of 1.3 million (the capture's own noise: 3 levels, 11 pixels), for a full-screen blur
+     of the live canvas on every frame the viewer is open. */
+  display: flex; flex-direction: column; opacity: 0; pointer-events: none;
   visibility: hidden;
   transition: opacity .4s var(--ease-out), visibility 0s linear .4s; }
 .lightbox.open { opacity: 1; pointer-events: auto; visibility: visible;
@@ -1269,7 +1362,7 @@ html[data-motion="paused"] .scroll-cue .track::after { animation-play-state: pau
    work/projects/contact remain a readable dossier.
    ============================================================ */
 @media print {
-  #scene-root, .scene-atmosphere, .scene-debug, .frame-hud, .state-flash,
+  #scene-root, .scene-atmosphere, .frame-hud, .state-flash,
   .cursor, .cursor-dot, .cursor-label, .scroll-progress, .scroll-hud,
   .boot, .mobile-menu, .lightbox, .deck, .deck-open, .nav-burger,
   .lang-btn, .skip-link, .scroll-cue, .typ-caret, .shot .sweep, .signal-tick { display: none !important; }
@@ -1329,9 +1422,8 @@ body.proj-rail .proj-tech { text-align: right; max-width: none; min-width: 30ch;
     animation-range: cover 0% cover 100%;
   }
   .scroll-progress {
-    width: 100%;
-    transform: scaleX(0);   /* static base — under reduced-motion animation:none this leaves an EMPTY bar, never a full one */
-    transform-origin: 0 50%;
+    /* static base (width 100%, scaleX(0), origin left) is the rule above: under reduced-motion animation:none it
+       leaves an EMPTY bar, never a full one */
     animation: v33ProgressGrow 1ms linear both;
     animation-timeline: scroll(root);
   }
@@ -1372,6 +1464,14 @@ body.proj-rail .proj-tech { text-align: right; max-width: none; min-width: 30ch;
   .lb-nav button, .signal-row, .pill, .deck-open, .seg :is(button, a), .switch,
   .scramble-on { cursor: auto; }
 }
+/* P2 (inspection 2026-11-29): every `cursor: none` above held with no condition, so a desktop visitor had NO pointer
+   until js/cursor.js had loaded, and none at all if it failed. The system pointer is now hidden only once the reticle
+   runs: js/cursor.js marks html.cursor-on when it draws it. Until then (and without it) this restores the pointer
+   on every element that hides it; the list is every `cursor: none` in this file. Specificity (html + a class)
+   outranks each of those rules, wherever they stand. */
+html:not(.cursor-on) :is(body, .boot-skip, .nav-burger, .mm-close, .shot, .lb-close, .lb-thumb,
+  .lb-nav button, .signal-row, .pill, .nav-deck, .mm-deck, .deck-open, .seg :is(button, a), .switch,
+  .motion-toggle, .scramble-on) { cursor: auto; }
 
 /* v3.4c — hero actions (spec §B2). Two only, and deliberately quiet: the hero's
    job is still the name and the scene, so these read as instrument controls
@@ -1380,6 +1480,17 @@ body.proj-rail .proj-tech { text-align: right; max-width: none; min-width: 30ch;
 /* S1 (audit 2.12): under 360 px the two buttons wrap and the second one started under the fixed corner button
    (the Control Deck's toggle, which stays where it is): the second line sits at the right instead */
 @media (max-width: 359px) { .hero-cta .cta-ghost { margin-left: auto; } }
+/* S12 (audit 2.13), 320 px wide: the hero is taller than the screen, so its two stacked buttons sit where the fixed
+   pause button is, and at 70 px from the left it covered the start of "Start a conversation" (70-114 x 502-546 against
+   72-292 x 536-580 at 320 x 568). Lower alone it would still meet the first button. Here the pause button takes the
+   corner itself (the gutter, 20 px) and the buttons give it room: they stand 52 px in (its 44 px and 8 of air), one
+   above the other, left-aligned. Wider screens keep the owner's place for it (70 px) and the buttons as they were. */
+@media (max-width: 339.98px) {
+  .motion-toggle { left: calc(20px + env(safe-area-inset-left)); }
+  body:has(.motion-toggle:not([hidden])) .hero-cta { padding-left: 52px; }
+  .hero-cta .cta-ghost { margin-left: 0; }
+  .hero-cta .cta { white-space: nowrap; }
+}
 .cta, .door-btn {
   font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
   text-transform: uppercase; color: var(--void); background: var(--cyan);
@@ -1487,6 +1598,10 @@ article.row .row-meta::before {
   font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-11);
   color: var(--muted); font-variant-numeric: tabular-nums slashed-zero; transition: color .35s;
 }
+/* S12 (audit 2.13): the index and the date never break inside ("[ 01 ]" and "Mar 2025 — Present" each wrapped at
+   320 px); where the line is too short for all three, the LIVE tag goes to a line of its own */
+.row-meta { flex-wrap: wrap; row-gap: 8px; }
+article.row .row-meta::before, .row-date { white-space: nowrap; }
 .row:hover .row-meta::before, .row:hover .proj-idx,
 .row:focus-visible .proj-idx { color: var(--signal-ink); }
 .proj-idx { transition: color .35s; }
@@ -1792,6 +1907,14 @@ html[data-scene="next"] {
   --stage-r-m: max(44px, min(30vw, 50vw - 82px, (100svh - 549px) / 2, 160px));
   --stage-open-m: calc(var(--stage-top-m) + 2 * var(--stage-r-m) + var(--stage-gap-m));
 }
+/* S12, a tablet held upright (layout.mjs isTablet: at least 700 px wide and taller than wide; the owner, "yes, one
+   composition"): the same stacked stage, but the 160 px cap gives way to 22% of the height, so the Earth follows the
+   screen (820 x 1180: 246 px, 768 x 1024: 225 px, 1024 x 1366: 300 px) instead of standing at 320 px across with the
+   right half empty. The other three limits hold. The level buttons keep their place right of the disc, with the
+   desktop's padding (their words no longer pressed to the frame). */
+@media (min-width: 700px) and (orientation: portrait) {
+  html[data-scene="next"] { --stage-r-m: max(44px, min(30vw, 50vw - 82px, (100svh - 549px) / 2, 22svh)); }
+}
 @media (max-width: 699.98px), (orientation: portrait) {
   html[data-scene="next"] { --stage-cx: 50vw; --stage-cy: calc(var(--stage-top-m) + var(--stage-r-m)); --stage-r: var(--stage-r-m); }
   /* the close begins with empty room for the stage; an anchor jump lands at that opening */
@@ -1809,6 +1932,9 @@ html[data-scene="next"] {
   /* the level buttons stand right of the disc (controls.mjs places them), 12 px clear of the ring's glow: their
      words keep the label tracking, the padding gives way (each stays at least 44 px wide) */
   html[data-scene="next"] .scene-levels button { padding-inline: 2px; }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  html[data-scene="next"] .scene-levels button { padding-inline: 10px; }
 }
 
 @media print {

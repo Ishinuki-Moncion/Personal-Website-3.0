@@ -6,42 +6,115 @@
 <title>daikieOS — Personal Website 3.0 — Ishinuki Daikie</title>
 <meta name="description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/" />
-<!-- S1 (audit 2.15): the home page's theme colour, and the language of the page said the way the home pages say it.
-     A case page is English only, so it names itself for en and as the default. -->
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
-<link rel="alternate" hreflang="en" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/" />
-<link rel="alternate" hreflang="x-default" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/" />
 <meta property="og:type" content="article" />
+<meta property="og:site_name" content="daikieOS" />
 <meta property="og:title" content="daikieOS — Personal Website 3.0" />
 <meta property="og:description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
 <meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/" />
-<meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png" />
-<meta property="og:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
+<meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikieos.jpg" />
+<meta property="og:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="daikieOS — Personal Website 3.0" />
 <meta name="twitter:description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
-<meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png" />
-<meta name="twitter:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
+<meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikieos.jpg" />
+<meta name="twitter:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." />
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
-<link rel="stylesheet" href="../../css/site.css?v=3.54" />
-<link rel="stylesheet" href="../../css/case.css?v=5" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<!-- the head picture early: it is the first thing on the page -->
+<link rel="preload" href="../../images/case/daikieos.avif" as="image" type="image/avif" fetchpriority="high" />
+<link rel="stylesheet" href="../../css/site.css?v=3.55" />
+<link rel="stylesheet" href="../../css/case.css?v=6" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/#article",
+  "headline": "daikieOS — Personal Website 3.0",
+  "description": "A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikieos.jpg",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/#work"
+  },
+  "keywords": "JavaScript (ES modules), three.js r187, GLSL, Playwright, Lighthouse"
+}
+</script>
 </head>
-<body class="packet-body">
+<body class="packet-body" data-case="daikieos">
 <a class="skip-link" href="#packet-main">Skip to content</a>
 
-<header class="packet-head">
-  <a class="packet-home" href="../../">← <span>Ishinuki Daikie</span></a>
-  <a class="packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
-  <span class="packet-idx" translate="no">CASE_04</span>
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
 </header>
 
 <main class="packet" id="packet-main">
   <article>
-    <p class="packet-kicker">Engineering case study</p>
-    <h1>daikieOS — Personal Website 3.0</h1>
-    <p class="packet-summary">A portfolio built around a real-time 3D (WebGL) scene, with no build step. If the scene fails, the rest of the site keeps working.</p>
-
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_04</span><span class="packet-kicker-text">Engineering case study</span></p>
+      <h1>daikieOS — Personal Website 3.0</h1>
+      <p class="packet-summary">A portfolio built around a real-time 3D (WebGL) scene, with no build step. If the scene fails, the rest of the site keeps working.</p>
+    </header>
+    <figure class="packet-media packet-shot">
+      <picture>
+        <source type="image/avif" srcset="../../images/case/daikieos.avif" />
+        <img src="../../images/case/daikieos.jpg" width="1600" height="1000" alt="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." decoding="async" fetchpriority="high" />
+      </picture>
+      <figcaption>The home page as it opens: the name, and the live Earth lit as it is over Tokyo at that moment.</figcaption>
+    </figure>
+    <div class="packet-col">
     <dl class="packet-meta">
       <div><dt>Period</dt><dd>2026</dd></div>
       <div><dt>Role</dt><dd>Sole designer and engineer.</dd></div>
@@ -71,22 +144,28 @@
       </ol>
     </nav>
 
-
       <section class="packet-section" id="the-problem">
-        <h2><a class="anchor" href="#the-problem">The problem</a></h2>
+        <h2>The problem</h2>
         <p>A portfolio for a developer and photographer has two jobs that pull against each other. It must prove engineering skill. It must also load fast enough that nobody leaves first.</p>
         <p>The site has no build step. The browser gets the same JavaScript modules that are in the repository, linked by an import map. There is no bundler and no framework. The only outside code is a copy of three.js kept in the repository.</p>
       </section>
 
       <section class="packet-section" id="the-3d-scene-is-optional">
-        <h2><a class="anchor" href="#the-3d-scene-is-optional">The 3D scene is optional</a></h2>
+        <h2>The 3D scene is optional</h2>
         <p>The WebGL scene costs the most and matters the least. So it is an add-on, which web developers call progressive enhancement.</p>
         <p>Navigation, language switching, the gallery, the photo viewer and the contact button all start before the scene and never depend on it.</p>
         <p>Tests enforce this. The browser tests block single files one at a time: three.js, the scene, the scene's own error handler, and the decorative custom cursor. Each time, the page must still appear, scroll and respond to every essential action.</p>
       </section>
+      <figure class="packet-inset">
+        <picture>
+          <source type="image/avif" srcset="../../images/case/daikieos-tokyo.avif" />
+          <img src="../../images/case/daikieos-tokyo.jpg" width="1600" height="1000" alt="The same page after pressing Tokyo: the ring now holds a 3D model of central Tokyo in late-afternoon light, with Shinjuku and Ikebukuro labelled on the skyline and a time-of-day panel beside it." decoding="async" loading="lazy" />
+        </picture>
+        <figcaption>The Tokyo level, pinned to 16:00 with the scene's own time control. Everything in the ring is optional: the page around it works without it.</figcaption>
+      </figure>
 
       <section class="packet-section" id="measuring-what-a-device-can-handle">
-        <h2><a class="anchor" href="#measuring-what-a-device-can-handle">Measuring what a device can handle</a></h2>
+        <h2>Measuring what a device can handle</h2>
         <p>The site picks render quality by measuring the device, never by what the device says it is. Browser names, graphics-chip names and memory hints are all ignored. They describe what a device claims, and the measurement shows what it can do right now.</p>
         <p>A short WebGL2 test runs after the page first appears. It draws a workload like the real scene. Then it reads back one pixel, which makes it wait for the GPU to finish, so the timing measures real work.</p>
         <p>The test pauses between rounds so the page never freezes. Afterwards it frees every buffer, texture and shader it made, whether it succeeded, failed or timed out.</p>
@@ -94,20 +173,20 @@
       </section>
 
       <section class="packet-section" id="a-memory-budget-you-can-compute">
-        <h2><a class="anchor" href="#a-memory-budget-you-can-compute">A memory budget you can compute</a></h2>
+        <h2>A memory budget you can compute</h2>
         <p>Visual effects applied after rendering (postprocessing) are where a phone's GPU runs out of memory. So the site adds up the memory those effects need before it allocates anything.</p>
         <p>It compares that total with a fixed budget. Over budget, the scene renders without the effects. It never allocates and hopes.</p>
         <p>Resizing the window allocates memory too, because every effect buffer is rebuilt at the new size. So the budget is checked again on every resize, with the same fallback.</p>
       </section>
 
       <section class="packet-section" id="when-the-measurement-is-wrong">
-        <h2><a class="anchor" href="#when-the-measurement-is-wrong">When the measurement is wrong</a></h2>
+        <h2>When the measurement is wrong</h2>
         <p>If the frame rate stays low, a watchdog lowers the quality once per visit. It removes the effects, caps the pixel density (the cap survives rotating the phone), switches to plain rendering, and never raises the quality again.</p>
         <p>That needed cleanup the library skips. three.js leaves one internal bloom material out of its own cleanup method, and still does in r187. So the site frees it explicitly, then drops every reference so nothing stays in memory.</p>
       </section>
 
       <section class="packet-section" id="looking-the-same-in-chrome-and-safari">
-        <h2><a class="anchor" href="#looking-the-same-in-chrome-and-safari">Looking the same in Chrome and Safari</a></h2>
+        <h2>Looking the same in Chrome and Safari</h2>
         <p>The scene once looked right in Chrome and washed out in Safari. The cause was how the browser blends the canvas onto the page. The shaders were fine.</p>
         <p>Browsers blend a canvas using premultiplied alpha. Safari's engine (WebKit) clamps each colour to its transparency value, while Chrome passes larger values through.</p>
         <p>A scene of glowing, additive light often produces colour above its own transparency. So Safari on iPhone crushed every glow and every faint raindrop.</p>
@@ -115,7 +194,7 @@
       </section>
 
       <section class="packet-section" id="delivering-fonts-is-its-own-job">
-        <h2><a class="anchor" href="#delivering-fonts-is-its-own-job">Delivering fonts is its own job</a></h2>
+        <h2>Delivering fonts is its own job</h2>
         <p>The two Japanese fonts came from an outside font service, behind a stylesheet that blocked the page. An old note said trimming Japanese fonts to the needed characters was impractical.</p>
         <p>Measuring proved the note wrong. The pages use fewer than 200 different Japanese characters, so each font shrinks to well under 60 KB, about 98% smaller.</p>
         <p>The old setup caused a second problem. Japanese text first appeared in a system font, then jumped when the outside font arrived.</p>
@@ -123,16 +202,44 @@
       </section>
 
       <section class="packet-section" id="what-i-would-do-differently">
-        <h2><a class="anchor" href="#what-i-would-do-differently">What I would do differently</a></h2>
+        <h2>What I would do differently</h2>
         <p>Some checks in this codebase look for specific text in the source code. They stop someone from deleting a safety check by accident. But they fail on correct rewrites, and they look like behaviour tests when they are not. I would keep the two kinds of check apart.</p>
         <p>The repeatable speed test blocked the outside font request so every run matched. That also removed the biggest real-world cost from the measurement. A test that leaves out the biggest real cost measures a site nobody gets. Both modes now run, and the realistic one has to pass.</p>
       </section>
+    </div>
   </article>
 
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../open-web-production/" rel="prev">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/open-web-production-thumb.avif" /><img src="../../images/case/open-web-production-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_03</span><span class="pager-title">Open-Web Campaign Production</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../tokyo-data-globe/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/tokyo-data-globe-thumb.avif" /><img src="../../images/case/tokyo-data-globe-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_05</span><span class="pager-title">Tokyo Data Globe</span></span>
+    </a>
+  </nav>
+
   <p class="packet-foot">
-    <a href="../../#projects">← All case studies</a>
-    <a href="../../#contact">Start a conversation →</a>
+    <a href="../../#case-daikieos" data-home="#case-daikieos">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
   </p>
 </main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — daikieOS</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
 </body>
 </html>

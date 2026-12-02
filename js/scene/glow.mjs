@@ -19,9 +19,8 @@
         brightest channel (the scene's own hue-preserving curve: a hot cyan stays cyan, a hot amber stays amber),
         encoded to sRGB, dithered with interleaved gradient noise (Jimenez 2014; +-0.5/255) and screen-blended like
         the scene's other large layers (it can lift the dark, never push a lit pixel to white).
-   ?sceneDebug=1&glowTone=neutral|aces swaps the roll-off for Khronos PBR Neutral or ACES filmic, for comparing (the
-   two curves are three.js's own, MIT). The comparison is in the track's note: both shift this scene's cyan or amber
-   where the scene's own curve does not.
+   (The ?glowTone= comparison with PBR Neutral and ACES filmic is gone: both shifted this scene's cyan or amber; the
+   scene's own curve is the look.)
 
    Costs: one extra pass over the glowing meshes at a quarter of the pixels, 2 x mips small full-screen passes, and one
    full-screen triangle with one texture read in the frame. No per-frame allocation. */
@@ -29,7 +28,6 @@ import * as THREE from 'three';
 import { GLOW_LOOK, GLOW_PROFILES, glowSizes } from './glow-math.mjs?v=1';
 
 export const GLOW_LAYER = 1;
-const TONES = { own: 0, neutral: 1, aces: 2 };
 
 const TRI_VERT = /* glsl */`
   varying vec2 vUv;
@@ -58,35 +56,15 @@ const UP_FRAG = /* glsl */`
   ${TENT}
   void main(){ gl_FragColor = vec4(tent(tSrc, vUv, uTexel) * uK, 1.0); }`;
 const LAYER_FRAG = /* glsl */`
-  uniform sampler2D tSrc; uniform float uStrength; uniform int uTone; varying vec2 vUv;
+  uniform sampler2D tSrc; uniform float uStrength; varying vec2 vUv;
   vec3 toSRGB(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
   // the scene's own roll-off (globe.mjs tonemap, weather.mjs encode): by the brightest channel, so the hue is kept
   vec3 rollOff(vec3 c){ float m = max(max(c.r, c.g), c.b); return m > 1e-5 ? c * ((1.0 - exp(-m)) / m) : c; }
-  // for comparing only (?glowTone=): three.js r187's NeutralToneMapping and ACESFilmicToneMapping (MIT), exposure 1
-  vec3 neutral(vec3 color){
-    const float start = 0.8 - 0.04, desat = 0.15;
-    float x = min(color.r, min(color.g, color.b));
-    float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
-    color -= offset;
-    float peak = max(color.r, max(color.g, color.b));
-    if (peak < start) return color;
-    float d = 1.0 - start;
-    float newPeak = 1.0 - d * d / (peak + d - start);
-    color *= newPeak / peak;
-    float g = 1.0 - 1.0 / (desat * (peak - newPeak) + 1.0);
-    return mix(color, vec3(newPeak), g);
-  }
-  vec3 rrtOdt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
-  vec3 aces(vec3 color){
-    const mat3 inM = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
-    const mat3 outM = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
-    return clamp(outM * rrtOdt(inM * (color / 0.6)), 0.0, 1.0);
-  }
   // interleaved gradient noise (Jimenez 2014), 0..1
   float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void main(){
     vec3 b = max(texture2D(tSrc, vUv).rgb, 0.0) * uStrength;   // one read: the chain's last step already spread it (render)
-    vec3 c = uTone == 1 ? neutral(b) : (uTone == 2 ? aces(b) : rollOff(b));
+    vec3 c = rollOff(b);
     gl_FragColor = vec4(toSRGB(c) + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
   }`;
 
@@ -96,7 +74,7 @@ export function glowSupported(renderer) {
 }
 /** sources: () => [{ mesh, key, blend: 'add' | 'max' }] (the glowing meshes as they stand now: some arrive late);
     body: the Earth's body mesh (its depth hides the far side). w, h: the canvas in device px. */
-export function createGlow({ renderer, scene, camera, sources, body, profile, w, h, look = GLOW_LOOK, tone = 'own' }) {
+export function createGlow({ renderer, scene, camera, sources, body, profile, w, h, look = GLOW_LOOK }) {
   if (!glowSupported(renderer)) return null;
   const P = GLOW_PROFILES[profile] ?? GLOW_PROFILES.desktop;
   const uGlowPx = { value: 1 / P.scale };
@@ -148,7 +126,7 @@ export function createGlow({ renderer, scene, camera, sources, body, profile, w,
   const pass = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: TRI_VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra });
   const downU = { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } };
   const upU = { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uK: { value: look.spread } };
-  const layerU = { tSrc: { value: null }, uStrength: { value: 0 }, uTone: { value: TONES[tone] ?? 0 } };
+  const layerU = { tSrc: { value: null }, uStrength: { value: 0 } };
   const additive = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
   const downMat = pass(DOWN_FRAG, downU), upMat = pass(UP_FRAG, upU, additive), lastMat = pass(UP_FRAG, upU);   // lastMat: the same tent, written, not added
   const layerMat = pass(LAYER_FRAG, layerU, { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor });
@@ -242,17 +220,33 @@ export function createGlow({ renderer, scene, camera, sources, body, profile, w,
     } catch { /* fail open: the first glow frame compiles what is missing */ } finally { renderer.setRenderTarget(null); }
     ready = true;
   }
+  /** E7 (inspection 2026-11-29): a source that arrives after prepare() (the aurora): twinned now, and its twin's program
+      compiled off the frame against the source's target, as prepare() does for the first ones. */
+  const warmedSet = new WeakSet();
+  async function warm(s) {
+    const twin = twins.get(s.mesh) ?? twinOf(s.mesh, s.key, s.blend, s.geometry ?? null);
+    warmedSet.add(s.mesh);
+    if (typeof renderer.compileAsync !== 'function') return;
+    const pre = new THREE.Scene(), m = new THREE.Mesh(twin.geometry, twin.material);
+    m.frustumCulled = false; pre.add(m);
+    const was = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(targets[0]);
+      const a = renderer.compileAsync(pre, camera);
+      renderer.setRenderTarget(was);
+      await Promise.race([a, new Promise(resolve => setTimeout(resolve, 1500))]);
+    } catch { /* fail open: its first glow frame compiles it */ } finally { renderer.setRenderTarget(was); }
+  }
   return {
-    layer, prepare, render, adopt,
+    layer, prepare, render, adopt, warm,
+    /** E7: whether warm() has run for this source */
+    warmed: mesh => warmedSet.has(mesh),
     resize(cw, ch) { if (Math.round(cw * P.scale) !== sizes[0][0] || Math.round(ch * P.scale) !== sizes[0][1]) build(cw, ch); },
     /** on: drawn at all. k: 0..1, its share (the fade in). */
     set(isOn, k = 1) { on = isOn; strength = Math.max(0, Math.min(1, k)); if (!on) layer.visible = false; },
     /** Draw the source every n-th frame (1: every frame). */
     setEvery(n) { every = Math.max(1, Math.round(n) || 1); },
-    setGain(key, v) { gains[key] = v; for (const t of twins.values()) if (t.userData.glowKey === key) t.material.uniforms.uGlowGain.value = v; },
-    setLook({ strength: s, spread } = {}) { if (Number.isFinite(s)) look = { ...look, strength: s }; if (Number.isFinite(spread)) look = { ...look, spread }; },
-    setTone(name) { if (name in TONES) layerU.uTone.value = TONES[name]; },
     dispose() { for (const t of targets) t.dispose(); for (const { twin } of pairs) { twin.parent?.remove(twin); twin.material.dispose(); } bodyTwin.parent?.remove(bodyTwin); scene.remove(layer); },
-    debug: () => ({ on, ready, every, order: layer.renderOrder, k: +strength.toFixed(3), strength: look.strength, spread: look.spread, tone: Object.keys(TONES)[layerU.uTone.value], scale: P.scale, sizes: sizes.map(s => s.join('x')), sources: pairs.map(p => p.twin.userData.glowKey), instances: pairs.map(p => p.twin.geometry.instanceCount ?? null), calls, drawn: layer.visible }),
+    debug: () => ({ on, ready, every, order: layer.renderOrder, k: +strength.toFixed(3), strength: look.strength, spread: look.spread, tone: 'own', scale: P.scale, sizes: sizes.map(s => s.join('x')), sources: pairs.map(p => p.twin.userData.glowKey), instances: pairs.map(p => p.twin.geometry.instanceCount ?? null), calls, drawn: layer.visible }),
   };
 }

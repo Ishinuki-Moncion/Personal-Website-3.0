@@ -6,12 +6,11 @@
 <title>Open-Web Campaign Production — Ishinuki Daikie</title>
 <meta name="description" content="Technical Producer at SeenThis Japan in Tokyo. I build and convert ad creative into display ads for the open web: more than 300 campaigns and mockups so far." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/" />
-<!-- S1 (audit 2.15): the home page's theme colour, and the language of the page said the way the home pages say it.
-     A case page is English only, so it names itself for en and as the default. -->
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
-<link rel="alternate" hreflang="en" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/" />
-<link rel="alternate" hreflang="x-default" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/" />
 <meta property="og:type" content="article" />
+<meta property="og:site_name" content="daikieOS" />
 <meta property="og:title" content="Open-Web Campaign Production" />
 <meta property="og:description" content="Technical Producer at SeenThis Japan in Tokyo. I build and convert ad creative into display ads for the open web: more than 300 campaigns and mockups so far." />
 <meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/" />
@@ -24,24 +23,121 @@
 <meta name="twitter:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
-<link rel="stylesheet" href="../../css/site.css?v=3.54" />
-<link rel="stylesheet" href="../../css/case.css?v=5" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<link rel="stylesheet" href="../../css/site.css?v=3.55" />
+<link rel="stylesheet" href="../../css/case.css?v=6" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/#article",
+  "headline": "Open-Web Campaign Production",
+  "description": "Technical Producer at SeenThis Japan in Tokyo. I build and convert ad creative into display ads for the open web: more than 300 campaigns and mockups so far.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/#work"
+  },
+  "keywords": "HTML, CSS, JavaScript, Premiere, Photoshop"
+}
+</script>
 </head>
-<body class="packet-body">
+<body class="packet-body" data-case="open-web-production">
 <a class="skip-link" href="#packet-main">Skip to content</a>
 
-<header class="packet-head">
-  <a class="packet-home" href="../../">← <span>Ishinuki Daikie</span></a>
-  <a class="packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
-  <span class="packet-idx" translate="no">CASE_03</span>
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
 </header>
 
 <main class="packet" id="packet-main">
   <article>
-    <p class="packet-kicker">Practice case study — SeenThis Japan, Tokyo</p>
-    <h1>Open-Web Campaign Production</h1>
-    <p class="packet-summary">I build and convert ad creative into display ads for the open web, in HTML, CSS and JavaScript.</p>
-
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_03</span><span class="packet-kicker-text">Practice case study — SeenThis Japan, Tokyo</span></p>
+      <h1>Open-Web Campaign Production</h1>
+      <p class="packet-summary">I build and convert ad creative into display ads for the open web, in HTML, CSS and JavaScript.</p>
+    </header>
+    <div class="packet-media packet-ads">
+      <div class="own-ads" id="own-ads" role="group" aria-labelledby="own-ads-title">
+        <p class="own-ads-label" id="own-ads-title">Live ads, made for this site</p>
+        <div class="own-ads-grid">
+          <figure class="adt adt--wide" data-ad="carousel">
+            <div class="adt-view"><iframe class="adt-frame" src="../../ads/carousel/" width="970" height="250" loading="lazy" title="970 by 250 carousel ad: AI tools for ad production, ads for the open web, photography" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
+            <figcaption class="adt-cap">
+              <span class="adt-size">970×250</span><span class="adt-fmt">Carousel</span><span class="adt-own">Own work</span>
+              <span class="adt-state" data-state="paused"><span class="adt-on">Running</span><span class="adt-off">Paused</span></span>
+              <button class="adt-replay" type="button" hidden aria-label="Replay the 970 by 250 carousel ad"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.6v3.2H9.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+            </figcaption>
+          </figure>
+          <figure class="adt adt--side" data-ad="hotspot">
+            <div class="adt-view"><iframe class="adt-frame" src="../../ads/hotspot/" width="300" height="600" loading="lazy" title="300 by 600 hotspot ad: Night-Shift Studio" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
+            <figcaption class="adt-cap">
+              <span class="adt-size">300×600</span><span class="adt-fmt">Hotspot</span><span class="adt-own">Own work</span>
+              <span class="adt-state" data-state="paused"><span class="adt-on">Running</span><span class="adt-off">Paused</span></span>
+              <button class="adt-replay" type="button" hidden aria-label="Replay the 300 by 600 hotspot ad"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.6v3.2H9.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+            </figcaption>
+          </figure>
+          <figure class="adt adt--side" data-ad="pointer">
+            <div class="adt-view"><iframe class="adt-frame" src="../../ads/pointer/" width="300" height="250" loading="lazy" title="300 by 250 ad: Ishinuki Daikie, Technical Producer in Tokyo" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
+            <figcaption class="adt-cap">
+              <span class="adt-size">300×250</span><span class="adt-fmt">Pointer</span><span class="adt-own">Own work</span>
+              <span class="adt-state" data-state="paused"><span class="adt-on">Running</span><span class="adt-off">Paused</span></span>
+              <button class="adt-replay" type="button" hidden aria-label="Replay the 300 by 250 pointer ad"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.6v3.2H9.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="packet-media-cap">Three ads I made for this site, running here as they run on the home page: the same formats, weight budgets and HTML, CSS and JavaScript as the client work this page describes, which is not mine to show. Each starts paused and runs only while it is on screen.</p>
+    </div>
+    <div class="packet-col">
     <dl class="packet-meta">
       <div><dt>Period</dt><dd>March 2025 — present</dd></div>
       <div><dt>Role</dt><dd>Technical Producer, SeenThis Japan — Tokyo.</dd></div>
@@ -64,32 +160,70 @@
       </ol>
     </nav>
 
-
       <section class="packet-section" id="the-work">
-        <h2><a class="anchor" href="#the-work">The work</a></h2>
+        <h2>The work</h2>
         <p>Ad creative arrives as design files and video. It has to leave as display ads that run on the open web: real HTML, CSS and JavaScript.</p>
         <p>Each ad must fit a strict file-size budget. It must also work across many placements and devices it was never designed for.</p>
         <p>Since March 2025 I have taken more than 300 campaigns and mockups through that process, from first build to launch.</p>
       </section>
 
       <section class="packet-section" id="what-the-limits-teach">
-        <h2><a class="anchor" href="#what-the-limits-teach">What the limits teach</a></h2>
+        <h2>What the limits teach</h2>
         <p>Display ads are an honest test of performance. The size budget is small and fixed, the ad runs on someone else's page, and no visitor will wait for it. Every kilobyte has to earn its place.</p>
         <p>Working inside that budget at volume taught me to measure what a page actually sends. It also taught me that delivering files is its own job, separate from design.</p>
       </section>
 
       <section class="packet-section" id="volume-changes-the-problem">
-        <h2><a class="anchor" href="#volume-changes-the-problem">Volume changes the problem</a></h2>
+        <h2>Volume changes the problem</h2>
         <p>With one campaign, the interesting question is the creative. With a hundred, it is the process.</p>
         <p>Some work is truly different each time. Some is the same every time. And some only looks the same until it fails.</p>
         <p>That pressure pushed me to build tools for the repetitive parts. A production pipeline should make the correct result the easy one, so quality does not depend on care at every step.</p>
       </section>
+    </div>
   </article>
 
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../production-kit/" rel="prev">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/production-kit-thumb.avif" /><img src="../../images/case/production-kit-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_02</span><span class="pager-title">Production Kit</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../daikieos/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/daikieos-thumb.avif" /><img src="../../images/case/daikieos-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_04</span><span class="pager-title">daikieOS</span></span>
+    </a>
+  </nav>
+
   <p class="packet-foot">
-    <a href="../../#projects">← All case studies</a>
-    <a href="../../#contact">Start a conversation →</a>
+    <a href="../../#case-open-web-production" data-home="#case-open-web-production">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
   </p>
 </main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — daikieOS</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
+<script>
+/* An own ad's section link (data-go) asks the page that holds it to move to that section; this page has none of
+   them, so it opens the home page there (js/own-ads.mjs ignores a section it cannot find). */
+window.addEventListener('message', function (e) {
+  var d = e.data, frames = document.querySelectorAll('#own-ads iframe'), ours = false;
+  if (!d || d.ns !== 'own-ad' || d.type !== 'go' || ['#projects', '#work', '#gallery', '#contact'].indexOf(d.to) < 0) return;
+  for (var i = 0; i < frames.length; i++) if (frames[i].contentWindow === e.source) ours = true;
+  if (ours) location.href = (document.documentElement.getAttribute('data-from') === 'ja' ? '../../ja/' : '../../') + d.to;
+});
+</script>
+<script type="module" src="../../js/own-ads.mjs?v=2"></script>
 </body>
 </html>

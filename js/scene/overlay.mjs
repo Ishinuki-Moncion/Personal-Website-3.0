@@ -52,8 +52,16 @@ export function createOverlay({ targets, onHover = () => {} }) {
       button.dataset.sceneTarget = t.key;
       group.appendChild(button);
     }
-    return { t, label, l1, l2, button, leader, hover: false, focus: false, pin: 0, flash: 0, shown: false, x: NaN, y: NaN, lk: '', text: '' };
+    return { t, label, l1, l2, button, leader, hover: false, focus: false, pin: 0, flash: 0, shown: false, x: NaN, y: NaN, lk: '', text: '', w: -1, h: -1 };
   });
+  /* C11 (inspection 2026-11-29): a shown label's size was read (offsetWidth, offsetHeight) every frame, which can force a
+     layout inside the frame. It is read once and kept until its text changes, a font lands, or the viewport changes
+     size (the label's type size is fluid). */
+  let sizeReads = 0;
+  const forgetSizes = () => { for (const s of state) s.w = -1; };
+  addEventListener('resize', forgetSizes, { passive: true });
+  document.fonts?.addEventListener?.('loadingdone', forgetSizes);
+  document.fonts?.ready?.then(forgetSizes);
   const byKey = Object.fromEntries(state.map(s => [s.t.key, s]));
 
   /** The buttons' names (and the labels' text): at mount and whenever a target's wording changes. */
@@ -62,7 +70,7 @@ export function createOverlay({ targets, onHover = () => {} }) {
       const lines = s.t.lines();
       const text = lines.join('\n');
       if (text !== s.text) {
-        s.text = text;
+        s.text = text; s.w = -1;
         s.l1.textContent = lines[0]; s.l2.textContent = lines[1] || '';
         s.l2.style.color = s.t.tone?.() === 'event' ? 'var(--event-ink)' : 'var(--signal-ink)';
       }
@@ -84,7 +92,12 @@ export function createOverlay({ targets, onHover = () => {} }) {
     s.label.style.outline = s.focus ? '2px solid var(--signal)' : 'none';
     s.label.style.outlineOffset = '2px';
     if (!show) return;
-    const w = s.label.offsetWidth, h = s.label.offsetHeight;
+    let w = s.w, h = s.h;
+    if (w < 0) {
+      sizeReads++;
+      w = s.label.offsetWidth; h = s.label.offsetHeight;
+      if (w > 0) { s.w = w; s.h = h; }   // kept; a label not laid out (the lost context hides them) is read again next time
+    }
     let x, y;
     if (s.t.place) {
       const q = s.t.place(w, h);
@@ -183,6 +196,8 @@ export function createOverlay({ targets, onHover = () => {} }) {
     update, flash, names, root, group,
     /** The live target under a screen point (css px), or null: the globe's controls leave those taps to the labels. */
     hitTest: (x, y) => hit(x, y)?.t.key ?? null,
-    debug: () => Object.fromEntries(state.map(s => [s.t.key, { shown: s.shown, focus: s.focus, hover: s.hover, text: s.text.split('\n') }])),
+    debug: () => Object.fromEntries(state.map(s => [s.t.key, { shown: s.shown, focus: s.focus, hover: s.hover, text: s.text.split('\n'), size: [s.w, s.h] }])),
+    /** C11: how many times a label's size has been read from the page (debug) */
+    sizeReads: () => sizeReads,
   };
 }

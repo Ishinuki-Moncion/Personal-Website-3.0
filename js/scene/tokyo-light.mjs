@@ -67,9 +67,9 @@ export function parseLook(query, date = new Date()) {
 const CLOUD_DUSK = K([[-14, '#9a8088'], [-9, '#7a7088'], [-6, '#4a4f72'], [-3, '#9a6e86'], [0, '#ff9a72'], [3, '#ffb27a'], [8, '#ffdcae'], [16, '#fff1d8'], [30, '#fbf8f1']]);
 const CLOUD_DAWN = K([[-14, '#9a8088'], [-9, '#7a708a'], [-6, '#565578'], [-3, '#c07a96'], [0, '#ffa08a'], [3, '#ffbc94'], [8, '#ffe0b8'], [16, '#fff2dc'], [30, '#fbf8f1']]);
 const CLOUD_A = K([[-14, 0.75], [-6, 0.55], [-2, 0.78], [4, 0.85], [20, 0.80]]);
-/** The designed bend's radius (metres) by name; 0 = flat. The level's is BEND (the owner's pick, 2026-11-29); the
-    others stay for ?sceneDebug=1&bend= and for the Japan level's animation of the one uniform later. */
-export const BENDS = { strong: 9000, gentle: 40000, none: 0 };   // round 2: gentle 26 -> 40 km (the least bend that still reads as curved)
+/** The designed bend's radius (metres) by name; 0 = flat. The level's is BEND (the owner's pick, 2026-11-29); none
+    stays for ?sceneDebug=1&bend=none (the flat comparison the tests measure against). */
+export const BENDS = { gentle: 40000, none: 0 };   // round 2: gentle 26 -> 40 km (the least bend that still reads as curved)
 export const BEND = 'gentle';
 
 /* ---- the clear sky by the sun's elevation (degrees). Dawn and dusk differ in their colours. */

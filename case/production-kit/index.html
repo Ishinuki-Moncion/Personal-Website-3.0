@@ -6,12 +6,11 @@
 <title>Production Kit — House Rules for an AI — Ishinuki Daikie</title>
 <meta name="description" content="How a team's production rules became a kit that an AI can follow and code can check. One test decided how much of it the AI needs to read." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/" />
-<!-- S1 (audit 2.15): the home page's theme colour, and the language of the page said the way the home pages say it.
-     A case page is English only, so it names itself for en and as the default. -->
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
-<link rel="alternate" hreflang="en" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/" />
-<link rel="alternate" hreflang="x-default" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/" />
 <meta property="og:type" content="article" />
+<meta property="og:site_name" content="daikieOS" />
 <meta property="og:title" content="Production Kit — House Rules for an AI" />
 <meta property="og:description" content="How a team's production rules became a kit that an AI can follow and code can check. One test decided how much of it the AI needs to read." />
 <meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/" />
@@ -24,51 +23,90 @@
 <meta name="twitter:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
-<link rel="stylesheet" href="../../css/site.css?v=3.54" />
-<link rel="stylesheet" href="../../css/case.css?v=5" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<link rel="stylesheet" href="../../css/site.css?v=3.55" />
+<link rel="stylesheet" href="../../css/case.css?v=6" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/#article",
+  "headline": "Production Kit — House Rules for an AI",
+  "description": "How a team's production rules became a kit that an AI can follow and code can check. One test decided how much of it the AI needs to read.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/#work"
+  },
+  "keywords": "Agent Skills, Claude Code, Python, Markdown"
+}
+</script>
 </head>
-<body class="packet-body">
+<body class="packet-body" data-case="production-kit">
 <a class="skip-link" href="#packet-main">Skip to content</a>
 
-<header class="packet-head">
-  <a class="packet-home" href="../../">← <span>Ishinuki Daikie</span></a>
-  <a class="packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
-  <span class="packet-idx" translate="no">CASE_02</span>
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
 </header>
 
 <main class="packet" id="packet-main">
   <article>
-    <p class="packet-kicker">Practice case study — SeenThis Japan, Tokyo</p>
-    <h1>Production Kit — House Rules for an AI</h1>
-    <p class="packet-summary">The team's production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it.</p>
-
-    <dl class="packet-meta">
-      <div><dt>Period</dt><dd>2026</dd></div>
-      <div><dt>Role</dt><dd>I maintain the kit (2026). I designed and specified the changes described here, and built them with Claude Code.</dd></div>
-      <div><dt>Stack</dt><dd>Agent Skills · Claude Code · Python · Markdown</dd></div>
-    </dl>
-
-    <p class="packet-links">
-          <a class="packet-link" href="../night-shift-studio/">Related: Night-Shift Studio: the pipeline that runs on it →</a>
-        </p>
-
-    <aside class="packet-evidence">
-      <h2>Evidence boundary</h2>
-      <p>The kit belongs to SeenThis AB and its source is private. So this page describes how the kit works. It quotes no rules, names no client, brand, campaign or colleague, and claims no figures.</p>
-    </aside>
-
-    <nav class="packet-contents" aria-label="Sections">
-      <h2>Contents</h2>
-      <ol>
-            <li><a href="#why-an-ai-needs-the-rules-written-down">Why an AI needs the rules written down</a></li>
-            <li><a href="#what-the-kit-holds">What the kit holds</a></li>
-            <li><a href="#code-checks-what-code-can-check">Code checks what code can check</a></li>
-            <li><a href="#a-test-before-building-on-something-new">A test before building on something new</a></li>
-            <li><a href="#keeping-up-with-a-fast-changing-tool">Keeping up with a fast-changing tool</a></li>
-            <li><a href="#how-it-fits-with-night-shift-studio">How it fits with Night-Shift Studio</a></li>
-      </ol>
-    </nav>
-    <figure class="packet-figure">
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_02</span><span class="packet-kicker-text">Practice case study — SeenThis Japan, Tokyo</span></p>
+      <h1>Production Kit — House Rules for an AI</h1>
+      <p class="packet-summary">The team's production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it.</p>
+    </header>
+    <figure class="packet-media packet-diagram">
+      <div class="packet-diagram-art">
       <svg class="dg" viewBox="0 0 400 492" role="img" aria-labelledby="dg-title dg-desc">
       <title id="dg-title">How Night-Shift Studio and the production kit work together</title>
       <desc id="dg-desc">An ad order arrives in the evening. Night-Shift Studio searches past work in the team's records and the team's Creative Gallery, builds creative directions that follow the production kit's rules, and checks every build with the kit's automatic gate. By morning there is a board of checked directions and a list of anything it could not verify.</desc>
@@ -100,29 +138,57 @@
       <text class="dg-t" x="200" y="447" text-anchor="middle">Morning: a board of checked directions</text>
       <text class="dg-m" x="200" y="467" text-anchor="middle">and a list of anything it could not verify</text>
     </svg>
+      </div>
       <figcaption>How the two tools fit. The production kit holds the rules, and Night-Shift Studio follows them overnight. Each Night-Shift release is paired with a kit release.</figcaption>
     </figure>
+    <div class="packet-col">
+    <dl class="packet-meta">
+      <div><dt>Period</dt><dd>2026</dd></div>
+      <div><dt>Role</dt><dd>I maintain the kit (2026). I designed and specified the changes described here, and built them with Claude Code.</dd></div>
+      <div><dt>Stack</dt><dd>Agent Skills · Claude Code · Python · Markdown</dd></div>
+    </dl>
+
+    <p class="packet-links">
+          <a class="packet-link" href="../night-shift-studio/">Related: Night-Shift Studio, the pipeline that runs on it →</a>
+        </p>
+
+    <aside class="packet-evidence">
+      <h2>Evidence boundary</h2>
+      <p>The kit belongs to SeenThis AB and its source is private. So this page describes how the kit works. It quotes no rules, names no client, brand, campaign or colleague, and claims no figures.</p>
+    </aside>
+
+    <nav class="packet-contents" aria-label="Sections">
+      <h2>Contents</h2>
+      <ol>
+            <li><a href="#why-an-ai-needs-the-rules-written-down">Why an AI needs the rules written down</a></li>
+            <li><a href="#what-the-kit-holds">What the kit holds</a></li>
+            <li><a href="#code-checks-what-code-can-check">Code checks what code can check</a></li>
+            <li><a href="#a-test-before-building-on-something-new">A test before building on something new</a></li>
+            <li><a href="#keeping-up-with-a-fast-changing-tool">Keeping up with a fast-changing tool</a></li>
+            <li><a href="#how-it-fits-with-night-shift-studio">How it fits with Night-Shift Studio</a></li>
+      </ol>
+    </nav>
 
       <section class="packet-section" id="why-an-ai-needs-the-rules-written-down">
-        <h2><a class="anchor" href="#why-an-ai-needs-the-rules-written-down">Why an AI needs the rules written down</a></h2>
+        <h2>Why an AI needs the rules written down</h2>
         <p>Every production team has rules that live in people's heads. What the ad platform rejects. How a click must be wired. What a format needs before it can ship. A new colleague learns them over months.</p>
         <p>An AI starts from nothing every time you open a new conversation with it. So the rules have to be written down, for a reader that follows them literally and cannot ask what you meant.</p>
       </section>
 
       <section class="packet-section" id="what-the-kit-holds">
-        <h2><a class="anchor" href="#what-the-kit-holds">What the kit holds</a></h2>
+        <h2>What the kit holds</h2>
         <p>The kit is a set of documents that an AI agent loads when a task needs them. An agent is an AI that uses tools to carry out a task step by step. It holds the hard rules, one page per ad format with starter code, the design values, a quality checklist and the delivery rules.</p>
         <p>Every rule has a stable ID. Other tools cite the ID instead of copying the words, and a test fails when a cited rule no longer exists. A rule copied into three places becomes three rules that drift apart.</p>
       </section>
 
       <section class="packet-section" id="code-checks-what-code-can-check">
-        <h2><a class="anchor" href="#code-checks-what-code-can-check">Code checks what code can check</a></h2>
+        <h2>Code checks what code can check</h2>
         <p>Some rules can be checked by code, so they are. A gate, which is an automatic check, reads a finished build and passes or blocks it. The other rules stay as written guidance.</p>
         <p>Keeping the two apart keeps the gate honest, because it only claims what it actually tests. It also keeps the written rules short enough to read.</p>
       </section>
 
       <section class="packet-section" id="a-test-before-building-on-something-new">
-        <h2><a class="anchor" href="#a-test-before-building-on-something-new">A test before building on something new</a></h2>
+        <h2>A test before building on something new</h2>
         <p>The company's ad editor gained an AI connector: a way for an AI to build ads directly inside the editor. The obvious move was to load the whole kit into every session that used it. I tested that idea first.</p>
         <p>Fresh AI sessions built the same orders. They differed in one thing only: what they had beside the connector. That was nothing, one page of rules, a trimmed kit, or the full kit. I timed and scored every run.</p>
         <p>The result changed the plan. With the connector alone, the AI repeated the same faults every time. One page of rules fixed most of them at almost no extra cost. The full kit did not make a better first draft. It added proof: a checked build and a record.</p>
@@ -130,22 +196,50 @@
       </section>
 
       <section class="packet-section" id="keeping-up-with-a-fast-changing-tool">
-        <h2><a class="anchor" href="#keeping-up-with-a-fast-changing-tool">Keeping up with a fast-changing tool</a></h2>
+        <h2>Keeping up with a fast-changing tool</h2>
         <p>The connector changed its document format several times in one week. A written description of it would have gone stale before anyone noticed.</p>
         <p>So the kit keeps a dated record of how the connector works. Before it builds, an AI session compares that record with the live connector. If they disagree, the session says so instead of building on old information.</p>
       </section>
 
       <section class="packet-section" id="how-it-fits-with-night-shift-studio">
-        <h2><a class="anchor" href="#how-it-fits-with-night-shift-studio">How it fits with Night-Shift Studio</a></h2>
+        <h2>How it fits with Night-Shift Studio</h2>
         <p>The kit is one half of a system. It holds the rules. Night-Shift Studio is the overnight pipeline that follows them, and the team's daytime tools read the same kit.</p>
         <p>Each Night-Shift release is paired with a kit release. A rule changes in one place, and every tool picks up the change in a planned release.</p>
       </section>
+    </div>
   </article>
 
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../night-shift-studio/" rel="prev">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/night-shift-studio-thumb.avif" /><img src="../../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_01</span><span class="pager-title">Night-Shift Studio</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../open-web-production/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/open-web-production-thumb.avif" /><img src="../../images/case/open-web-production-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_03</span><span class="pager-title">Open-Web Campaign Production</span></span>
+    </a>
+  </nav>
+
   <p class="packet-foot">
-    <a href="../../#projects">← All case studies</a>
-    <a href="../../#contact">Start a conversation →</a>
+    <a href="../../#case-production-kit" data-home="#case-production-kit">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
   </p>
 </main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — daikieOS</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
 </body>
 </html>

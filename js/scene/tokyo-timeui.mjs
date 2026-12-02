@@ -15,7 +15,7 @@
  * Words: English, or Japanese on the Japanese page (document.documentElement.lang 'ja'). The Japanese labels are not
  * in the page's subset font (its guard reads index.html and ja/index.html only), so on that page the control's words
  * are drawn in the system's Japanese face (JA_FONT); its clock keeps the mono face. */
-import { sunElevationJST } from './tokyo-light.mjs?v=1';
+import { sunElevationJST } from './tokyo-light.mjs?v=2';
 
 /** Every visible or spoken string, by the page's language (the Japanese: short labels, for a native read). */
 export const WORDS = {
@@ -122,7 +122,9 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
     // Escape in the open panel (or on its button) closes it and gives the focus back; the level stays
     root.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); setOpen(false, true); } });
   }
-  const out = el('output', { htmlFor: 't7-time-range' });
+  /* T14 (inspection 2026-11-29): an <output> is a polite live region, and LIVE rewrites it on a 10 s tick: a screen
+     reader announced the time every minute. The slider's aria-valuetext already says it when asked. */
+  const out = el('output', { htmlFor: 't7-time-range', ariaLive: 'off' });
   const phaseEl = el('span');
   const read = el('div', { className: 't7-read' }, [out, phaseEl]);
   const liveB = el('button', { type: 'button', text: T.live, ariaLabel: T.liveLong, ariaPressed: 'false' });
@@ -161,16 +163,30 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
   }
   /* why.time: the visitor chose a time (a mark, the slider or LIVE), not only the weather (next.mjs lets an explicit
      ?sun= go then) */
-  function commit(why = {}) { render(); writeURL(); onChange({ ...state }, why); }
-  function setTime(h) { state.time = h == null ? null : ((h % 24) + 24) % 24; commit({ time: true }); }
-  range.addEventListener('input', () => setTime(Number(range.value) / 60));
+  /* T11 (inspection 2026-11-29): a drag of the slider fires `input` at every five-minute step (up to 288 a drag), and
+     Safari refuses history.replaceState past 100 calls in 30 s (the catch hid it: a shared link could carry an earlier
+     time). The slider's steps write the address once it is let go (`change`), or a short while after the last step;
+     everything else writes it at once. */
+  const URL_WAIT_MS = 400;
+  let urlTimer = 0;
+  const flushURL = () => { if (urlTimer) { clearTimeout(urlTimer); urlTimer = 0; writeURL(); } };
+  function commit(why = {}, { later = false } = {}) {
+    render();
+    if (later) { clearTimeout(urlTimer); urlTimer = setTimeout(flushURL, URL_WAIT_MS); } else { clearTimeout(urlTimer); urlTimer = 0; writeURL(); }
+    onChange({ ...state }, why);
+  }
+  function setTime(h, opts) { state.time = h == null ? null : ((h % 24) + 24) % 24; commit({ time: true }, opts); }
+  range.addEventListener('input', () => setTime(Number(range.value) / 60, { later: true }));
+  range.addEventListener('change', flushURL);
   liveB.addEventListener('click', () => setTime(null));
   render();
 
+  /* T1 (inspection 2026-11-29): the layout handed in each frame is the globe's own object, changed in place; keeping it
+     compared it with itself, so the control never followed the ring after a rotate or a resize. A copy is kept. */
   let lastLayout = null, shown = false, liveTick = 0;
   function place(L = lastLayout) {
     if (!L) return;
-    lastLayout = L;
+    lastLayout = { cx: L.cx, cy: L.cy, r: L.r };
     const { cx, cy, r } = L;
     if (phone) {
       const lv = document.querySelector('.scene-levels'), b = lv && lv.style.visibility !== 'hidden' ? lv.getBoundingClientRect() : null;

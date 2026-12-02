@@ -1,4 +1,4 @@
-import { RICH_THRESHOLD_MS } from './quality-policy.mjs?v=5';
+import { RICH_THRESHOLD_MS } from './quality-policy.mjs?v=6';
 
 const CACHE_KEY = 'v34.tierProbe';
 const FRAMES = 10;
