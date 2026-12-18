@@ -194,6 +194,69 @@
 /* The improved column is the point of the table; let it carry the signal. */
 .packet-metrics td:last-child { color: var(--cyan); }
 
+/* ---------- films and galleries (2026-12-17, the local AI studio) ----------
+   The head film is a vertical Short: a phone's width at most, beside its caption on a wide screen (as the diagram).
+   A gallery takes the band, like an inset picture; each tile is a picture or a film with a short caption. On a phone
+   the tiles stack, except the strip (a character turnaround), which stays one row. */
+.packet-video-head { display: grid; gap: 20px 56px; align-items: end; }
+.packet-video-head video { width: 100%; max-width: 360px; margin-inline: auto; }
+.packet-video-head figcaption { margin: 0 auto; }
+@media (min-width: 900px) {
+  .packet-video-head { grid-template-columns: minmax(0, 360px) minmax(0, 22rem); justify-content: center; }
+  .packet-video-head figcaption { margin: 0 0 8px; padding-left: 20px; border-left: 1px solid var(--line-2); }
+}
+.packet-video-head video, .packet-tile video, .packet-tile img {
+  display: block; width: 100%; height: auto; background: var(--ink-2);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.packet-gallery {
+  width: min(var(--band), calc(100vw - 2 * var(--pad)));
+  margin: clamp(24px, 4vw, 40px) 0 clamp(32px, 5vw, 48px) 50%; translate: -50% 0;
+  display: grid; gap: 24px 16px; align-items: start;
+}
+.packet-gallery--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.packet-gallery--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.packet-gallery--strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 8px; align-items: end; }   /* the feet on one line */
+.packet-gallery--narrow { width: min(48rem, calc(100vw - 2 * var(--pad))); }
+.packet-tile picture { display: block; }
+.packet-tile figcaption, .packet-gallery-cap {
+  margin-top: 10px; font-size: 0.875rem; line-height: 1.55; color: var(--text-2); text-wrap: pretty;
+}
+.packet-gallery-cap { grid-column: 1 / -1; margin-top: 0; max-width: var(--read); }
+@media (max-width: 640px) {
+  .packet-gallery--two, .packet-gallery--three { grid-template-columns: minmax(0, 1fr); }
+  .packet-gallery--two.packet-gallery--keep { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
+  .packet-gallery--strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* a workflow's node graph (the local AI studio): the band's width, the graph's own dark ground; select to open full size */
+.packet-graph { width: min(var(--band), calc(100vw - 2 * var(--pad))); margin: clamp(24px, 4vw, 40px) 0 clamp(32px, 5vw, 48px) 50%; translate: -50% 0; }
+.packet-graph-view { display: block; background: var(--void); box-shadow: 0 0 0 1px var(--line-2); transition: box-shadow var(--t-fast); }
+.packet-graph-view:hover, .packet-graph-view:focus-visible { box-shadow: 0 0 0 1px var(--line-3); }
+.packet-graph-view img { display: block; width: 100%; height: auto; }
+.packet-graph figcaption { margin-top: 10px; max-width: var(--read); font-size: 0.875rem; line-height: 1.55; color: var(--text-2); }
+
+/* the originals to download: the proof that survives a web copy */
+.packet-downloads { list-style: none; margin: 8px 0 20px; border-top: 1px solid var(--line-2); }
+.packet-downloads li { padding: 12px 0; border-bottom: 1px solid var(--line-2); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.packet-downloads a { color: var(--signal-ink); border-bottom: 1px solid var(--line-3); transition: color var(--t-fast), border-color var(--t-fast); }
+.packet-downloads a:hover, .packet-downloads a:focus-visible { color: var(--signal-hot); border-color: var(--signal); }
+.packet-downloads-size { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-3); }
+
+/* ---------- claims and the facts behind them (2026-12-17) ----------
+   The Daikie.Work case's "built for every visitor" list: the claim, then the fact from the code and the tests that
+   hold it. Stacked on a phone; the claim beside its fact from 720 px. */
+.packet-facts { margin: 8px 0 20px; border-top: 1px solid var(--line-2); }
+.packet-facts > div { padding: 16px 0; border-bottom: 1px solid var(--line-2); }
+.packet-facts dt { font-size: var(--step-0); line-height: 1.4; color: var(--fg); margin-bottom: 6px; }
+.packet-facts dd { font-size: 0.9375rem; line-height: 1.65; color: var(--text-1); text-wrap: pretty; }
+.packet-facts-test { display: block; margin-top: 8px; font-size: 0.8125rem; line-height: 1.6; color: var(--text-3); }
+.packet-facts code { font-family: var(--font-mono); font-size: 0.95em; color: var(--text-2); overflow-wrap: anywhere; }
+@media (min-width: 720px) {
+  .packet-facts > div { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: 24px; }
+  .packet-facts dt { margin-bottom: 0; }
+}
+
 /* ---------- next and previous ---------- */
 .packet-pager {
   max-width: var(--band); margin: clamp(56px, 8vw, 96px) auto 0;
@@ -257,6 +320,13 @@
   .packet-evidence p, .packet-meta dt, .packet-contents a, .packet-media figcaption, .packet-inset figcaption { color: var(--print-ink-2); }
   .packet-link::after, .packet-links a::after { content: " (" attr(href) ")"; font-size: 0.8em; color: var(--print-ink-3); }
   .packet-metrics td:last-child { color: var(--print-ink); font-weight: 600; }
+  .packet-facts dt, .packet-facts dd { color: var(--print-ink); }
+  .packet-facts-test, .packet-facts code { color: var(--print-ink-2); }
+  .packet-tile figcaption, .packet-gallery-cap, .packet-downloads-size { color: var(--print-ink-2); }
+  .packet-downloads a { color: var(--print-ink); }
+  .packet-downloads a::after { content: " (" attr(href) ")"; font-size: 0.8em; color: var(--print-ink-3); }
+  .packet-gallery, .packet-graph { width: auto; margin-left: 0; translate: none; }
+  .packet-video-head video, .packet-tile video { display: none; }
   .packet-section, .packet-media, .packet-inset { break-inside: avoid; }
   .packet-shot img, .packet-inset img { box-shadow: none; }
   .packet-inset { width: auto; margin-left: 0; translate: none; }
@@ -293,7 +363,7 @@
 .packet-link:active { background: var(--ink-3); box-shadow: none; }
 .packet-lang:active, .packet-foot a:active { color: var(--signal-ink); }
 @media (pointer: coarse) {
-  .packet-link, .packet-contents a {
+  .packet-link, .packet-contents a, .packet-downloads a {
     min-height: 44px; display: inline-flex; align-items: center; touch-action: manipulation; }
   .packet-contents ol { gap: 0; }
   .packet-head .nav-link { min-width: 44px; justify-content: center; }

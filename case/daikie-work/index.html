@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Daikie.Work — Personal Website 3.0 — Ishinuki Daikie</title>
+<meta name="description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
+<link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/" />
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
+<meta name="theme-color" content="#05060a" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Daikie.Work" />
+<meta property="og:title" content="Daikie.Work — Personal Website 3.0" />
+<meta property="og:description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
+<meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/" />
+<meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikie-work.jpg" />
+<meta property="og:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Daikie.Work — Personal Website 3.0" />
+<meta name="twitter:description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
+<meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikie-work.jpg" />
+<meta name="twitter:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." />
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<!-- the head picture early: it is the first thing on the page -->
+<link rel="preload" href="../../images/case/daikie-work.avif" as="image" type="image/avif" fetchpriority="high" />
+<link rel="stylesheet" href="../../css/site.css?v=3.56" />
+<link rel="stylesheet" href="../../css/case.css?v=7" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/#article",
+  "headline": "Daikie.Work — Personal Website 3.0",
+  "description": "A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikie-work.jpg",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/#work"
+  },
+  "keywords": "JavaScript (ES modules), three.js r187, GLSL, Playwright, Lighthouse"
+}
+</script>
+</head>
+<body class="packet-body" data-case="daikie-work">
+<a class="skip-link" href="#packet-main">Skip to content</a>
+
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
+</header>
+
+<main class="packet" id="packet-main">
+  <article>
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_05</span><span class="packet-kicker-text">Engineering case study</span></p>
+      <h1>Daikie.Work — Personal Website 3.0</h1>
+      <p class="packet-summary">A portfolio built around a real-time 3D (WebGL) scene, with no build step. If the scene fails, the rest of the site keeps working.</p>
+    </header>
+    <figure class="packet-media packet-shot">
+      <picture>
+        <source type="image/avif" srcset="../../images/case/daikie-work.avif" />
+        <img src="../../images/case/daikie-work.jpg" width="1600" height="1000" alt="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." decoding="async" fetchpriority="high" />
+      </picture>
+      <figcaption>The home page as it opens: the name, and the live Earth lit as it is over Tokyo at that moment.</figcaption>
+    </figure>
+    <div class="packet-col">
+    <dl class="packet-meta">
+      <div><dt>Period</dt><dd>2026</dd></div>
+      <div><dt>Role</dt><dd>I designed and specified it, and built it with Claude Code.</dd></div>
+      <div><dt>Stack</dt><dd>JavaScript (ES modules) · three.js r187 · GLSL · Playwright · Lighthouse</dd></div>
+    </dl>
+
+    <p class="packet-links">
+          <a class="packet-link" href="https://github.com/Ishinuki-Moncion/Personal-Website-3.0" rel="noopener" target="_blank">Repository ↗</a>
+        </p>
+
+    <aside class="packet-evidence">
+      <h2>Evidence boundary</h2>
+      <p>The code that runs is public: the repository linked here holds the site exactly as it is published. The tests and the design records that explain each decision are in the site's source repository, which is private.</p>
+    </aside>
+
+    <nav class="packet-contents" aria-label="Sections">
+      <h2>Contents</h2>
+      <ol>
+            <li><a href="#the-problem">The problem</a></li>
+            <li><a href="#built-for-every-visitor">Built for every visitor</a></li>
+            <li><a href="#the-3d-scene-is-optional">The 3D scene is optional</a></li>
+            <li><a href="#measuring-what-a-device-can-handle">Measuring what a device can handle</a></li>
+            <li><a href="#a-fixed-pixel-budget">A fixed pixel budget</a></li>
+            <li><a href="#when-the-measurement-is-wrong">When the measurement is wrong</a></li>
+            <li><a href="#looking-the-same-in-chrome-and-safari">Looking the same in Chrome and Safari</a></li>
+            <li><a href="#delivering-fonts-is-its-own-job">Delivering fonts is its own job</a></li>
+            <li><a href="#what-i-would-do-differently">What I would do differently</a></li>
+      </ol>
+    </nav>
+
+      <section class="packet-section" id="the-problem">
+        <h2>The problem</h2>
+        <p>A portfolio for a developer and photographer has two jobs that pull against each other. It must prove engineering skill. It must also load fast enough that nobody leaves first.</p>
+        <p>The site has no build step. The browser gets the same JavaScript modules that are in the repository, linked by an import map. There is no bundler and no framework. The only outside code is a copy of three.js kept in the repository.</p>
+      </section>
+
+      <section class="packet-section" id="built-for-every-visitor">
+        <h2>Built for every visitor</h2>
+        <p>My resume makes these claims about this site. Here is each one, with what the code does and the browser tests that check it, by their file names. The tests live in the site's source repository; the public repository holds the site as it is published.</p>
+        <dl class="packet-facts">
+          <div>
+            <dt>English and Japanese</dt>
+            <dd>Every English string on the home page has its Japanese version beside it, in the same file. A script writes the Japanese page from that file, so the two pages cannot drift apart.<span class="packet-facts-test">Tested in <code>locale-discovery</code>, <code>ja-line-breaks</code></span></dd>
+          </div>
+          <div>
+            <dt>A live 3D globe, on Tokyo time</dt>
+            <dd>The Earth is lit by the sun where it really is at the moment of the visit, so Tokyo is in daylight or in darkness as it is now. Tokyo's label carries the clock in Japan time.<span class="packet-facts-test">Tested in <code>scene-sky</code>, <code>scene-earth</code></span></dd>
+          </div>
+          <div>
+            <dt>Real weather</dt>
+            <dd>The Earth carries the world's real cloud cover, drawn as thin contour lines. A scheduled job is set to fetch a new cloud map every three hours. A map older than nine hours is hidden, never shown as today's. At the Tokyo level the visitor picks the weather: clear, cloud or rain. The rain in the opening view is part of the scene's look, not a forecast.<span class="packet-facts-test">Tested in <code>scene-clouds</code>, <code>scene-tokyo-control</code></span></dd>
+          </div>
+          <div>
+            <dt>Closer views of Japan and a 3D Tokyo</dt>
+            <dd>Three buttons beside the globe, Earth, Japan and Tokyo, move the view between levels. Tokyo is a 3D model of the city's buildings from Japan's national PLATEAU data, with a control for the time of day.<span class="packet-facts-test">Tested in <code>scene-japan</code>, <code>scene-tokyo</code>, <code>scene-journey</code></span></dd>
+          </div>
+          <div>
+            <dt>Quality adapts to each device</dt>
+            <dd>A short graphics test measures what the device can do, and the page picks a level from that: full quality on a desktop, a richer level on a phone that passes the test, a light level, or a reduced one. While the scene runs, a speed governor watches the frame rate. It lowers the quality one step at a time when frames drop, and raises it again when there is room. A device still too slow at the lowest step opens at the light level next time in that tab.<span class="packet-facts-test">Tested in <code>tier-probe</code>, <code>mobile-rich</code>, <code>scene-governor</code></span></dd>
+          </div>
+          <div>
+            <dt>Motion can be paused</dt>
+            <dd>A Pause animations button in the bottom-left corner stops the 3D scene and every looping animation on the page, the three live ads included. The keyboard reaches it, and the choice holds for the tab.<span class="packet-facts-test">Tested in <code>scene-pause</code></span></dd>
+          </div>
+          <div>
+            <dt>Or reduced</dt>
+            <dd>If the visitor's system asks for reduced motion, the graphics test never runs, the scene holds still, and the pause button starts pressed. Pressing it is the visitor's own choice to play.<span class="packet-facts-test">Tested in <code>scene-pause</code>, <code>smoke</code></span></dd>
+          </div>
+          <div>
+            <dt>It works by keyboard</dt>
+            <dd>Tab follows the reading order through the menu and the opening sections, and every stop shows the same visible focus ring. The level buttons take the keyboard, and the arrow keys turn the Earth. Escape closes the photo viewer, and closes the menu and the control deck with focus back on the button that opened them.<span class="packet-facts-test">Tested in <code>keyboard-walk</code>, <code>scene-journey</code>, <code>gallery-lightbox</code>, <code>nav-overlays</code></span></dd>
+          </div>
+          <div>
+            <dt>It works without the 3D scene</dt>
+            <dd>The scene is an add-on. The tests block its files one at a time, and the menu, the gallery, the photo viewer and the contact links must still work. With JavaScript turned off, the page still reads from top to bottom.<span class="packet-facts-test">Tested in <code>progressive-enhancement</code>, <code>boot-isolation</code>, <code>locale-discovery</code></span></dd>
+          </div>
+        </dl>
+        <p>On 17 December 2026 the browser tests (Playwright) number 423, in 48 files, each written to run in Chromium and in WebKit, the engine behind Safari.</p>
+      </section>
+
+      <section class="packet-section" id="the-3d-scene-is-optional">
+        <h2>The 3D scene is optional</h2>
+        <p>The WebGL scene costs the most and matters the least. So it is an add-on, which web developers call progressive enhancement.</p>
+        <p>Navigation, language switching, the gallery, the photo viewer and the contact button all start before the scene and never depend on it.</p>
+        <p>Tests enforce this. The browser tests block single files one at a time: three.js, the scene, the scene's own error handler, and the decorative custom cursor. Each time, the page must still appear, scroll and respond to every essential action.</p>
+      </section>
+      <figure class="packet-inset">
+        <picture>
+          <source type="image/avif" srcset="../../images/case/daikie-work-tokyo.avif" />
+          <img src="../../images/case/daikie-work-tokyo.jpg" width="1600" height="1000" alt="The same page after pressing Tokyo: the ring now holds a 3D model of central Tokyo in late-afternoon light, with Shinjuku and Ikebukuro labelled on the skyline and a time-of-day panel beside it." decoding="async" loading="lazy" />
+        </picture>
+        <figcaption>The Tokyo level, pinned to 16:00 with the scene's own time control. Everything in the ring is optional: the page around it works without it.</figcaption>
+      </figure>
+
+      <section class="packet-section" id="measuring-what-a-device-can-handle">
+        <h2>Measuring what a device can handle</h2>
+        <p>The site picks render quality by measuring the device, never by what the device says it is. Browser names, graphics-chip names and memory hints are all ignored. They describe what a device claims, and the measurement shows what it can do right now.</p>
+        <p>A short WebGL2 test runs after the page first appears. It draws a workload like the real scene. Then it reads back one pixel, which makes it wait for the GPU to finish, so the timing measures real work.</p>
+        <p>The test pauses between rounds so the page never freezes. Afterwards it frees every buffer, texture and shader it made, whether it succeeded, failed or timed out.</p>
+        <p>Reduced-motion settings win over all of this. With reduced motion on, the test never runs.</p>
+      </section>
+
+      <section class="packet-section" id="a-fixed-pixel-budget">
+        <h2>A fixed pixel budget</h2>
+        <p>The most expensive thing the scene does is shade pixels. So it starts inside a fixed budget: 3.2 million drawn pixels a frame.</p>
+        <p>Each level also caps the pixel density: 2 drawn pixels for each screen pixel on a desktop, 1.5 on a phone, 1 at the light level. A window too large for the budget is drawn at a lower density, not at a higher cost.</p>
+        <p>The glow is drawn into buffers of its own. A window drag resizes the canvas every frame, but the glow's buffers are freed and made again at the new size only when the drag ends.</p>
+      </section>
+
+      <section class="packet-section" id="when-the-measurement-is-wrong">
+        <h2>When the measurement is wrong</h2>
+        <p>The first measurement can be wrong, and a device can slow down while the page is open. So a speed governor watches the frames the device really draws.</p>
+        <p>When they stay under 50 a second for two and a half seconds, it takes one thing away, in a fixed order: the resolution, the glow, the density of the Earth's points, the clouds, and the rain. It gives a step back only after ten good seconds. After two reversals it stays at the lower level for good, so the picture does not keep changing.</p>
+        <p>A device still too slow at the last step opens at the light level next time in that tab. A desktop that runs smoothly earns one step the other way: its own pixel density, up to 2, for a sharper picture, given back as soon as frames drop. Under reduced motion the governor never runs: one still frame has no frame rate.</p>
+      </section>
+
+      <section class="packet-section" id="looking-the-same-in-chrome-and-safari">
+        <h2>Looking the same in Chrome and Safari</h2>
+        <p>The scene once looked right in Chrome and washed out in Safari. The cause was how the browser blends the canvas onto the page. The shaders were fine.</p>
+        <p>Browsers blend a canvas using premultiplied alpha. Safari's engine (WebKit) clamps each colour to its transparency value, while Chrome passes larger values through.</p>
+        <p>A scene of glowing, additive light often produces colour above its own transparency. So Safari on iPhone crushed every glow and every faint raindrop.</p>
+        <p>The fix was to clear the canvas at full opacity, in linear colour space. Then every pixel is valid, and both browsers show identical results.</p>
+      </section>
+
+      <section class="packet-section" id="delivering-fonts-is-its-own-job">
+        <h2>Delivering fonts is its own job</h2>
+        <p>The two Japanese fonts came from an outside font service, behind a stylesheet that blocked the page. An old note said trimming Japanese fonts to the needed characters was impractical.</p>
+        <p>Measuring proved the note wrong. The pages use fewer than 200 different Japanese characters, so each font shrinks to well under 60 KB, about 98% smaller.</p>
+        <p>The old setup caused a second problem. Japanese text first appeared in a system font, then jumped when the outside font arrived.</p>
+        <p>Hosting the trimmed fonts on the site fixed both problems. The type design stayed the same, and the last outside server left the page.</p>
+      </section>
+
+      <section class="packet-section" id="what-i-would-do-differently">
+        <h2>What I would do differently</h2>
+        <p>Some checks in this codebase look for specific text in the source code. They stop someone from deleting a safety check by accident. But they fail on correct rewrites, and they look like behaviour tests when they are not. I would keep the two kinds of check apart.</p>
+        <p>The repeatable speed test blocked the outside font request so every run matched. That also removed the biggest real-world cost from the measurement. A test that leaves out the biggest real cost measures a site nobody gets. Both modes now run, and the realistic one has to pass.</p>
+      </section>
+    </div>
+  </article>
+
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../open-web-production/" rel="prev">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/open-web-production-thumb.avif" /><img src="../../images/case/open-web-production-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_04</span><span class="pager-title">Open-Web Campaign Production</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../tokyo-data-globe/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/tokyo-data-globe-thumb.avif" /><img src="../../images/case/tokyo-data-globe-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_06</span><span class="pager-title">Tokyo Data Globe</span></span>
+    </a>
+  </nav>
+
+  <p class="packet-foot">
+    <a href="../../#case-daikie-work" data-home="#case-daikie-work">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
+  </p>
+</main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
+</body>
+</html>

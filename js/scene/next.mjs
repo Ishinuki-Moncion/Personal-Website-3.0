@@ -1406,7 +1406,8 @@ export function mountScene({ probe = null } = {}) {
   /** The section in view, by effects.js's own rule (it only reports changes, and it may have run before the scene). */
   function sectionInView() {
     let active = 'home';
-    for (const id of Object.keys(SECTIONS)) {
+    /* in their order on the page, not the table's (2026-12-18: the order changed; the last section above the line wins) */
+    for (const id of [...document.querySelectorAll('section[id]')].map(e => e.id).filter(i => i in SECTIONS)) {
       const s = id !== 'home' && document.getElementById(id);
       if (s && s.getBoundingClientRect().top <= innerHeight * 0.4) active = id;
     }

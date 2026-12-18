@@ -272,7 +272,9 @@
      links still work and open at the top. */
   try { localStorage.removeItem('daikie-lang'); } catch (e) {}  // the retired preference, cleared once
   const langLinks = $$('a[data-lang-to]');
-  const LANG_SECTIONS = ['about', 'work', 'gallery', 'projects', 'contact'];
+  /* the sections in their order on the page (2026-12-18: the order changed, and a fixed list in the old order made the
+     last section above the line win: reading About read as Projects) */
+  const LANG_SECTIONS = [...document.querySelectorAll('section[id]')].map(s => s.id).filter(id => ['about', 'work', 'gallery', 'projects', 'contact'].includes(id));
   let langPlace = null;
   function readingSection() {
     if (scrollY < 80) return 'home';

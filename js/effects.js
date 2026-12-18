@@ -126,7 +126,8 @@
   /* ---- nav + progress + section HUD + parallax ---- */
   const nav = document.querySelector('.nav');
   const progress = document.querySelector('.scroll-progress');
-  const sections = ['about', 'work', 'gallery', 'projects', 'contact'];
+  /* in their order on the page (2026-12-18: a fixed list in the old order lit the wrong nav link once the order changed) */
+  const sections = [...document.querySelectorAll('section[id]')].map(s => s.id).filter(id => ['about', 'work', 'gallery', 'projects', 'contact'].includes(id));
   const hudLinks = {}, navLinks = {};
   document.querySelectorAll('.scroll-hud a').forEach(a => { hudLinks[a.getAttribute('data-sec')] = a; });
   document.querySelectorAll('.nav-link[data-sec]').forEach(a => { navLinks[a.getAttribute('data-sec')] = a; });

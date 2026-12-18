@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 1740 1360" width="1392" height="1088" role="img" aria-labelledby="t">
+<title id="t">The workflow that made the lip-sync: LongCat-Video-Avatar, a picture and a voice line in, a film out</title>
+<style>.t{font:600 17px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:#e9edf2}.s{font:14px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:#b8c0c9}.v{font:13px Menlo,ui-monospace,monospace;fill:#9aa3ad}.k{font:13px Menlo,ui-monospace,monospace;fill:#6f7882}</style>
+<rect x="40" y="40" width="1740.265234375" height="1360" fill="#0d1015"/>
+<text x="64" y="74" class="k">The workflow that made the lip-sync: LongCat-Video-Avatar, a picture and a voice line in, a film out</text>
+<path d="M370 364 C430 364 425 176 485 176" fill="none" stroke="#ffd500" stroke-width="3" opacity="0.85"/>
+<path d="M385 1286 C445 1286 425 506 485 506" fill="none" stroke="#9aa3ad" stroke-width="3" opacity="0.85"/>
+<path d="M383 1020 C443 1020 425 530 485 530" fill="none" stroke="#4db6ac" stroke-width="3" opacity="0.85"/>
+<path d="M384 176 C654 176 714 176 985 176" fill="none" stroke="#b39ddb" stroke-width="3" opacity="0.85"/>
+<path d="M885 176 C945 176 925 200 985 200" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M370 600 C647 600 708 224 985 224" fill="none" stroke="#ff6e6e" stroke-width="3" opacity="0.85"/>
+<path d="M723 506 C841 506 867 248 985 248" fill="none" stroke="#9aa3ad" stroke-width="3" opacity="0.85"/>
+<path d="M383 1020 C654 1020 714 272 985 272" fill="none" stroke="#4db6ac" stroke-width="3" opacity="0.85"/>
+<path d="M383 788 C654 788 714 296 985 296" fill="none" stroke="#64b5f6" stroke-width="3" opacity="0.85"/>
+<path d="M1350 176 C1410 176 1390 176 1450 176" fill="none" stroke="#90caf9" stroke-width="3" opacity="0.85"/>
+<rect x="100" y="130" width="283.745703125" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 138 a8 8 0 0 1 8 -8 h267.745703125 a8 8 0 0 1 8 8 v26 h-283.745703125 z" fill="#2c313b"/>
+<text x="114" y="153" class="t">LongCatAvatarModelLoader</text>
+<circle cx="383.745703125" cy="176" r="5" fill="#b39ddb"/><text x="371.745703125" y="181" class="s" text-anchor="end">MODEL</text>
+<rect x="110" y="196" width="263.745703125" height="20" rx="4" fill="#191c22"/><text x="118" y="211" class="k">unet_name</text><text x="365.745703125" y="211" class="v" text-anchor="end">longcat-video-avatar…</text>
+<rect x="100" y="318" width="270" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 326 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="341" class="t">CLIPLoader</text>
+<circle cx="370" cy="364" r="5" fill="#ffd500"/><text x="358" y="369" class="s" text-anchor="end">CLIP</text>
+<rect x="110" y="384" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="399" class="k">clip_name</text><text x="352" y="399" class="v" text-anchor="end">umt5_xxl_fp8_e4m3f…</text>
+<rect x="110" y="408" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="423" class="k">type</text><text x="352" y="423" class="v" text-anchor="end">wan</text>
+<rect x="110" y="432" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="447" class="k">device</text><text x="352" y="447" class="v" text-anchor="end">default</text>
+<rect x="484.966796875" y="130" width="400" height="200" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M484.966796875 138 a8 8 0 0 1 8 -8 h384 a8 8 0 0 1 8 8 v26 h-400 z" fill="#2c313b"/>
+<text x="498.966796875" y="153" class="t">Prompt</text>
+<circle cx="484.966796875" cy="176" r="5" fill="#ffd500"/><text x="496.966796875" y="181" class="s">clip</text>
+<circle cx="884.966796875" cy="176" r="5" fill="#ffa931"/><text x="872.966796875" y="181" class="s" text-anchor="end">CONDITIONING</text>
+<rect x="494.966796875" y="196" width="380" height="20" rx="4" fill="#191c22"/><text x="502.966796875" y="211" class="k">text</text><text x="866.966796875" y="211" class="v" text-anchor="end">A young woman talks warmly to the camera…</text>
+<rect x="100" y="554" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 562 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="577" class="t">VAELoader</text>
+<circle cx="370" cy="600" r="5" fill="#ff6e6e"/><text x="358" y="605" class="s" text-anchor="end">VAE</text>
+<rect x="110" y="620" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="635" class="k">vae_name</text><text x="352" y="635" class="v" text-anchor="end">wan_2.1_vae.safeten…</text>
+<rect x="100" y="742" width="282.798828125" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 750 a8 8 0 0 1 8 -8 h266.798828125 a8 8 0 0 1 8 8 v26 h-282.798828125 z" fill="#2c313b"/>
+<text x="114" y="765" class="t">LoadImage</text>
+<circle cx="382.798828125" cy="788" r="5" fill="#64b5f6"/><text x="370.798828125" y="793" class="s" text-anchor="end">IMAGE</text>
+<circle cx="382.798828125" cy="812" r="5" fill="#81c784"/><text x="370.798828125" y="817" class="s" text-anchor="end">MASK</text>
+<rect x="110" y="832" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="847" class="k">image</text><text x="364.798828125" y="847" class="v" text-anchor="end">_t_lipsync_src.png</text>
+<rect x="110" y="856" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="871" class="k">upload</text><text x="364.798828125" y="871" class="v" text-anchor="end">image</text>
+<rect x="100" y="974" width="282.798828125" height="136" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 982 a8 8 0 0 1 8 -8 h266.798828125 a8 8 0 0 1 8 8 v26 h-282.798828125 z" fill="#2c313b"/>
+<text x="114" y="997" class="t">LoadAudio</text>
+<circle cx="382.798828125" cy="1020" r="5" fill="#4db6ac"/><text x="370.798828125" y="1025" class="s" text-anchor="end">AUDIO</text>
+<rect x="110" y="1040" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="1055" class="k">audio</text><text x="364.798828125" y="1055" class="v" text-anchor="end">_t_lipsync_voice.wav</text>
+<rect x="100" y="1240" width="284.966796875" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 1248 a8 8 0 0 1 8 -8 h268.966796875 a8 8 0 0 1 8 8 v26 h-284.966796875 z" fill="#2c313b"/>
+<text x="114" y="1263" class="t">AudioEncoderLoader</text>
+<circle cx="384.966796875" cy="1286" r="5" fill="#9aa3ad"/><text x="372.966796875" y="1291" class="s" text-anchor="end">AUDIO_ENCODER</text>
+<rect x="110" y="1306" width="264.966796875" height="20" rx="4" fill="#191c22"/><text x="118" y="1321" class="k">audio_encoder_name</text><text x="366.966796875" y="1321" class="v" text-anchor="end">whisper_lar…</text>
+<rect x="484.966796875" y="460" width="237.8072265625" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M484.966796875 468 a8 8 0 0 1 8 -8 h221.8072265625 a8 8 0 0 1 8 8 v26 h-237.8072265625 z" fill="#2c313b"/>
+<text x="498.966796875" y="483" class="t">LongCatAvatarAudioEncode</text>
+<circle cx="484.966796875" cy="506" r="5" fill="#9aa3ad"/><text x="496.966796875" y="511" class="s">audio_encoder</text>
+<circle cx="484.966796875" cy="530" r="5" fill="#4db6ac"/><text x="496.966796875" y="535" class="s">audio</text>
+<circle cx="722.7740234375" cy="506" r="5" fill="#9aa3ad"/><text x="710.7740234375" y="511" class="s" text-anchor="end">audio_features</text>
+<circle cx="722.7740234375" cy="530" r="5" fill="#9aa3ad"/><text x="710.7740234375" y="535" class="s" text-anchor="end">segments</text>
+<rect x="984.966796875" y="130" width="365.2984375" height="422" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M984.966796875 138 a8 8 0 0 1 8 -8 h349.2984375 a8 8 0 0 1 8 8 v26 h-365.2984375 z" fill="#2c313b"/>
+<text x="998.966796875" y="153" class="t">LongCatAvatarVideo</text>
+<circle cx="984.966796875" cy="176" r="5" fill="#b39ddb"/><text x="996.966796875" y="181" class="s">model</text>
+<circle cx="984.966796875" cy="200" r="5" fill="#ffa931"/><text x="996.966796875" y="205" class="s">positive</text>
+<circle cx="984.966796875" cy="224" r="5" fill="#ff6e6e"/><text x="996.966796875" y="229" class="s">vae</text>
+<circle cx="984.966796875" cy="248" r="5" fill="#9aa3ad"/><text x="996.966796875" y="253" class="s">audio_features</text>
+<circle cx="984.966796875" cy="272" r="5" fill="#4db6ac"/><text x="996.966796875" y="277" class="s">audio</text>
+<circle cx="984.966796875" cy="296" r="5" fill="#64b5f6"/><text x="996.966796875" y="301" class="s">start_image</text>
+<circle cx="1350.265234375" cy="176" r="5" fill="#90caf9"/><text x="1338.265234375" y="181" class="s" text-anchor="end">VIDEO</text>
+<rect x="994.966796875" y="316" width="345.2984375" height="20" rx="4" fill="#191c22"/><text x="1002.966796875" y="331" class="k">dmd_lora</text><text x="1332.265234375" y="331" class="v" text-anchor="end">longcat-video-avatar\longcat_vi…</text>
+<rect x="994.966796875" y="340" width="345.2984375" height="20" rx="4" fill="#191c22"/><text x="1002.966796875" y="355" class="k">opsd_lora</text><text x="1332.265234375" y="355" class="v" text-anchor="end">longcat-video-avatar\longcat_v…</text>
+<rect x="994.966796875" y="364" width="345.2984375" height="20" rx="4" fill="#191c22"/><text x="1002.966796875" y="379" class="k">seed</text><text x="1332.265234375" y="379" class="v" text-anchor="end">42</text>
+<rect x="994.966796875" y="388" width="345.2984375" height="20" rx="4" fill="#191c22"/><text x="1002.966796875" y="403" class="k">width</text><text x="1332.265234375" y="403" class="v" text-anchor="end">480</text>
+<rect x="994.966796875" y="412" width="345.2984375" height="20" rx="4" fill="#191c22"/><text x="1002.966796875" y="427" class="k">height</text><text x="1332.265234375" y="427" class="v" text-anchor="end">832</text>
+<rect x="994.966796875" y="436" width="345.2984375" height="20" rx="4" fill="#191c22"/><text x="1002.966796875" y="451" class="k">max_segments</text><text x="1332.265234375" y="451" class="v" text-anchor="end">0</text>
+<rect x="1450.265234375" y="130" width="270" height="172" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M1450.265234375 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="1464.265234375" y="153" class="t">SaveVideo</text>
+<circle cx="1450.265234375" cy="176" r="5" fill="#90caf9"/><text x="1462.265234375" y="181" class="s">video</text>
+<circle cx="1720.265234375" cy="176" r="5" fill="#90caf9"/><text x="1708.265234375" y="181" class="s" text-anchor="end">video</text>
+<rect x="1460.265234375" y="196" width="250" height="20" rx="4" fill="#191c22"/><text x="1468.265234375" y="211" class="k">filename_prefix</text><text x="1702.265234375" y="211" class="v" text-anchor="end">test/longcat</text>
+<rect x="1460.265234375" y="220" width="250" height="20" rx="4" fill="#191c22"/><text x="1468.265234375" y="235" class="k">format</text><text x="1702.265234375" y="235" class="v" text-anchor="end">auto</text>
+<rect x="1460.265234375" y="244" width="250" height="20" rx="4" fill="#191c22"/><text x="1468.265234375" y="259" class="k">format.codec</text><text x="1702.265234375" y="259" class="v" text-anchor="end">auto</text>
+<rect x="1460.265234375" y="268" width="250" height="20" rx="4" fill="#191c22"/><text x="1468.265234375" y="283" class="k">codec</text><text x="1702.265234375" y="283" class="v" text-anchor="end">auto</text>
+</svg>

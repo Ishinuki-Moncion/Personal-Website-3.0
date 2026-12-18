@@ -5,6 +5,10 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://ishinuki-moncion.github.io/Personal-Website-3.0/case/night-shift-studio/</loc>
     <priority>0.8</priority>
   </url>
@@ -17,7 +21,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/</loc>
+    <loc>https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/</loc>
     <priority>0.8</priority>
   </url>
   <url>

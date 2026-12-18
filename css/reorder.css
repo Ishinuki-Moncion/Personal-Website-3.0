@@ -1,0 +1,13 @@
+/* The home page in its new order (2026-12-18, the owner's approval): hero, Projects, Work, Photography, About,
+   Contact. Work reads as one line a job; the gallery shows the owner's five (2, 4, 6, 8, 12 of the old order), and its
+   button, like any of them, opens the viewer on all twelve. */
+/* Work: one line a job (title, company, dates); the description and tags stay in the HTML for a later release */
+#work .row .row-desc, #work .row .tags { display: none; }
+#work .work-grid { grid-template-columns: minmax(0, 1fr); }
+/* the gallery: the first five on the page; "View all twelve" opens the viewer, which holds every photograph */
+.gallery-grid { position: relative; }
+/* five: two full rows (the first photograph spans two columns). The rest stay in the layout, invisible and out of the
+   tab order, not display: none: WebKit fetches a lazy image that is display: none at once (measured: 7 requests on a
+   cold load), and one that is merely invisible only as the gallery comes near. */
+.gallery-more { margin-top: clamp(20px, 3vw, 32px); }
+.gallery-grid .shot:nth-of-type(n + 6) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; }

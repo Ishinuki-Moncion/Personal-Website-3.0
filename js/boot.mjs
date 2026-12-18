@@ -4,6 +4,16 @@ window.__TIER_PROBE = null;
 window.__CURSOR_ACTIVE = false;
 window.__SCENE_READY_FIRED = false;
 
+/* A tab that was paused starts paused (the pause control: js/app.js, js/scene/next.mjs, sessionStorage['scene.motion']).
+   Set here, the page's own module, which runs before its load event: app.js, imported below, can arrive after it
+   (2026-12-18: with no ad frames left on the home page to hold the load back, it did, two times in three in Chromium).
+   Not under the reduced-motion setting, which already holds every loop (app.js keeps the same rule). */
+try {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && sessionStorage.getItem('scene.motion') === 'paused') {
+    document.documentElement.dataset.motion = 'paused';
+  }
+} catch { /* nothing kept */ }
+
 /* The page's layout follows the scene engine through html[data-scene="next"]. That attribute is set by the inline
    script in the page's head, before the stylesheet and the first paint (step L2;
    tests/unit/scene-switch.test.mjs). Step L1 set it from here, by importing
@@ -14,7 +24,7 @@ window.__SCENE_READY_FIRED = false;
 /* One token a module, bumped whenever that module's bytes change (tests/unit/cache-versions.test.mjs pins each).
    Without it a returning visitor keeps the CACHED module and none of a release's fixes ever reach them. The older
    scene's token (`bg`) went with that scene. */
-const V = { boot: '3.5', cursor: '3.3', fx: '4.0', app: '5.8', probe: '7', next: '15' };
+const V = { boot: '3.6', cursor: '3.3', fx: '4.1', app: '5.9', probe: '7', next: '16' };
 
 /* v3.4b: this is a COORDINATOR, not a serial dependency chain (spec 2026-07-21
    §A3). It shipped as four unguarded sequential `await import()` calls, so a

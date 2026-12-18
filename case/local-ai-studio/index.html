@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>A Local AI Studio on One AMD GPU — Ishinuki Daikie</title>
+<meta name="description" content="ComfyUI on one PC with a 16 GB AMD graphics card and no cloud: images, edits, video, lip-sync, voice, music and finished vertical Shorts, made fast enough to use and driven by AI agents." />
+<link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/" />
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
+<meta name="theme-color" content="#05060a" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Daikie.Work" />
+<meta property="og:title" content="A Local AI Studio on One AMD GPU" />
+<meta property="og:description" content="ComfyUI on one PC with a 16 GB AMD graphics card and no cloud: images, edits, video, lip-sync, voice, music and finished vertical Shorts, made fast enough to use and driven by AI agents." />
+<meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/" />
+<meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/local-ai-studio/share.jpg" />
+<meta property="og:image:alt" content="A small Japanese cafe on a rainy night, lit by paper lanterns and neon, with a ginger cat asleep on the counter beside a cup: a picture made on the local AI studio." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="A Local AI Studio on One AMD GPU" />
+<meta name="twitter:description" content="ComfyUI on one PC with a 16 GB AMD graphics card and no cloud: images, edits, video, lip-sync, voice, music and finished vertical Shorts, made fast enough to use and driven by AI agents." />
+<meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/local-ai-studio/share.jpg" />
+<meta name="twitter:image:alt" content="A small Japanese cafe on a rainy night, lit by paper lanterns and neon, with a ginger cat asleep on the counter beside a cup: a picture made on the local AI studio." />
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<!-- the head film's poster frame early: it is the first thing on the page (the film itself loads when played) -->
+<link rel="preload" href="../../images/case/local-ai-studio/short-one-warm-light.jpg" as="image" fetchpriority="high" />
+<link rel="stylesheet" href="../../css/site.css?v=3.56" />
+<link rel="stylesheet" href="../../css/case.css?v=7" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/#article",
+  "headline": "A Local AI Studio on One AMD GPU",
+  "description": "ComfyUI on one PC with a 16 GB AMD graphics card and no cloud: images, edits, video, lip-sync, voice, music and finished vertical Shorts, made fast enough to use and driven by AI agents.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/local-ai-studio/share.jpg",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/#work"
+  },
+  "keywords": "ComfyUI, AMD ROCm, MCP, Claude Code"
+}
+</script>
+</head>
+<body class="packet-body" data-case="local-ai-studio">
+<a class="skip-link" href="#packet-main">Skip to content</a>
+
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
+</header>
+
+<main class="packet" id="packet-main">
+  <article>
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_01</span><span class="packet-kicker-text">Engineering case study — personal project</span></p>
+      <h1>A Local AI Studio on One AMD GPU</h1>
+      <p class="packet-summary">Fully local on one 16 GB AMD GPU: from a prompt to a finished vertical Short in English or Japanese, with images, edits, video, lip-sync, voice and music.</p>
+    </header>
+    <figure class="packet-media packet-video-head">
+      <video controls preload="none" playsinline width="720" height="1280" poster="../../images/case/local-ai-studio/short-one-warm-light.jpg" aria-label="A 15-second vertical film: a woman in a yellow raincoat walks a rainy Tokyo back alley at night under paper lanterns, then sips from a cup inside a warm cafe, with an English voice-over and captions.">
+              <source src="../../images/case/local-ai-studio/short-one-warm-light.mp4" type="video/mp4" />
+            </video>
+      <figcaption>&quot;One Warm Light&quot;, a 15.3-second Short. An AI agent (DeepSeek Harness) made it end to end in 25 minutes with one tool call: a shot plan, three video shots, a voice-over, music, captions and loudness set to -14 LUFS.</figcaption>
+    </figure>
+    <div class="packet-col">
+    <dl class="packet-meta">
+      <div><dt>Period</dt><dd>October — December 2026</dd></div>
+      <div><dt>Role</dt><dd>Set up and directed by me; the scripts, configuration and tests were written and run by Claude Code at my direction. ComfyUI and all models are third-party.</dd></div>
+      <div><dt>Stack</dt><dd>ComfyUI · AMD ROCm · MCP · Claude Code</dd></div>
+    </dl>
+
+
+
+    <aside class="packet-evidence">
+      <h2>Evidence boundary</h2>
+      <p>Everything here was made on one PC between 6 October and 6 December 2026, with no cloud service: an AMD Radeon RX 9070 XT with 16 GB, ROCm 7.2, Windows 11. It is test material, not client work. No client brand, logo or product appears, the people are AI-generated, and the shop names on the signs are invented. The numbers are as the project measured and recorded them.</p>
+    </aside>
+
+    <nav class="packet-contents" aria-label="Sections">
+      <h2>Contents</h2>
+      <ol>
+            <li><a href="#pictures-and-edits-in-plain-words">Pictures, and edits in plain words</a></li>
+            <li><a href="#one-character-kept-the-same">One character, kept the same</a></li>
+            <li><a href="#from-a-still-to-a-finished-short">From a still to a finished Short</a></li>
+            <li><a href="#making-it-run-on-16-gb">Making it run on 16 GB</a></li>
+            <li><a href="#ai-agents-drive-it">AI agents drive it</a></li>
+            <li><a href="#what-did-not-work">What did not work</a></li>
+            <li><a href="#check-it-yourself">Check it yourself</a></li>
+      </ol>
+    </nav>
+
+      <section class="packet-section" id="pictures-and-edits-in-plain-words">
+        <h2>Pictures, and edits in plain words</h2>
+        <p>The studio makes photoreal and illustrated pictures and edits them. A chat app running a local AI model is wired to it, so a picture or an edit can be asked for in plain words.</p>
+        <p>The graphics card holds only one large model at a time. So a small bridge unloads the chat model, runs the picture job, and loads the chat model again.</p>
+        <div class="packet-gallery packet-gallery--three">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/cafe.avif" />
+              <img src="../../images/case/local-ai-studio/cafe.jpg" width="800" height="800" alt="A small Japanese cafe at dusk under paper lanterns, with a ginger cat asleep on the wooden counter beside a steaming cup." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Text to image: a cat cafe at dusk. Qwen-Image 2.1, about 56 s including model loading.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/cafe-rain.avif" />
+              <img src="../../images/case/local-ai-studio/cafe-rain.jpg" width="800" height="800" alt="The same cafe counter, now on a rainy night, with pink and blue neon reflected in the wet street." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>The same picture edited to a rainy neon night: 62 s.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/cafe-snow.avif" />
+              <img src="../../images/case/local-ai-studio/cafe-snow.jpg" width="800" height="800" alt="The same cafe counter again, now with snow on the counter, the stools and the street." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Edited again to snow, asked for in the chat app: 190 s including both swaps of the graphics card.</figcaption>
+          </figure>
+          <p class="packet-gallery-cap">One picture, two edits.</p>
+        </div>
+        <div class="packet-gallery packet-gallery--three">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/fisherman.avif" />
+              <img src="../../images/case/local-ai-studio/fisherman.jpg" width="800" height="800" alt="A photoreal portrait of an old fisherman in a flat cap mending a net on a wooden pier at sunrise, boats in the morning mist behind him." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>A photoreal portrait at sunrise. Krea 2 Turbo, 57 s (14.5 min before the memory fix below).</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/takoyaki.avif" />
+              <img src="../../images/case/local-ai-studio/takoyaki.jpg" width="800" height="800" alt="A street cook in a cap and mask turning takoyaki on a steaming griddle at a night stall." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>A takoyaki stall, asked for in the chat app. Krea 2 Turbo, 89 s including the swap both ways.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/kissa-mikan.avif" />
+              <img src="../../images/case/local-ai-studio/kissa-mikan.jpg" width="600" height="1050" alt="A poster for an invented cafe: the words KISSA MIKAN in large white letters above a ginger cat in an apron at a lantern-lit counter, and OPEN UNTIL 3 AM below." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>A poster with readable text. Qwen-Image-Edit 2511.</figcaption>
+          </figure>
+        </div>
+        <figure class="packet-graph">
+          <a class="packet-graph-view" href="../../images/case/local-ai-studio/graph-cafe.svg" target="_blank" rel="noopener"><img src="../../images/case/local-ai-studio/graph-cafe.svg" width="1496" height="728" alt="The cafe picture's workflow drawn as a node graph: nine nodes, from the model, text encoder and VAE loaders through the sampler to the saved image, with their settings and wires." loading="lazy" decoding="async" /><span class="sr-only"> (opens the graph full size in a new tab)</span></a>
+          <figcaption>The graph that made the cafe picture, drawn from its own workflow file: nine nodes, from the loaders for the model, text encoder and VAE, through the sampler, to the saved image. <a class="packet-inline-link" href="files/cafe_workflow.json" download>Its workflow file (JSON)</a></figcaption>
+        </figure>
+      </section>
+
+      <section class="packet-section" id="one-character-kept-the-same">
+        <h2>One character, kept the same</h2>
+        <p>The hard problem is keeping one invented person the same: from every angle, in new places, in other styles and in video.</p>
+        <p>The turnaround first took 17 minutes for five imprecise views. Rebuilt as one graph that uses the angle model's own trained prompts, it made five precise views in 288 s.</p>
+        <div class="packet-gallery packet-gallery--strip">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/character.avif" />
+              <img src="../../images/case/local-ai-studio/character.jpg" width="600" height="1050" alt="The character: a woman with short dark hair in a yellow raincoat, black trousers and white trainers, standing facing the camera on a plain grey background." loading="lazy" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/angle-front-left.avif" />
+              <img src="../../images/case/local-ai-studio/angle-front-left.jpg" width="421" height="700" alt="The same woman seen from the front left." loading="lazy" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/angle-left.avif" />
+              <img src="../../images/case/local-ai-studio/angle-left.jpg" width="421" height="700" alt="The same woman seen from her left side." loading="lazy" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/angle-back.avif" />
+              <img src="../../images/case/local-ai-studio/angle-back.jpg" width="421" height="700" alt="The same woman seen from behind." loading="lazy" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/angle-right.avif" />
+              <img src="../../images/case/local-ai-studio/angle-right.jpg" width="421" height="700" alt="The same woman seen from her right side." loading="lazy" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/angle-front-right.avif" />
+              <img src="../../images/case/local-ai-studio/angle-front-right.jpg" width="421" height="700" alt="The same woman seen from the front right." loading="lazy" decoding="async" />
+            </picture>
+          </figure>
+          <p class="packet-gallery-cap">The character, then five new angles made from that one picture.</p>
+        </div>
+        <div class="packet-gallery packet-gallery--three">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/location-alley.avif" />
+              <img src="../../images/case/local-ai-studio/location-alley.jpg" width="600" height="1050" alt="An empty, narrow alley at night in the rain, lit by a row of paper lanterns, its wet street shining." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>The location on its own: an empty rainy alley at night. Krea 2 Turbo, 78 s.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/character-alley.avif" />
+              <img src="../../images/case/local-ai-studio/character-alley.jpg" width="600" height="1050" alt="The same woman in the yellow raincoat standing in a narrow, rain-wet Tokyo alley at night, lit by a row of paper lanterns." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Placed into a rainy alley from two reference pictures. FLUX.3 Klein matched the night light and the rain better than the first model tried.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/character-lora.avif" />
+              <img src="../../images/case/local-ai-studio/character-lora.jpg" width="600" height="1050" alt="A woman with a short dark bob in a dark jacket and a long skirt, holding a clear umbrella in a rainy, lantern-lit alley at night: not the character in her yellow raincoat." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>A character LoRA trained on this PC from the turnaround pictures, asked for the same alley. It was a 100-step smoke test, and it barely learned her. 98 s.</figcaption>
+          </figure>
+          <p class="packet-gallery-cap">The location, the character placed into it, and a LoRA trained on her, asked for the same scene.</p>
+        </div>
+        <div class="packet-gallery packet-gallery--three">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/character-anime.avif" />
+              <img src="../../images/case/local-ai-studio/character-anime.jpg" width="593" height="1050" alt="An anime drawing of the same character in the yellow raincoat holding a red umbrella in a rainy alley, with Japanese shop signs behind her." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>An anime version, with the Japanese text on the signs exactly as asked. MOSS-Image.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/anime-anima.avif" />
+              <img src="../../images/case/local-ai-studio/anime-anima.jpg" width="593" height="1050" alt="An anime drawing of the character: a young woman with a short black bob in a bright yellow raincoat, standing in a rainy alley at night under paper lanterns." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Another anime version: Anima 1.1, the picture the motion transfer below starts from. 46 s.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/anime-lighthouse.avif" />
+              <img src="../../images/case/local-ai-studio/anime-lighthouse.jpg" width="600" height="1050" alt="An anime-style picture of a small lighthouse on a cliff at dusk, waves below, a warm orange sky and a lone seagull." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Krea 2 Turbo in an anime style too: a key visual of a lighthouse at dusk, from one line of text. 76 s.</figcaption>
+          </figure>
+          <p class="packet-gallery-cap">Anime, from three models.</p>
+        </div>
+        <div class="packet-gallery packet-gallery--two">
+          <figure class="packet-tile">
+            <video controls preload="none" playsinline width="960" height="844" data-poster="../../images/case/local-ai-studio/motion-transfer.jpg" aria-label="Two films side by side: on the left the source clip, the woman in the yellow raincoat turning slowly; on the right an anime version of the character making the same movement.">
+              <source src="../../images/case/local-ai-studio/motion-transfer.mp4" type="video/mp4" />
+            </video>
+            <figcaption>Motion transfer: the anime character copies the movement in a source clip. Source on the left, SCAIL-2 on the right.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <video controls preload="none" playsinline width="960" height="872" data-poster="../../images/case/local-ai-studio/restyle.jpg" aria-label="Two films side by side: on the left the woman in the yellow raincoat turns on a grey background; on the right the same movement in a rainy street lit by neon signs.">
+              <source src="../../images/case/local-ai-studio/restyle.mp4" type="video/mp4" />
+            </video>
+            <figcaption>Video restyle: the same movement with a new look. LTX-2.5 with a depth guide.</figcaption>
+          </figure>
+        </div>
+        <figure class="packet-graph">
+          <a class="packet-graph-view" href="../../images/case/local-ai-studio/graph-klein-alley.svg" target="_blank" rel="noopener"><img src="../../images/case/local-ai-studio/graph-klein-alley.svg" width="2049" height="914" alt="The alley picture's workflow drawn as a node graph: two loaded pictures feed one multi-reference latent, which the sampler turns into the edited picture." loading="lazy" decoding="async" /><span class="sr-only"> (opens the graph full size in a new tab)</span></a>
+          <figcaption>The graph that placed the character into the alley: eleven nodes. The two reference pictures, the character and the empty alley, feed one multi-reference latent for FLUX.3 Klein. <a class="packet-inline-link" href="files/klein-alley_workflow.json" download>Its workflow file (JSON)</a></figcaption>
+        </figure>
+      </section>
+
+      <section class="packet-section" id="from-a-still-to-a-finished-short">
+        <h2>From a still to a finished Short</h2>
+        <p>Stills become short clips: Wan 2.2 makes 81 frames at 480 by 848 in 185 s, and LTX-2.5 makes clips with their own sound. The Short pipeline then adds a voice-over, music, captions, sound effects and a colour look, and puts it together at 1080 by 1920, in English or Japanese.</p>
+        <p>One assembly bug made a 40-second Short instead of a 15-second one. After the fix the Short measured 15.3 s and -14.3 LUFS, 25 minutes from start to end.</p>
+        <div class="packet-gallery packet-gallery--two">
+          <figure class="packet-tile">
+            <video controls preload="none" playsinline width="480" height="848" data-poster="../../images/case/local-ai-studio/cat-door.jpg" aria-label="A short vertical clip: a ginger cat in an apron pushes a small wooden cafe door open with one paw, in a rainy, lantern-lit alley.">
+              <source src="../../images/case/local-ai-studio/cat-door.mp4" type="video/mp4" />
+            </video>
+            <figcaption>Image to video: the cat opens the cafe door. Wan 2.2, 81 frames in 185 s.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <video controls preload="none" playsinline width="720" height="1280" data-poster="../../images/case/local-ai-studio/short-japanese.jpg" aria-label="A vertical Short in Japanese: a cat at the door of a small cafe in a rainy alley at night, with a Japanese voice-over and Japanese captions.">
+              <source src="../../images/case/local-ai-studio/short-japanese.mp4" type="video/mp4" />
+            </video>
+            <figcaption>A Short in Japanese, with a Japanese voice and captions split into natural phrases.</figcaption>
+          </figure>
+        </div>
+        <figure class="packet-graph">
+          <a class="packet-graph-view" href="../../images/case/local-ai-studio/graph-wan-cat.svg" target="_blank" rel="noopener"><img src="../../images/case/local-ai-studio/graph-wan-cat.svg" width="2473" height="875" alt="The cat clip's workflow drawn as a node graph: the start picture and two prompts feed a two-stage sampler, a high-noise pass then a low-noise pass, then a film is made and saved." loading="lazy" decoding="async" /><span class="sr-only"> (opens the graph full size in a new tab)</span></a>
+          <figcaption>The graph that animated the cat: fifteen nodes. Wan 2.2's high-noise model takes steps 1 to 2 and its low-noise model steps 3 to 4, for 81 frames at 480 by 848. <a class="packet-inline-link" href="files/cat-door_workflow.json" download>Its workflow file (JSON)</a></figcaption>
+        </figure>
+      </section>
+
+      <section class="packet-section" id="making-it-run-on-16-gb">
+        <h2>Making it run on 16 GB</h2>
+        <p>Most of the work was making it fast enough to use on one AMD card under Windows.</p>
+        <p>Windows was quietly moving graphics memory into system memory. Images took 60 s per step with Qwen-Image and 106 s with Krea. Two ComfyUI settings (--reserve-vram 4 and --disable-smart-memory) stopped it: 1.15 s per step, about 57 s per image.</p>
+        <p>Lip-sync was the heaviest job. InfiniteTalk first took 53 minutes for 6 seconds of video. Two fixes, keeping one part in fp16 and rendering in chained windows of 81 frames, brought it to 10 seconds in 15.7 minutes. LongCat-Video-Avatar did not fit at all until a smaller w4a8 file and two settings made room. It then made 9.8 seconds in 23 minutes, with clearer mouth shapes, and became the default.</p>
+        <p>In December, new int8 model files were tested against the files in use with the same seeds and prompts, and swapped in only where the pictures matched. 53 GB of old files were removed after the comparison sheets were checked.</p>
+      <figure class="packet-metrics">
+        <table>
+          <caption>Measured on the one PC</caption>
+          <thead><tr><th scope="col">Metric</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>
+        <tr>
+          <th scope="row">Qwen-Image, time per step (the memory fix)</th>
+          <td>60 s</td>
+          <td>1.15 s</td>
+        </tr>
+        <tr>
+          <th scope="row">InfiniteTalk lip-sync</th>
+          <td>6 s of video in 53 min</td>
+          <td>10 s in 15.7 min</td>
+        </tr>
+        <tr>
+          <th scope="row">LongCat memory commit (--cache-none)</th>
+          <td>34 GB</td>
+          <td>18 GB</td>
+        </tr>
+        <tr>
+          <th scope="row">LongCat first step (--use-ck-attention)</th>
+          <td>121 s</td>
+          <td>37 s</td>
+        </tr>
+        <tr>
+          <th scope="row">Qwen-Image 2.1, Q8 file to int8 file</th>
+          <td>1.07 it/s</td>
+          <td>1.95 it/s</td>
+        </tr>
+        <tr>
+          <th scope="row">Qwen-Image 2.1 with a LoRA, Q8 to int8</th>
+          <td>0.66 it/s</td>
+          <td>1.95 it/s</td>
+        </tr>
+        <tr>
+          <th scope="row">Krea 2 Turbo, Q8 to int8 (from the 2nd image)</th>
+          <td>27 s/step</td>
+          <td>4.1 s/step</td>
+        </tr>
+        <tr>
+          <th scope="row">Qwen-Image 2.1 Turbo, Q8 + LoRA to one int8 file</th>
+          <td>2.5 s/step</td>
+          <td>0.4 s/step</td>
+        </tr>
+          </tbody>
+        </table>
+      </figure>
+        <div class="packet-gallery packet-gallery--three">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-ab.avif" />
+              <img src="../../images/case/local-ai-studio/int8-ab.jpg" width="1000" height="1000" alt="A comparison sheet of four pictures of a cat asleep on a cafe counter at night: two seeds, each made with the old Q8 file (top) and with the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Qwen-Image 2.1: the Q8 file against int8. Same seed and prompt, same image.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-krea.avif" />
+              <img src="../../images/case/local-ai-studio/int8-krea.jpg" width="1000" height="1000" alt="A comparison sheet of four photos of a young woman in a beige trench coat at a busy street crossing with Japanese shop signs: two seeds, each made with the Q8 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Krea 2 Turbo: the Q8 file with a bf16 text encoder against int8 with an int8 encoder. Same look; int8 stays at 4.1 s per step on every image, where Q8 slowed to 27 s per step from the second.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-krea-lora.avif" />
+              <img src="../../images/case/local-ai-studio/int8-krea-lora.jpg" width="1000" height="1000" alt="A comparison sheet of four photos of the same woman in a trench coat at the crossing, made with a realism LoRA: two seeds, each made with the Q6 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Krea 2 Turbo with a realism LoRA: the Q6 file against int8. With a LoRA, int8 is 2x faster than Q6.</figcaption>
+          </figure>
+          <p class="packet-gallery-cap">Comparison sheets: one seed a column, the old model file on top, the int8 file below.</p>
+        </div>
+        <div class="packet-gallery packet-gallery--two">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-moss.avif" />
+              <img src="../../images/case/local-ai-studio/int8-moss.jpg" width="1000" height="1000" alt="A comparison sheet of four pictures of a figure in a long white coat under a lit MOSS cinema sign on a wet night street: two seeds, each made with the bf16 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>MOSS-Image: bf16 against int8. int8 about twice as fast as bf16, same image.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/midnight-ramen.avif" />
+              <img src="../../images/case/local-ai-studio/midnight-ramen.jpg" width="800" height="800" alt="A poster for an invented shop: MIDNIGHT RAMEN in large white letters above a bowl of ramen with a halved egg, nori, sliced pork and spring onions on a dark wooden table." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>The same poster from the old Q8 file with a turbo LoRA, at 2.5 s per step. The one int8 Turbo file makes it at 0.4 s per step.</figcaption>
+          </figure>
+        </div>
+        <figure class="packet-graph">
+          <a class="packet-graph-view" href="../../images/case/local-ai-studio/graph-longcat.svg" target="_blank" rel="noopener"><img src="../../images/case/local-ai-studio/graph-longcat.svg" width="1392" height="1088" alt="The lip-sync workflow drawn as a node graph: a picture and a voice line are loaded, the voice is encoded, and the avatar video model makes the film that is saved." loading="lazy" decoding="async" /><span class="sr-only"> (opens the graph full size in a new tab)</span></a>
+          <figcaption>The graph that made the lip-sync: ten nodes. A picture and a voice line go in, LongCat-Video-Avatar's audio encoder and video model run, and a film comes out. <a class="packet-inline-link" href="files/longcat-lipsync_workflow.json" download>Its workflow file (JSON)</a></figcaption>
+        </figure>
+      </section>
+
+      <section class="packet-section" id="ai-agents-drive-it">
+        <h2>AI agents drive it</h2>
+        <p>A small tool server (MCP) lets AI agents drive ComfyUI, and the bridge swaps the agent's model and ComfyUI on the one card. The setups became workflow recipes, 22 of them, so each new job starts from a tested graph instead of a blank one.</p>
+        <p>Two agent apps, DeepSeek Harness and Qwen Code, ran the same local model on the same three tasks, each run fresh and unattended with the same prompt. For a photo edit, DeepSeek Harness finished in 9.7 minutes with one edit and no tool errors. Qwen Code made four passes and hit the 40-minute limit before its final answer. Both finished the Short: in 65 and in 87 minutes.</p>
+        <p>The test found a fault in the setup. Qwen Code drops any tool call that is silent for 5 minutes. The limit went up to 1 hour, and the tool server now reports progress every minute.</p>
+        <div class="packet-gallery packet-gallery--two packet-gallery--narrow packet-gallery--keep">
+          <figure class="packet-tile">
+            <video controls preload="none" playsinline width="720" height="1280" data-poster="../../images/case/local-ai-studio/agent-a-short.jpg" aria-label="A vertical Short made by the first agent: a rainy Tokyo back alley at night, a cosy cafe inside, and two hands around a warm cup, with voice-over and music.">
+              <source src="../../images/case/local-ai-studio/agent-a-short.mp4" type="video/mp4" />
+            </video>
+            <figcaption>DeepSeek Harness: &quot;Tokyo rainy night cafe&quot;, 65 minutes.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <video controls preload="none" playsinline width="720" height="1280" data-poster="../../images/case/local-ai-studio/agent-b-short.jpg" aria-label="A vertical Short made by the second agent: a young woman in a yellow raincoat in a lantern-lit cafe on a rainy Tokyo night, a honey-coloured latte in her hands, and a wide shot of a narrow street, with voice-over and music.">
+              <source src="../../images/case/local-ai-studio/agent-b-short.mp4" type="video/mp4" />
+            </video>
+            <figcaption>Qwen Code: &quot;Rainy night cafe Tokyo&quot;, 87 minutes.</figcaption>
+          </figure>
+          <p class="packet-gallery-cap">One brief, two agents. The two Shorts were not scored against each other.</p>
+        </div>
+      </section>
+
+      <section class="packet-section" id="what-did-not-work">
+        <h2>What did not work</h2>
+        <p>Some LTX clip lengths, 7.0 to 7.7 s, came out corrupted with any prompt on this AMD setup. The cause was not found, so LTX clips are capped at 6 s.</p>
+        <p>SeedVR2 video upscaling runs out of memory on 5-second clips.</p>
+        <p>A 100-step character LoRA, trained on this PC, barely learned the character. A usable one needs 20 to 40 pictures and 1,000 to 2,000 steps.</p>
+        <p>The PiD 1.5 upscaler made noise at every size on ROCm and was removed. LatentSync was dropped after two system crashes.</p>
+        <p>The agents' two Shorts were not scored.</p>
+      </section>
+
+      <section class="packet-section" id="check-it-yourself">
+        <h2>Check it yourself</h2>
+        <p>ComfyUI writes the workflow that made a file into the file itself. A web copy loses it. These two originals keep it: drag one into ComfyUI and it rebuilds the exact graph and settings. The same workflows are here as JSON files too.</p>
+        <ul class="packet-downloads">
+          <li><a href="files/kissa-mikan_original.png" download>The KISSA MIKAN poster, original file</a> <span class="packet-downloads-size">PNG, 848 KB</span></li>
+          <li><a href="files/kissa-mikan_workflow.json" download>Its workflow, for ComfyUI</a> <span class="packet-downloads-size">JSON, 10 KB</span></li>
+          <li><a href="files/cat-door_original.mp4" download>The cat clip, original file</a> <span class="packet-downloads-size">MP4, 1.6 MB</span></li>
+          <li><a href="files/cat-door_workflow.json" download>Its workflow, for ComfyUI</a> <span class="packet-downloads-size">JSON, 14 KB</span></li>
+        </ul>
+      </section>
+    </div>
+  </article>
+
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../tokyo-apartment-hunt/" rel="prev">
+      <span class="pager-shot pager-shot--none" aria-hidden="true"></span>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_07</span><span class="pager-title">Tokyo Apartment Hunt</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../night-shift-studio/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/night-shift-studio-thumb.avif" /><img src="../../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_02</span><span class="pager-title">Night-Shift Studio</span></span>
+    </a>
+  </nav>
+
+  <p class="packet-foot">
+    <a href="../../#case-local-ai-studio" data-home="#case-local-ai-studio">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
+  </p>
+</main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
+<script>
+/* Poster frames load as their film comes near the screen; a film loads only when played. One film plays at a time. */
+(function () {
+  var waiting = [].slice.call(document.querySelectorAll('video[data-poster]'));
+  function show(v) { v.setAttribute('poster', v.getAttribute('data-poster')); v.removeAttribute('data-poster'); }
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); show(e.target); } });
+    }, { rootMargin: '600px 0px' });
+    waiting.forEach(function (v) { io.observe(v); });
+  } else waiting.forEach(show);
+  document.addEventListener('play', function (e) {
+    [].forEach.call(document.querySelectorAll('video'), function (v) { if (v !== e.target) v.pause(); });
+  }, true);
+})();
+</script>
+</body>
+</html>

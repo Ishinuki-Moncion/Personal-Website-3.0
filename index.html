@@ -8,19 +8,19 @@
 <meta name="theme-color" content="#05060a" />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="daikieOS" />
+<meta property="og:site_name" content="Daikie.Work" />
 <meta property="og:title" content="Ishinuki Daikie — Technical Producer, AI Tools &amp; Photography" />
 <meta property="og:description" content="Ishinuki Daikie — Tokyo-based technical producer who designs AI tools for creative production, and a photographer." />
 <meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/" />
 <meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
+<meta property="og:image:alt" content="Daikie.Work — Ishinuki Daikie, technical producer and photographer, Tokyo" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Ishinuki Daikie — Technical Producer, AI Tools &amp; Photography" />
 <meta name="twitter:description" content="Tokyo-based technical producer who designs AI tools for creative production, and a photographer." />
 <meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/og.png" />
-<meta name="twitter:image:alt" content="daikieOS — Ishinuki Daikie, technical producer and photographer, Tokyo" />
+<meta name="twitter:image:alt" content="Daikie.Work — Ishinuki Daikie, technical producer and photographer, Tokyo" />
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <!-- v3.4a: no third-party font origin. Both JP faces are self-hosted WOFF2 subsets
@@ -39,7 +39,9 @@
 <script id="scene-switch">
 document.documentElement.dataset.scene = 'next';
 </script>
-<link rel="stylesheet" href="css/site.css?v=3.55" />
+<link rel="stylesheet" href="css/site.css?v=3.56" />
+<link rel="stylesheet" href="css/projects-cards.css?v=1" />
+<link rel="stylesheet" href="css/reorder.css?v=2" />
 <noscript>
   <style>
     /* No-JS truth: kill the boot screen and reveal everything the engine would */
@@ -63,7 +65,7 @@ document.documentElement.dataset.scene = 'next';
       "@type": "WebSite",
       "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
       "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/",
-      "name": "daikieOS — Ishinuki Daikie",
+      "name": "Daikie.Work — Ishinuki Daikie",
       "inLanguage": "en",
       "publisher": {
         "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
@@ -128,9 +130,9 @@ document.documentElement.dataset.scene = 'next';
     },
     {
       "@type": "SoftwareSourceCode",
-      "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/#work",
-      "name": "daikieOS — Personal Website 3.0",
-      "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikieos/",
+      "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/#work",
+      "name": "Daikie.Work — Personal Website 3.0",
+      "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/",
       "codeRepository": "https://github.com/Ishinuki-Moncion/Personal-Website-3.0",
       "programmingLanguage": "JavaScript",
       "author": {
@@ -180,6 +182,15 @@ document.documentElement.dataset.scene = 'next';
     },
     {
       "@type": "CreativeWork",
+      "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/#work",
+      "name": "A Local AI Studio on One AMD GPU",
+      "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/",
+      "author": {
+        "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+      }
+    },
+    {
+      "@type": "CreativeWork",
       "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/#work",
       "name": "Open-Web Campaign Production",
       "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/",
@@ -203,7 +214,7 @@ document.documentElement.dataset.scene = 'next';
 <div class="boot" id="boot">
   <div class="boot-grid"></div>
   <div class="boot-inner">
-    <div class="boot-title" translate="no">daikieOS</div>
+    <div class="boot-title" translate="no">Daikie.Work</div>
     <div class="boot-lines"></div>
     <div class="boot-bar-wrap"><div class="boot-bar"></div></div>
     <div class="boot-pct">000%</div>
@@ -249,10 +260,10 @@ document.documentElement.dataset.scene = 'next';
          reading column's corner. The deck's two openers share aria-controls="deck" and aria-expanded (js/app.js).
          "Deck" has no Japanese wording (it needs the owner's approval), so it is marked English on both pages. -->
     <div class="nav-links">
-      <a class="nav-link" href="#about" data-sec="about" data-en="About" data-ja="概要">About</a>
+      <a class="nav-link" href="#projects" data-sec="projects" data-en="Projects" data-ja="制作">Projects</a>
       <a class="nav-link" href="#work" data-sec="work" data-en="Work" data-ja="経歴">Work</a>
       <a class="nav-link" href="#gallery" data-sec="gallery" data-en="Gallery" data-ja="写真">Gallery</a>
-      <a class="nav-link" href="#projects" data-sec="projects" data-en="Projects" data-ja="制作">Projects</a>
+      <a class="nav-link" href="#about" data-sec="about" data-en="About" data-ja="概要">About</a>
       <a class="nav-link always" href="#contact" data-sec="contact" data-en="Contact" data-ja="連絡">Contact</a>
       <button class="nav-link nav-deck deck-open" type="button" lang="en" aria-controls="deck" aria-expanded="false" data-cursor="tweak">Deck</button>
     </div>
@@ -273,15 +284,15 @@ document.documentElement.dataset.scene = 'next';
 <div class="mobile-menu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Site navigation" aria-hidden="true" inert>
   <div class="mm-grid"></div>
   <div class="mm-head">
-    <span class="mm-tag" translate="no">daikieOS // NAV_INDEX</span>
+    <span class="mm-tag" translate="no">Daikie.Work // NAV_INDEX</span>
     <button class="mm-close" aria-label="Close menu" data-cursor="close">CLOSE ✕</button>
   </div>
   <nav class="mm-links" aria-label="Mobile navigation">
     <a href="#home" data-mm><span class="mm-idx">00</span><span class="mm-label">Home</span><span class="mm-ja" lang="ja">ホーム</span></a>
-    <a href="#about" data-mm><span class="mm-idx">01</span><span class="mm-label">About</span><span class="mm-ja" lang="ja">概要</span></a>
+    <a href="#projects" data-mm><span class="mm-idx">01</span><span class="mm-label">Projects</span><span class="mm-ja" lang="ja">制作</span></a>
     <a href="#work" data-mm><span class="mm-idx">02</span><span class="mm-label">Work</span><span class="mm-ja" lang="ja">経歴</span></a>
     <a href="#gallery" data-mm><span class="mm-idx">03</span><span class="mm-label">Gallery</span><span class="mm-ja" lang="ja">写真</span></a>
-    <a href="#projects" data-mm><span class="mm-idx">04</span><span class="mm-label">Projects</span><span class="mm-ja" lang="ja">制作</span></a>
+    <a href="#about" data-mm><span class="mm-idx">04</span><span class="mm-label">About</span><span class="mm-ja" lang="ja">概要</span></a>
     <a href="#contact" data-mm><span class="mm-idx">05</span><span class="mm-label">Contact</span><span class="mm-ja" lang="ja">連絡</span></a>
   </nav>
   <div class="mm-foot">
@@ -295,10 +306,10 @@ document.documentElement.dataset.scene = 'next';
 <!-- ============ SCROLL HUD ============ -->
 <div class="scroll-hud" aria-hidden="true">
   <a href="#home" data-sec="home" tabindex="-1"><span class="lbl">Home</span><span class="tick"></span></a>
-  <a href="#about" data-sec="about" tabindex="-1"><span class="lbl">About</span><span class="tick"></span></a>
+  <a href="#projects" data-sec="projects" tabindex="-1"><span class="lbl">Projects</span><span class="tick"></span></a>
   <a href="#work" data-sec="work" tabindex="-1"><span class="lbl">Work</span><span class="tick"></span></a>
   <a href="#gallery" data-sec="gallery" tabindex="-1"><span class="lbl">Gallery</span><span class="tick"></span></a>
-  <a href="#projects" data-sec="projects" tabindex="-1"><span class="lbl">Projects</span><span class="tick"></span></a>
+  <a href="#about" data-sec="about" tabindex="-1"><span class="lbl">About</span><span class="tick"></span></a>
   <a href="#contact" data-sec="contact" tabindex="-1"><span class="lbl">Contact</span><span class="tick"></span></a>
 </div>
 
@@ -327,57 +338,124 @@ document.documentElement.dataset.scene = 'next';
     </div>
   </section>
 
-  <!-- ============ ABOUT ============ -->
-  <section class="about" id="about" aria-labelledby="about-title">
+  <!-- ============ PROJECTS ============ -->
+  <section class="projects" id="projects" aria-labelledby="projects-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 01 ]</span><span class="txt" data-en="About" data-ja="概要">About</span><span class="rule"></span></div>
-      <h2 class="sr-only" id="about-title">About</h2>
-      <p class="about-lead" data-reveal data-en="A Tokyo-based technical producer who designs AI tools — and a photographer." data-ja="AI&nbsp;ツールを設計する、東京のテクニカルプロデューサー。写真家でもあります。">A Tokyo-based technical producer who designs AI tools — and a photographer.</p>
-      <div class="about-grid">
-        <div class="about-bio">
-          <p data-reveal data-reveal-delay="0.05s" data-en="I’m Ishinuki Daikie, a Technical Producer at SeenThis Japan. I build and convert ad creative into banners for the open web, from the first mockup to the live campaign. I also design the AI tools my team uses: Night-Shift Studio drafts ad directions overnight, and the production kit holds our rules in a form an AI can follow. I specify each tool and build it with Claude Code." data-ja="Ishinuki Daikie&nbsp;です。SeenThis Japan&nbsp;のテクニカルプロデューサーとして、広告クリエイティブをオープンウェブ向けのバナーに制作・変換し、キャンペーンとモックアップを納品してきました。チームが使う AI&nbsp;ツールも設計しています。Night-Shift Studio&nbsp;は夜のうちに広告の方向性を下書きし、プロダクションキットは制作ルールを AI&nbsp;が守れる形にまとめたものです。どちらも仕様を書き、Claude Code&nbsp;で構築しています。">I’m Ishinuki Daikie, a Technical Producer at SeenThis Japan. I build and convert ad creative into banners for the open web, from the first mockup to the live campaign. I also design the AI tools my team uses: Night-Shift Studio drafts ad directions overnight, and the production kit holds our rules in a form an AI can follow. I specify each tool and build it with Claude Code.</p>
-          <p data-reveal data-reveal-delay="0.12s" data-en="I came to Tokyo by way of Dallas. I studied Computer Science at The University of Texas at Dallas, then completed a post-graduate program in Japan Studies at Soka University. I speak native English and conversational Japanese (JLPT N3). Photography is where the engineer and the artist in me meet." data-ja="ダラスを経て東京へ。テキサス大学ダラス校でコンピュータサイエンスを学んだのち、創価大学で日本研究のポストグラデュエート・プログラムを修了しました。英語はネイティブ、日本語は日常会話レベル（JLPT N3）です。写真は、エンジニアとしての自分とアーティストとしての自分が出会う場所です。">I came to Tokyo by way of Dallas. I studied Computer Science at The University of Texas at Dallas, then completed a post-graduate program in Japan Studies at Soka University. I speak native English and conversational Japanese (JLPT N3). Photography is where the engineer and the artist in me meet.</p>
-          <div class="geo-trail" data-reveal data-reveal-delay="0.16s">
-            <span class="geo-kicker" translate="no">ROUTE // PERSONAL VECTOR</span>
-            <span class="geo-line" translate="no">Dallas → Tokyo</span>
-          </div>
-          <div class="stat-row">
-            <div class="stat" data-reveal data-reveal-delay="0.18s"><div class="n readout"><span data-count="300" aria-hidden="true">88</span><span class="readout-unit" aria-hidden="true">+</span><span class="sr-only">300+</span></div><div class="l" data-en="Campaigns &amp; mockups" data-ja="キャンペーン・モック">Campaigns &amp; mockups</div></div>
-            <div class="stat" data-reveal data-reveal-delay="0.24s"><div class="n">N3</div><div class="l" data-en="JLPT Japanese" data-ja="日本語能力">JLPT Japanese</div></div>
-            <div class="stat" data-reveal data-reveal-delay="0.30s"><div class="n" lang="ja">東京</div><div class="l" data-en="Based in Tokyo" data-ja="東京在住">Based in Tokyo</div></div>
-          </div>
+      <div class="sec-label"><span class="idx">[ 01 ]</span><span class="txt" data-en="Projects / Case studies" data-ja="制作 / 事例">Projects / Case studies</span><span class="rule"></span></div>
+      <h2 class="heading-xl" id="projects-title" data-reveal data-en="Case Studies" data-ja="制作事例">Case Studies</h2>
+      <!-- The case studies as stacking cards (2026-12-18), in order of strength: content/case-studies.mjs holds the
+           order and each card's data, tools/build-cards.mjs writes the list below. The title bar is each card's link
+           (one Tab stop a card); "Read the case study" repeats it for the pointer only. -->
+      <p class="pc-lead" data-en="Two of these projects are built for AI agents to work in: Night-Shift Studio, where an agent works through an ad order overnight, and the local AI studio, whose tool server lets an agent make pictures, films and Shorts." data-ja="このうち2つは、AI&nbsp;エージェントが働くために作ったものです。エージェントが一晩で広告の依頼を進める Night-Shift Studio&nbsp;と、ツールサーバーを通してエージェントが画像・映像・ショート動画を作れるローカル AI&nbsp;スタジオです。">Two of these projects are built for AI agents to work in: Night-Shift Studio, where an agent works through an ad order overnight, and the local AI studio, whose tool server lets an agent make pictures, films and Shorts.</p>
+      <!-- cards:start (generated by tools/build-cards.mjs from content/case-studies.mjs; do not hand-edit) -->
+      <ol class="pc-list" lang="en" aria-label="Case studies" data-ja-label="制作事例" style="--n: 7">
+        <li class="pc-card" id="case-local-ai-studio" style="--i: 0">
+          <article aria-labelledby="pc-t-local-ai-studio">
+            <h3 class="pc-bar"><a href="case/local-ai-studio/" data-cursor="read →"><span class="pc-idx">01</span><span class="pc-title" id="pc-t-local-ai-studio">Local AI Studio</span><span class="pc-kind" data-en="Personal project · 2026" data-ja="個人制作 · 2026">Personal project · 2026</span><span class="pc-count" aria-hidden="true">01 / 07</span></a></h3>
+            <div class="pc-body">
+              <figure class="pc-pic"><picture><source type="image/avif" srcset="images/case/cards/local-ai-studio-800.avif 800w" sizes="(max-width: 820px) 92vw, 700px" /><img src="images/case/cards/local-ai-studio-800.jpg" srcset="images/case/cards/local-ai-studio-800.jpg 800w, images/case/local-ai-studio/share.jpg 1200w" sizes="(max-width: 820px) 92vw, 700px" width="1200" height="630" alt="" loading="lazy" decoding="async" /></picture></figure>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="A prompt becomes a finished vertical Short, on one PC with a 16 GB AMD graphics card and no cloud." data-ja="1つのプロンプトが、完成した縦型ショート動画になります。16 GB の AMD グラフィックカードを積んだ PC 1台で、クラウドは使いません。">A prompt becomes a finished vertical Short, on one PC with a 16 GB AMD graphics card and no cloud.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Directed; built with Claude Code</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">ComfyUI · AMD ROCm · MCP · Claude Code</dd></div><div><dt data-en="Measured" data-ja="実測">Measured</dt><dd lang="en">Memory fix: 60 s to 1.15 s per step</dd></div></dl>
+                <a class="pc-more" href="case/local-ai-studio/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li class="pc-card" id="case-night-shift-studio" style="--i: 1">
+          <article aria-labelledby="pc-t-night-shift-studio">
+            <h3 class="pc-bar"><a href="case/night-shift-studio/" data-cursor="read →"><span class="pc-idx">02</span><span class="pc-title" id="pc-t-night-shift-studio">Night-Shift Studio</span><span class="pc-kind" data-en="Internal tooling · 2026" data-ja="社内ツール · 2026">Internal tooling · 2026</span><span class="pc-count" aria-hidden="true">02 / 07</span></a></h3>
+            <div class="pc-body">
+              <div class="pc-pic pc-fig"><svg class="dg pc-lit-core" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" viewBox="0 172 400 222"> <title id="pc2-title">How Night-Shift Studio and the production kit work together</title> <desc id="pc2-desc">An ad order arrives in the evening. Night-Shift Studio searches past work in the team's records and the team's Creative Gallery, builds creative directions that follow the production kit's rules, and checks every build with the kit's automatic gate. By morning there is a board of checked directions and a list of anything it could not verify.</desc> <defs><marker id="pc2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head"/></marker><marker id="pc2-arrow-kit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head-kit"/></marker></defs> <rect class="dg-box" x="110" y="8" width="180" height="46" rx="4"/> <text class="dg-t" x="200" y="29" text-anchor="middle">Ad order</text> <text class="dg-m" x="200" y="45" text-anchor="middle">in the evening</text> <rect class="dg-box" x="8" y="86" width="180" height="58" rx="4"/> <text class="dg-t" x="98" y="111" text-anchor="middle">Past work</text> <text class="dg-m" x="98" y="129" text-anchor="middle">records + Creative Gallery</text> <rect class="dg-box dg-kit" x="212" y="86" width="180" height="58" rx="4"/> <text class="dg-t" x="302" y="111" text-anchor="middle">Production kit</text> <text class="dg-m" x="302" y="129" text-anchor="middle">rules + automatic gate</text> <path class="dg-a" d="M200 54 V176" marker-end="url(#pc2-arrow)"/> <path class="dg-a" d="M98 144 V176" marker-end="url(#pc2-arrow)"/> <path class="dg-a dg-a-kit" d="M302 144 V176" marker-end="url(#pc2-arrow-kit)"/> <rect class="dg-box dg-core" x="8" y="180" width="384" height="206" rx="4"/> <text class="dg-t dg-strong" x="24" y="206">Night-Shift Studio</text> <text class="dg-m" x="376" y="206" text-anchor="end">overnight, unattended</text> <path class="dg-rule" d="M24 220 H376"/> <text class="dg-n" x="24" y="248">1</text><text class="dg-t" x="44" y="248">Search past work</text> <text class="dg-m" x="44" y="266">brand · performance · visual · meaning</text> <text class="dg-n" x="24" y="300">2</text><text class="dg-t" x="44" y="300">Build creative directions</text> <text class="dg-m" x="44" y="318">following the kit's rules</text> <text class="dg-n" x="24" y="352">3</text><text class="dg-t" x="44" y="352">Check every build</text> <text class="dg-m" x="44" y="370">with the kit's automatic gate</text> <path class="dg-a" d="M200 386 V416" marker-end="url(#pc2-arrow)"/> <rect class="dg-box dg-out" x="40" y="420" width="320" height="64" rx="4"/> <text class="dg-t" x="200" y="447" text-anchor="middle">Morning: a board of checked directions</text> <text class="dg-m" x="200" y="467" text-anchor="middle">and a list of anything it could not verify</text> </svg></div>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="Hand over an ad order at night. By morning there is a board of checked creative directions." data-ja="夜に広告の依頼を渡すと、朝には検証済みのクリエイティブの方向性が並び、確認できなかった点も一覧で報告されます。">Hand over an ad order at night. By morning there is a board of checked creative directions.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Designed, specified; built with Claude Code</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">Python · Claude Code plugin · RAG · pytest</dd></div></dl>
+                <a class="pc-more" href="case/night-shift-studio/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li class="pc-card" id="case-production-kit" style="--i: 2">
+          <article aria-labelledby="pc-t-production-kit">
+            <h3 class="pc-bar"><a href="case/production-kit/" data-cursor="read →"><span class="pc-idx">03</span><span class="pc-title" id="pc-t-production-kit">Production Kit</span><span class="pc-kind" data-en="Practice · 2026" data-ja="制作ルール · 2026">Practice · 2026</span><span class="pc-count" aria-hidden="true">03 / 07</span></a></h3>
+            <div class="pc-body">
+              <div class="pc-pic pc-fig"><svg class="dg pc-lit-kit" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" viewBox="0 0 400 152"> <title id="pc3-title">How Night-Shift Studio and the production kit work together</title> <desc id="pc3-desc">An ad order arrives in the evening. Night-Shift Studio searches past work in the team's records and the team's Creative Gallery, builds creative directions that follow the production kit's rules, and checks every build with the kit's automatic gate. By morning there is a board of checked directions and a list of anything it could not verify.</desc> <defs><marker id="pc3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head"/></marker><marker id="pc3-arrow-kit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head-kit"/></marker></defs> <rect class="dg-box" x="110" y="8" width="180" height="46" rx="4"/> <text class="dg-t" x="200" y="29" text-anchor="middle">Ad order</text> <text class="dg-m" x="200" y="45" text-anchor="middle">in the evening</text> <rect class="dg-box" x="8" y="86" width="180" height="58" rx="4"/> <text class="dg-t" x="98" y="111" text-anchor="middle">Past work</text> <text class="dg-m" x="98" y="129" text-anchor="middle">records + Creative Gallery</text> <rect class="dg-box dg-kit" x="212" y="86" width="180" height="58" rx="4"/> <text class="dg-t" x="302" y="111" text-anchor="middle">Production kit</text> <text class="dg-m" x="302" y="129" text-anchor="middle">rules + automatic gate</text> <path class="dg-a" d="M200 54 V176" marker-end="url(#pc3-arrow)"/> <path class="dg-a" d="M98 144 V176" marker-end="url(#pc3-arrow)"/> <path class="dg-a dg-a-kit" d="M302 144 V176" marker-end="url(#pc3-arrow-kit)"/> <rect class="dg-box dg-core" x="8" y="180" width="384" height="206" rx="4"/> <text class="dg-t dg-strong" x="24" y="206">Night-Shift Studio</text> <text class="dg-m" x="376" y="206" text-anchor="end">overnight, unattended</text> <path class="dg-rule" d="M24 220 H376"/> <text class="dg-n" x="24" y="248">1</text><text class="dg-t" x="44" y="248">Search past work</text> <text class="dg-m" x="44" y="266">brand · performance · visual · meaning</text> <text class="dg-n" x="24" y="300">2</text><text class="dg-t" x="44" y="300">Build creative directions</text> <text class="dg-m" x="44" y="318">following the kit's rules</text> <text class="dg-n" x="24" y="352">3</text><text class="dg-t" x="44" y="352">Check every build</text> <text class="dg-m" x="44" y="370">with the kit's automatic gate</text> <path class="dg-a" d="M200 386 V416" marker-end="url(#pc3-arrow)"/> <rect class="dg-box dg-out" x="40" y="420" width="320" height="64" rx="4"/> <text class="dg-t" x="200" y="447" text-anchor="middle">Morning: a board of checked directions</text> <text class="dg-m" x="200" y="467" text-anchor="middle">and a list of anything it could not verify</text> </svg></div>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="The team’s production rules, rewritten so an AI can follow them and code can check them." data-ja="制作チームのルールを、AI がそのまま守れて、コードで自動チェックできる形に書き直したもの。">The team’s production rules, rewritten so an AI can follow them and code can check them.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Maintainer; built with Claude Code</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">Agent Skills · Claude Code · Python · Markdown</dd></div></dl>
+                <a class="pc-more" href="case/production-kit/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li class="pc-card" id="case-open-web-production" style="--i: 3">
+          <article aria-labelledby="pc-t-open-web-production">
+            <h3 class="pc-bar"><a href="case/open-web-production/" data-cursor="read →"><span class="pc-idx">04</span><span class="pc-title" id="pc-t-open-web-production">Open-Web Campaign Production</span><span class="pc-kind" data-en="Client practice · 2025 —" data-ja="クライアントワーク · 2025 —">Client practice · 2025 —</span><span class="pc-count" aria-hidden="true">04 / 07</span></a></h3>
+            <div class="pc-body">
+              <figure class="pc-pic"><picture><source type="image/avif" srcset="images/case/cards/open-web-production-800.avif 800w, images/case/open-web-production-card.avif 1600w" sizes="(max-width: 820px) 92vw, 700px" /><img src="images/case/cards/open-web-production-800.jpg" srcset="images/case/cards/open-web-production-800.jpg 800w, images/case/open-web-production-card.jpg 1600w" sizes="(max-width: 820px) 92vw, 700px" width="1600" height="1000" alt="" loading="lazy" decoding="async" /></picture></figure>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="Ad creative built and converted into open-web display formats, inside strict weight budgets." data-ja="広告クリエイティブを、厳しい容量制限のもとでオープンウェブの表示フォーマットへ制作・変換。">Ad creative built and converted into open-web display formats, inside strict weight budgets.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Technical Producer, Tokyo</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">HTML · CSS · JavaScript</dd></div><div><dt data-en="Measured" data-ja="実測">Measured</dt><dd lang="en">300+ campaigns and mockups since March 2025</dd></div></dl>
+                <div class="door" id="private-work" lang="en" role="group" aria-labelledby="private-work-title">
+                  <span class="door-lock" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" focusable="false"><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="4.5" y="9" width="11" height="8" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="9.4" y="11.5" width="1.2" height="3" fill="currentColor"/></svg></span>
+                  <div class="door-copy">
+                    <p class="door-label">PRIVATE</p>
+                    <h4 class="door-title" id="private-work-title">Ad portfolio</h4>
+                    <p class="door-text">Live ad creatives, shown by invitation. Ask for access.</p>
+                  </div>
+                  <div class="door-actions">
+                    <a class="door-btn" href="#contact" data-cursor="request →">Request access <span aria-hidden="true">→</span></a>
+                    <a class="door-in" href="https://work-8cuwkxn9p5.pages.dev/" target="_blank" rel="noopener" data-cursor="open ↗">Have access? Sign in <span aria-hidden="true">↗</span><span class="sr-only sr-en-only"> (opens in a new tab)</span></a>
+                  </div>
+                </div>
+                <a class="pc-more" href="case/open-web-production/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li class="pc-card" id="case-daikie-work" style="--i: 4">
+          <article aria-labelledby="pc-t-daikie-work">
+            <h3 class="pc-bar"><a href="case/daikie-work/" data-cursor="read →"><span class="pc-idx">05</span><span class="pc-title" id="pc-t-daikie-work">Daikie.Work</span><span class="pc-kind" data-en="This site · 2026" data-ja="このサイト · 2026">This site · 2026</span><span class="pc-count" aria-hidden="true">05 / 07</span></a></h3>
+            <div class="pc-body">
+              <figure class="pc-pic"><picture><source type="image/avif" srcset="images/case/cards/daikie-work-800.avif 800w, images/case/daikie-work-tokyo.avif 1600w" sizes="(max-width: 820px) 92vw, 700px" /><img src="images/case/cards/daikie-work-800.jpg" srcset="images/case/cards/daikie-work-800.jpg 800w, images/case/daikie-work-tokyo.jpg 1600w" sizes="(max-width: 820px) 92vw, 700px" width="1600" height="1000" alt="" loading="lazy" decoding="async" /></picture></figure>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="This site: an optional real-time 3D scene, and a page that keeps working if every optional part fails." data-ja="このサイト。ビルド工程なし、任意で動くリアルタイム 3D シーン付き。任意の部品がすべて失敗しても、ページは動き続けます。">This site: an optional real-time 3D scene, and a page that keeps working if every optional part fails.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Designed, specified; built with Claude Code</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">JavaScript · three.js · GLSL · Playwright</dd></div><div><dt data-en="Measured" data-ja="実測">Measured</dt><dd lang="en">Japanese fonts about 98% smaller</dd></div></dl>
+                <a class="pc-more" href="case/daikie-work/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li class="pc-card" id="case-tokyo-data-globe" style="--i: 5">
+          <article aria-labelledby="pc-t-tokyo-data-globe">
+            <h3 class="pc-bar"><a href="case/tokyo-data-globe/" data-cursor="read →"><span class="pc-idx">06</span><span class="pc-title" id="pc-t-tokyo-data-globe">Tokyo Data Globe</span><span class="pc-kind" data-en="Scene lab · 2026" data-ja="シーンの実験 · 2026">Scene lab · 2026</span><span class="pc-count" aria-hidden="true">06 / 07</span></a></h3>
+            <div class="pc-body">
+              <figure class="pc-pic"><picture><source type="image/avif" srcset="images/case/cards/tokyo-data-globe-800.avif 800w, images/case/tokyo-data-globe.avif 1600w" sizes="(max-width: 820px) 92vw, 700px" /><img src="images/case/cards/tokyo-data-globe-800.jpg" srcset="images/case/cards/tokyo-data-globe-800.jpg 800w, images/case/tokyo-data-globe.jpg 1600w" sizes="(max-width: 820px) 92vw, 700px" width="1600" height="1000" alt="" loading="lazy" decoding="async" /></picture></figure>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="A globe of land-only points, with an arc that draws itself from Dallas to Tokyo." data-ja="陸地だけの点で構成されたパーティクル地球儀と、ダラスから東京へ自ら描かれていく大圏コース。">A globe of land-only points, with an arc that draws itself from Dallas to Tokyo.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Sole designer and engineer</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">JavaScript · three.js · GLSL · Natural Earth</dd></div><div><dt data-en="Measured" data-ja="実測">Measured</dt><dd lang="en">Land map: a 384 × 192 grid</dd></div></dl>
+                <a class="pc-more" href="case/tokyo-data-globe/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li class="pc-card" id="case-tokyo-apartment-hunt" style="--i: 6">
+          <article aria-labelledby="pc-t-tokyo-apartment-hunt">
+            <h3 class="pc-bar"><a href="case/tokyo-apartment-hunt/" data-cursor="read →"><span class="pc-idx">07</span><span class="pc-title" id="pc-t-tokyo-apartment-hunt">Tokyo Apartment Hunt</span><span class="pc-kind" data-en="Personal tool · 2026" data-ja="個人ツール · 2026">Personal tool · 2026</span><span class="pc-count" aria-hidden="true">07 / 07</span></a></h3>
+            <div class="pc-body">
+              <div class="pc-pic pc-textpic"><ol class="pc-toc" lang="en"><li>The problem is repetition</li><li>A local tool, on purpose</li><li>Two languages, each rendered whole</li><li>Comparing, and watching change</li></ol><p class="pc-note" lang="en">Its screen holds personal data, so this case shows no picture.</p></div>
+              <div class="pc-text">
+                <p class="pc-sum" data-en="An apartment search that runs itself on a schedule, on my own computer only." data-ja="決まった時刻に自動で走る住まい探し。日本語と英語に対応。動くのは自分の端末の中だけです。">An apartment search that runs itself on a schedule, on my own computer only.</p>
+                <dl class="pc-facts"><div><dt data-en="Role" data-ja="役割">Role</dt><dd lang="en">Sole designer and engineer</dd></div><div><dt data-en="Stack" data-ja="技術">Stack</dt><dd lang="en">Python · Server-rendered HTML · Scheduled</dd></div></dl>
+                <a class="pc-more" href="case/tokyo-apartment-hunt/" tabindex="-1" aria-hidden="true" data-en="Read the case study →" data-ja="事例を読む →">Read the case study →</a>
+              </div>
+            </div>
+          </article>
+        </li>
+      </ol>
+      <!-- cards:end -->
+      <div class="row-end-rule"></div>
 
-          <!-- Grouped rather than one long run of tags: the grouping is the
-               information — which layer each tool belongs to. Reuses .tags/.tag
-               so this introduces no new visual language. -->
-          <div class="skills" data-reveal data-reveal-delay="0.34s">
-            <span class="geo-kicker" translate="no">STACK // TOOLING</span>
-            <div class="skill-group">
-              <span class="skill-label" data-en="Languages" data-ja="言語">Languages</span>
-              <div class="tags"><span class="tag">JavaScript (ES6+)</span><span class="tag">TypeScript</span><span class="tag">Python</span><span class="tag">Java</span><span class="tag">C++</span><span class="tag">SQL</span></div>
-            </div>
-            <div class="skill-group">
-              <span class="skill-label" data-en="Front-end" data-ja="フロントエンド">Front-end</span>
-              <div class="tags"><span class="tag">React</span><span class="tag">Next.js</span><span class="tag">HTML / CSS</span><span class="tag">SCSS</span><span class="tag">three.js</span><span class="tag">WebGL / GLSL</span></div>
-            </div>
-            <div class="skill-group">
-              <span class="skill-label" data-en="Back-end" data-ja="バックエンド">Back-end</span>
-              <div class="tags"><span class="tag">Node.js</span><span class="tag">Express</span><span class="tag">PostgreSQL</span><span class="tag">REST APIs</span></div>
-            </div>
-            <div class="skill-group">
-              <span class="skill-label" data-en="Tooling" data-ja="ツール">Tooling</span>
-              <div class="tags"><span class="tag">Docker</span><span class="tag">pgAdmin</span><span class="tag">Figma</span><span class="tag">Playwright</span><span class="tag">Premiere</span><span class="tag">Photoshop</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="about-portrait clip-reveal" data-parallax="0.06">
-          <div class="media" data-bg-src="images/about.jpg"><noscript><img src="images/about.jpg" alt="" /></noscript></div>
-          <div class="duo"></div>
-          <div class="scanmask"></div>
-          <span class="pcorner pc1"></span><span class="pcorner pc2"></span>
-          <span class="ptag" translate="no">SUBJECT_01 // TOKYO</span>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -400,64 +478,6 @@ document.documentElement.dataset.scene = 'next';
             </div>
           </div>
         </article>
-        <!-- OWN ADS (t3b): three live ads made for this site, between the row's claim and the door to the client work.
-             Each is a page of its own under ads/, shown at its true size in a frame (never scaled). The frames load
-             lazily; js/own-ads.mjs tells each ad to run while it is near the screen and to pause otherwise
-             (postMessage), and wires the replay buttons. Below 1024 px the 970x250 is not shown, and
-             being lazy and hidden it is not requested either. With scripting off each ad shows its own still (its
-             resting state). The copy is English on both pages, marked lang="en", with no data-ja: Japanese wording
-             needs the owner's approval. sandbox: scripts, and a top-level navigation only on a person's press
-             (target="_top"); no same origin, so an ad cannot reach into this page (its fonts load by CORS). -->
-        <div class="own-ads" id="own-ads" lang="en" role="group" aria-labelledby="own-ads-title">
-          <p class="own-ads-label" id="own-ads-title">Live ads, made for this site</p>
-          <div class="own-ads-grid">
-            <figure class="adt adt--wide" data-ad="carousel">
-              <div class="adt-view"><iframe class="adt-frame" src="ads/carousel/" width="970" height="250" loading="lazy" title="970 by 250 carousel ad: AI tools for ad production, ads for the open web, photography" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
-              <figcaption class="adt-cap">
-                <span class="adt-size">970×250</span><span class="adt-fmt">Carousel</span><span class="adt-own">Own work</span>
-                <span class="adt-state" data-state="paused"><span class="adt-on">Running</span><span class="adt-off">Paused</span></span>
-                <button class="adt-replay" type="button" hidden aria-label="Replay the 970 by 250 carousel ad"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.6v3.2H9.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
-              </figcaption>
-            </figure>
-            <figure class="adt adt--side" data-ad="hotspot">
-              <div class="adt-view"><iframe class="adt-frame" src="ads/hotspot/" width="300" height="600" loading="lazy" title="300 by 600 hotspot ad: Night-Shift Studio" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
-              <figcaption class="adt-cap">
-                <span class="adt-size">300×600</span><span class="adt-fmt">Hotspot</span><span class="adt-own">Own work</span>
-                <span class="adt-state" data-state="paused"><span class="adt-on">Running</span><span class="adt-off">Paused</span></span>
-                <button class="adt-replay" type="button" hidden aria-label="Replay the 300 by 600 hotspot ad"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.6v3.2H9.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
-              </figcaption>
-            </figure>
-            <figure class="adt adt--side" data-ad="pointer">
-              <div class="adt-view"><iframe class="adt-frame" src="ads/pointer/" width="300" height="250" loading="lazy" title="300 by 250 ad: Ishinuki Daikie, Technical Producer in Tokyo" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
-              <figcaption class="adt-cap">
-                <span class="adt-size">300×250</span><span class="adt-fmt">Pointer</span><span class="adt-own">Own work</span>
-                <span class="adt-state" data-state="paused"><span class="adt-on">Running</span><span class="adt-off">Paused</span></span>
-                <button class="adt-replay" type="button" hidden aria-label="Replay the 300 by 250 pointer ad"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.6v3.2H9.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
-              </figcaption>
-            </figure>
-          </div>
-        </div>
-        <!-- PRIVATE WORK (rebuild phase 2, decision 11): the door to the invitation-only Work site.
-             It stands directly under the Technical Producer row, on the owner's word (2026-11-27):
-             that row claims the campaigns, and this is the way to see them. Switched on by the owner
-             the same day (it shipped dark until then, because the employer had not been asked). No
-             client and no count belong in it. It has two ways on: Request access, to Contact, and
-             one outside link, the Work site's own sign-in, for people already invited (the owner's
-             word, 2026-11-27; the sign-in protects the ads, not a hidden address). Its copy has no Japanese
-             (data-ja) on purpose: Japanese wording needs the owner's approval, so the Japanese page
-             shows it in English, marked lang="en". -->
-        <div class="door" id="private-work" lang="en" role="group" aria-labelledby="private-work-title">
-          <span class="door-lock" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" focusable="false"><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="4.5" y="9" width="11" height="8" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="9.4" y="11.5" width="1.2" height="3" fill="currentColor"/></svg></span>
-          <div class="door-copy">
-            <p class="door-label">PRIVATE</p>
-            <h3 class="door-title" id="private-work-title">Ad portfolio</h3>
-            <p class="door-text">Live ad creatives, shown by invitation. Ask for access.</p>
-          </div>
-          <div class="door-actions">
-            <a class="door-btn" href="#contact" data-cursor="request →">Request access <span aria-hidden="true">→</span></a>
-            <a class="door-in" href="https://work-8cuwkxn9p5.pages.dev/" target="_blank" rel="noopener" data-cursor="open ↗">Have access? Sign in <span aria-hidden="true">↗</span><span class="sr-only sr-en-only"> (opens in a new tab)</span></a>
-          </div>
-        </div>
         <article class="row" data-reveal>
           <div class="work-grid">
             <div>
@@ -536,145 +556,74 @@ document.documentElement.dataset.scene = 'next';
     </div>
     <div class="shell">
       <div class="gallery-grid" data-stagger>
-        <button class="shot feature" data-reveal="scale" data-src="images/gallery-07.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 1 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-07.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_01</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-03.jpg" data-w="1920" data-h="1280" data-title="SOUTHERN KYUSHU // 南九州" data-meta="ƒ/16 · 1/50s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 2 — SOUTHERN KYUSHU // 南九州 full screen"><span class="media"><img src="images/thumbs/gallery-03.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_02</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-08.jpg" data-w="1417" data-h="2000" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 3 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-08.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_03</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-16.jpg" data-w="1080" data-h="720" data-title="NEW YORK // ニューヨーク" data-cursor="expand" aria-label="View photograph 4 — NEW YORK // ニューヨーク full screen"><span class="media"><img src="images/thumbs/gallery-16.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_04</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-04.jpg" data-w="2000" data-h="1249" data-title="SHIBUYA, TOKYO // 東京・渋谷" data-meta="ƒ/10 · 1/50s · ISO 1600 · 50mm" data-cursor="expand" aria-label="View photograph 5 — SHIBUYA, TOKYO // 東京・渋谷 full screen"><span class="media"><img src="images/thumbs/gallery-04.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_05</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-13.jpg" data-w="1080" data-h="1350" data-title="KYOTO // 京都" data-cursor="expand" aria-label="View photograph 6 — KYOTO // 京都 full screen"><span class="media"><img src="images/thumbs/gallery-13.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_06</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-01.jpg" data-w="1920" data-h="1280" data-title="KINKAKU-JI, KYOTO // 京都・金閣寺" data-meta="ƒ/10 · 1/160s · ISO 100 · 35mm" data-cursor="expand" aria-label="View photograph 7 — KINKAKU-JI, KYOTO // 京都・金閣寺 full screen"><span class="media"><img src="images/thumbs/gallery-01.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_07</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-02.jpg" data-w="1920" data-h="1080" data-title="KYOTO // 京都" data-meta="ƒ/1.8 · 1s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 8 — KYOTO // 京都 full screen"><span class="media"><img src="images/thumbs/gallery-02.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_08</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-05.jpg" data-w="2000" data-h="1333" data-title="DALLAS // ダラス" data-meta="ƒ/1.8 · 1/100s · ISO 320 · 35mm" data-cursor="expand" aria-label="View photograph 9 — DALLAS // ダラス full screen"><span class="media"><img src="images/thumbs/gallery-05.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_09</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-09.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 10 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-09.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_10</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-10.jpg" data-w="2000" data-h="1028" data-title="DENVER // デンバー" data-cursor="expand" aria-label="View photograph 11 — DENVER // デンバー full screen"><span class="media"><img src="images/thumbs/gallery-10.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_11</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-11.jpg" data-w="1080" data-h="697" data-title="FUKUOKA // 福岡" data-cursor="expand" aria-label="View photograph 12 — FUKUOKA // 福岡 full screen"><span class="media"><img src="images/thumbs/gallery-11.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_12</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot feature" data-reveal="scale" data-src="images/gallery-03.jpg" data-w="1920" data-h="1280" data-title="SOUTHERN KYUSHU // 南九州" data-meta="ƒ/16 · 1/50s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 1 — SOUTHERN KYUSHU // 南九州 full screen"><span class="media"><img src="images/thumbs/gallery-03.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_02</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-16.jpg" data-w="1080" data-h="720" data-title="NEW YORK // ニューヨーク" data-cursor="expand" aria-label="View photograph 2 — NEW YORK // ニューヨーク full screen"><span class="media"><img src="images/thumbs/gallery-16.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_04</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-13.jpg" data-w="1080" data-h="1350" data-title="KYOTO // 京都" data-cursor="expand" aria-label="View photograph 3 — KYOTO // 京都 full screen"><span class="media"><img src="images/thumbs/gallery-13.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_06</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-02.jpg" data-w="1920" data-h="1080" data-title="KYOTO // 京都" data-meta="ƒ/1.8 · 1s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 4 — KYOTO // 京都 full screen"><span class="media"><img src="images/thumbs/gallery-02.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_08</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-11.jpg" data-w="1080" data-h="697" data-title="FUKUOKA // 福岡" data-cursor="expand" aria-label="View photograph 5 — FUKUOKA // 福岡 full screen"><span class="media"><img src="images/thumbs/gallery-11.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_12</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-07.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 6 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-07.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_01</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-08.jpg" data-w="1417" data-h="2000" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 7 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-08.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_03</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-04.jpg" data-w="2000" data-h="1249" data-title="SHIBUYA, TOKYO // 東京・渋谷" data-meta="ƒ/10 · 1/50s · ISO 1600 · 50mm" data-cursor="expand" aria-label="View photograph 8 — SHIBUYA, TOKYO // 東京・渋谷 full screen"><span class="media"><img src="images/thumbs/gallery-04.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_05</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-01.jpg" data-w="1920" data-h="1280" data-title="KINKAKU-JI, KYOTO // 京都・金閣寺" data-meta="ƒ/10 · 1/160s · ISO 100 · 35mm" data-cursor="expand" aria-label="View photograph 9 — KINKAKU-JI, KYOTO // 京都・金閣寺 full screen"><span class="media"><img src="images/thumbs/gallery-01.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_07</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-05.jpg" data-w="2000" data-h="1333" data-title="DALLAS // ダラス" data-meta="ƒ/1.8 · 1/100s · ISO 320 · 35mm" data-cursor="expand" aria-label="View photograph 10 — DALLAS // ダラス full screen"><span class="media"><img src="images/thumbs/gallery-05.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_09</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-09.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 11 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-09.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_10</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-10.jpg" data-w="2000" data-h="1028" data-title="DENVER // デンバー" data-cursor="expand" aria-label="View photograph 12 — DENVER // デンバー full screen"><span class="media"><img src="images/thumbs/gallery-10.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_11</span><span class="plus" aria-hidden="true">＋</span></button>
       </div>
+      <p class="gallery-more"><button class="cta cta-ghost" type="button" onclick="document.querySelector('.gallery-grid .shot').click()" data-cursor="expand" data-en="View all twelve photographs" data-ja="全12枚の写真を見る">View all twelve photographs</button></p>
     </div>
   </section>
 
-  <!-- ============ PROJECTS ============ -->
-  <section class="projects" id="projects" aria-labelledby="projects-title">
+  <!-- ============ ABOUT ============ -->
+  <section class="about" id="about" aria-labelledby="about-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 04 ]</span><span class="txt" data-en="Projects / Case studies" data-ja="制作 / 事例">Projects / Case studies</span><span class="rule"></span></div>
-      <h2 class="heading-xl" id="projects-title" data-reveal data-en="Case Studies" data-ja="制作事例">Case Studies</h2>
-      <div data-stagger>
-        <a class="row" id="case-night-shift-studio" href="case/night-shift-studio/" data-reveal data-cursor="read →">
-          <div class="proj-grid">
-            <span class="proj-idx">01</span>
-            <picture class="proj-shot"><source type="image/avif" srcset="images/case/night-shift-studio-thumb.avif" /><img src="images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-            <div>
-              <h3 class="row-title">Night-Shift Studio</h3>
-              <p class="row-sub" data-en="Hand over an ad order at night. By morning there is a board of checked creative directions, and a plain list of anything it could not verify." data-ja="夜に広告の依頼を渡すと、朝には検証済みのクリエイティブの方向性が並び、確認できなかった点も一覧で報告されます。">Hand over an ad order at night. By morning there is a board of checked creative directions, and a plain list of anything it could not verify.</p>
-            </div>
-            <div class="proj-end"><span class="proj-tech">Python · Agent pipeline · Retrieval</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
+      <div class="sec-label"><span class="idx">[ 04 ]</span><span class="txt" data-en="About" data-ja="概要">About</span><span class="rule"></span></div>
+      <h2 class="sr-only" id="about-title">About</h2>
+      <p class="about-lead" data-reveal data-en="A Tokyo-based technical producer who designs AI tools — and a photographer." data-ja="AI&nbsp;ツールを設計する、東京のテクニカルプロデューサー。写真家でもあります。">A Tokyo-based technical producer who designs AI tools — and a photographer.</p>
+      <div class="about-grid">
+        <div class="about-bio">
+          <p data-reveal data-reveal-delay="0.05s" data-en="I’m Ishinuki Daikie, a Technical Producer at SeenThis Japan. I build and convert ad creative into banners for the open web, from the first mockup to the live campaign. I also design the AI tools my team uses: Night-Shift Studio drafts ad directions overnight, and the production kit holds our rules in a form an AI can follow. I specify each tool and build it with Claude Code." data-ja="Ishinuki Daikie&nbsp;です。SeenThis Japan&nbsp;のテクニカルプロデューサーとして、広告クリエイティブをオープンウェブ向けのバナーに制作・変換し、キャンペーンとモックアップを納品してきました。チームが使う AI&nbsp;ツールも設計しています。Night-Shift Studio&nbsp;は夜のうちに広告の方向性を下書きし、プロダクションキットは制作ルールを AI&nbsp;が守れる形にまとめたものです。どちらも仕様を書き、Claude Code&nbsp;で構築しています。">I’m Ishinuki Daikie, a Technical Producer at SeenThis Japan. I build and convert ad creative into banners for the open web, from the first mockup to the live campaign. I also design the AI tools my team uses: Night-Shift Studio drafts ad directions overnight, and the production kit holds our rules in a form an AI can follow. I specify each tool and build it with Claude Code.</p>
+          <p data-reveal data-reveal-delay="0.12s" data-en="I came to Tokyo by way of Dallas. I studied Computer Science at The University of Texas at Dallas, then completed a post-graduate program in Japan Studies at Soka University. I speak native English and conversational Japanese (JLPT N3). Photography is where the engineer and the artist in me meet." data-ja="ダラスを経て東京へ。テキサス大学ダラス校でコンピュータサイエンスを学んだのち、創価大学で日本研究のポストグラデュエート・プログラムを修了しました。英語はネイティブ、日本語は日常会話レベル（JLPT N3）です。写真は、エンジニアとしての自分とアーティストとしての自分が出会う場所です。">I came to Tokyo by way of Dallas. I studied Computer Science at The University of Texas at Dallas, then completed a post-graduate program in Japan Studies at Soka University. I speak native English and conversational Japanese (JLPT N3). Photography is where the engineer and the artist in me meet.</p>
+          <div class="geo-trail" data-reveal data-reveal-delay="0.16s">
+            <span class="geo-kicker" translate="no">ROUTE // PERSONAL VECTOR</span>
+            <span class="geo-line" translate="no">Dallas → Tokyo</span>
           </div>
-        </a>
-        <a class="row" id="case-production-kit" href="case/production-kit/" data-reveal data-cursor="read →">
-          <div class="proj-grid">
-            <span class="proj-idx">02</span>
-            <picture class="proj-shot"><source type="image/avif" srcset="images/case/production-kit-thumb.avif" /><img src="images/case/production-kit-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-            <div>
-              <h3 class="row-title">Production Kit</h3>
-              <p class="row-sub" data-en="The team’s production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it." data-ja="制作チームのルールを、AI&nbsp;がそのまま守れて、コードで自動チェックできる形に書き直したもの。Night-Shift Studio&nbsp;はこのキットの上で動きます。">The team’s production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it.</p>
-            </div>
-            <div class="proj-end"><span class="proj-tech">Agent Skills · Claude&nbsp;Code · Python</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
+          <div class="stat-row">
+            <div class="stat" data-reveal data-reveal-delay="0.18s"><div class="n readout"><span data-count="300" aria-hidden="true">88</span><span class="readout-unit" aria-hidden="true">+</span><span class="sr-only">300+</span></div><div class="l" data-en="Campaigns &amp; mockups" data-ja="キャンペーン・モック">Campaigns &amp; mockups</div></div>
+            <div class="stat" data-reveal data-reveal-delay="0.24s"><div class="n">N3</div><div class="l" data-en="JLPT Japanese" data-ja="日本語能力">JLPT Japanese</div></div>
+            <div class="stat" data-reveal data-reveal-delay="0.30s"><div class="n" lang="ja">東京</div><div class="l" data-en="Based in Tokyo" data-ja="東京在住">Based in Tokyo</div></div>
           </div>
-        </a>
-        <a class="row" id="case-open-web-production" href="case/open-web-production/" data-reveal data-cursor="read →">
-          <div class="proj-grid">
-            <span class="proj-idx">03</span>
-            <picture class="proj-shot"><source type="image/avif" srcset="images/case/open-web-production-thumb.avif" /><img src="images/case/open-web-production-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-            <div>
-              <h3 class="row-title">Open-Web Campaign Production</h3>
-              <p class="row-sub" data-en="Ad creative built and converted into open-web display formats, inside strict weight budgets." data-ja="広告クリエイティブを、厳しい容量制限のもとでオープンウェブの表示フォーマットへ制作・変換。">Ad creative built and converted into open-web display formats, inside strict weight budgets.</p>
-            </div>
-            <div class="proj-end"><span class="proj-tech">HTML · CSS · JavaScript</span><span class="proj-year">2025 — <span class="row-arrow" aria-hidden="true">→</span></span></div>
-          </div>
-        </a>
-        <a class="row" id="case-daikieos" href="case/daikieos/" data-reveal data-cursor="read →">
-          <div class="proj-grid">
-            <span class="proj-idx">04</span>
-            <picture class="proj-shot"><source type="image/avif" srcset="images/case/daikieos-thumb.avif" /><img src="images/case/daikieos-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-            <div>
-              <h3 class="row-title">daikieOS — Personal Website 3.0</h3>
-              <p class="row-sub" data-en="This site. No build step, and an optional real-time 3D scene. The page keeps working if every optional part fails." data-ja="このサイト。ビルド工程なし、任意で動くリアルタイム 3D&nbsp;シーン付き。任意の部品がすべて失敗しても、ページは動き続けます。">This site. No build step, and an optional real-time 3D scene. The page keeps working if every optional part fails.</p>
-            </div>
-            <div class="proj-end"><span class="proj-tech">three.js · GLSL · ES modules</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
-          </div>
-        </a>
-        <a class="row" id="case-tokyo-data-globe" href="case/tokyo-data-globe/" data-reveal data-cursor="read →">
-          <div class="proj-grid">
-            <span class="proj-idx">05</span>
-            <picture class="proj-shot"><source type="image/avif" srcset="images/case/tokyo-data-globe-thumb.avif" /><img src="images/case/tokyo-data-globe-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-            <div>
-              <h3 class="row-title">Tokyo Data Globe</h3>
-              <p class="row-sub" data-en="A particle Earth built from land-only points, with a great-circle arc that draws itself Dallas to Tokyo. The standalone scene lab behind this site’s centrepiece." data-ja="陸地だけの点で構成されたパーティクル地球儀と、ダラスから東京へ自ら描かれていく大圏コース。このサイトの中心にあるシーンの実験場です。">A particle Earth built from land-only points, with a great-circle arc that draws itself Dallas to Tokyo. The standalone scene lab behind this site’s centrepiece.</p>
-            </div>
-            <div class="proj-end"><span class="proj-tech">three.js · GLSL · Natural Earth</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
-          </div>
-        </a>
-        <a class="row" id="case-tokyo-apartment-hunt" href="case/tokyo-apartment-hunt/" data-reveal data-cursor="read →">
-          <div class="proj-grid">
-            <span class="proj-idx">06</span>
-            <span class="proj-shot proj-shot--none" aria-hidden="true"></span>
-            <div>
-              <h3 class="row-title">Tokyo Apartment Hunt</h3>
-              <p class="row-sub" data-en="An apartment search that runs itself on a schedule, in Japanese and English. It runs only on my own computer." data-ja="決まった時刻に自動で走る住まい探し。日本語と英語に対応。動くのは自分の端末の中だけです。">An apartment search that runs itself on a schedule, in Japanese and English. It runs only on my own computer.</p>
-            </div>
-            <div class="proj-end"><span class="proj-tech">Python · Server-rendered · Scheduled</span><span class="proj-year">2026 <span class="row-arrow" aria-hidden="true">→</span></span></div>
-          </div>
-        </a>
-      </div>
-      <div class="row-end-rule"></div>
 
-      <!-- Earlier work: university and hackathon projects, listed rather than
-           written up. They are real and dated, but a full case study each would
-           dilute the five above rather than add to them. Same row grammar as
-           Work and Education, and deliberately NOT anchors — nothing to link to,
-           and `#projects a.row` stays exactly the set of case studies. -->
-      <h2 class="heading-xl" data-reveal data-en="Earlier work" data-ja="初期の制作">Earlier work</h2>
-      <div data-stagger>
-        <article class="row" data-reveal>
-          <div class="work-grid">
-            <div>
-              <div class="row-meta"><span class="row-date" data-en="Aug — Dec 2022" data-ja="2022年8月 — 12月">Aug — Dec 2022</span></div>
-              <h3 class="row-title" data-en="Degree Planning Audit Tool" data-ja="履修計画・監査ツール">Degree Planning Audit Tool</h3>
-              <div class="row-sub" data-en="The University of Texas at Dallas" data-ja="テキサス大学ダラス校">The University of Texas at Dallas</div>
+          <!-- Grouped rather than one long run of tags: the grouping is the
+               information — which layer each tool belongs to. Reuses .tags/.tag
+               so this introduces no new visual language. -->
+          <div class="skills" data-reveal data-reveal-delay="0.34s">
+            <span class="geo-kicker" translate="no">STACK // TOOLING</span>
+            <div class="skill-group">
+              <span class="skill-label" data-en="Languages" data-ja="言語">Languages</span>
+              <div class="tags"><span class="tag">JavaScript (ES6+)</span><span class="tag">TypeScript</span><span class="tag">Python</span><span class="tag">Java</span><span class="tag">C++</span><span class="tag">SQL</span></div>
             </div>
-            <div>
-              <p class="row-desc" data-en="A local server-based tool that generated degree-plan and audit reports, automating a redundant reporting process and the manual calculation that went with it." data-ja="学位計画と監査レポートを生成するローカルサーバー型のツール。重複の多い報告作業と、それに伴う手計算を自動化しました。">A local server-based tool that generated degree-plan and audit reports, automating a redundant reporting process and the manual calculation that went with it.</p>
-              <div class="tags"><span class="tag">JavaScript</span><span class="tag">Node.js</span><span class="tag">Express</span><span class="tag">pdf-parse</span><span class="tag">jsPDF</span></div>
+            <div class="skill-group">
+              <span class="skill-label" data-en="Front-end" data-ja="フロントエンド">Front-end</span>
+              <div class="tags"><span class="tag">React</span><span class="tag">Next.js</span><span class="tag">HTML / CSS</span><span class="tag">SCSS</span><span class="tag">three.js</span><span class="tag">WebGL / GLSL</span></div>
             </div>
-          </div>
-        </article>
-        <article class="row" data-reveal>
-          <div class="work-grid">
-            <div>
-              <div class="row-meta"><span class="row-date" data-en="Nov 2021" data-ja="2021年11月">Nov 2021</span></div>
-              <h3 class="row-title">TimeFlies</h3>
-              <div class="row-sub" data-en="HackUTD VIII" data-ja="HackUTD VIII">HackUTD VIII</div>
+            <div class="skill-group">
+              <span class="skill-label" data-en="Back-end" data-ja="バックエンド">Back-end</span>
+              <div class="tags"><span class="tag">Node.js</span><span class="tag">Express</span><span class="tag">PostgreSQL</span><span class="tag">REST APIs</span></div>
             </div>
-            <div>
-              <p class="row-desc" data-en="A hackathon build: a PostgreSQL database wired for real-time transfer to the front end." data-ja="ハッカソンでの制作。フロントエンドへリアルタイムにデータを渡す PostgreSQL データベースを構築しました。">A hackathon build: a PostgreSQL database wired for real-time transfer to the front end.</p>
-              <div class="tags"><span class="tag">TypeScript</span><span class="tag">PostgreSQL</span><span class="tag">MikroORM</span></div>
+            <div class="skill-group">
+              <span class="skill-label" data-en="Tooling" data-ja="ツール">Tooling</span>
+              <div class="tags"><span class="tag">Docker</span><span class="tag">pgAdmin</span><span class="tag">Figma</span><span class="tag">Playwright</span><span class="tag">Premiere</span><span class="tag">Photoshop</span></div>
             </div>
           </div>
-        </article>
-        <article class="row" data-reveal>
-          <div class="work-grid">
-            <div>
-              <div class="row-meta"><span class="row-date" data-en="Aug — Dec 2020" data-ja="2020年8月 — 12月">Aug — Dec 2020</span></div>
-              <h3 class="row-title">Debug</h3>
-              <div class="row-sub" data-en="Association for Computing Machinery" data-ja="ACM（計算機協会）">Association for Computing Machinery</div>
-            </div>
-            <div>
-              <p class="row-desc" data-en="A full-stack application for real-time code sharing in a collaborative editor." data-ja="共同編集エディタ上でコードをリアルタイムに共有するフルスタックアプリケーション。">A full-stack application for real-time code sharing in a collaborative editor.</p>
-              <div class="tags"><span class="tag">TypeScript</span><span class="tag">Node.js</span><span class="tag">React</span><span class="tag">Firebase</span><span class="tag">Highlight.js</span></div>
-            </div>
-          </div>
-        </article>
+        </div>
+        <div class="about-portrait clip-reveal" data-parallax="0.06">
+          <div class="media" data-bg-src="images/about.jpg"><noscript><img src="images/about.jpg" alt="" /></noscript></div>
+          <div class="duo"></div>
+          <div class="scanmask"></div>
+          <span class="pcorner pc1"></span><span class="pcorner pc2"></span>
+          <span class="ptag" translate="no">SUBJECT_01 // TOKYO</span>
+        </div>
       </div>
-      <div class="row-end-rule"></div>
     </div>
   </section>
 
@@ -703,7 +652,7 @@ document.documentElement.dataset.scene = 'next';
         <a class="pill" href="https://www.linkedin.com/in/daikie-angelo-ishinuki-moncion/" target="_blank" rel="noopener" data-magnetic data-cursor="open ↗"><span>LinkedIn ↗</span><span class="sr-only sr-en-only"> (opens in a new tab)</span></a>
       </div>
       <div class="footer">
-        <span>© <span id="year">2026</span> Ishinuki Daikie — daikieOS</span>
+        <span>© <span id="year">2026</span> Ishinuki Daikie — Daikie.Work</span>
         <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
         <!-- Data credits. English on both pages on purpose (lang="en", no data-ja): the
              names are the sources' own and the licence text is a legal string. -->
@@ -725,7 +674,7 @@ document.documentElement.dataset.scene = 'next';
     <span class="lb-corner" style="top:0;right:0;border-left:0;border-bottom:0"></span>
     <span class="lb-corner" style="bottom:0;left:0;border-right:0;border-top:0"></span>
     <span class="lb-corner" style="bottom:0;right:0;border-left:0;border-top:0"></span>
-    <img class="lb-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="2000" height="1333" decoding="async" alt="COLORADO SPRINGS // コロラドスプリングス — gallery photograph 1 of 12" />
+    <img class="lb-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1920" height="1280" decoding="async" alt="SOUTHERN KYUSHU // 南九州 — gallery photograph 1 of 12" />
   </div>
   <div class="lb-nav">
     <button class="lb-prev" data-cursor="prev">← PREV</button>
@@ -842,7 +791,22 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 
-<script type="module" src="js/boot.mjs?v=63"></script>
-<script type="module" src="js/own-ads.mjs?v=2"></script>
+<script type="module" src="js/boot.mjs?v=66"></script>
+<script>
+/* PROTO: the card being covered dims (the pinning itself is CSS). Reads positions on scroll, moves nothing. */
+(function () {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var cards = [].slice.call(document.querySelectorAll('.pc-card')), queued = false;
+  function update() {
+    queued = false;
+    for (var i = 0; i < cards.length - 1; i++) {
+      var gap = cards[i + 1].getBoundingClientRect().top - cards[i].getBoundingClientRect().top;
+      cards[i].toggleAttribute('data-covered', gap < cards[i].offsetHeight * 0.5);
+    }
+  }
+  addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+})();
+</script>
 </body>
 </html>

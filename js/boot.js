@@ -25,7 +25,7 @@
   const skipEl = boot.querySelector('.boot-skip');
 
   const SEQ = [
-    { txt: 'daikieOS // boot loader v2.0', cls: '' },
+    { txt: 'Daikie.Work // boot loader v2.0', cls: '' },
     { txt: 'POST .......................... <ok>OK</ok>', cls: '' },
     { txt: 'mounting /dev/identity ........ <ok>OK</ok>', cls: '' },
     { txt: 'decrypting neural_profile ..... <ok>OK</ok>', cls: '', scramble: true },
