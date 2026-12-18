@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Media OS Studio — Ishinuki Daikie</title>
+<meta name="description" content="A video ad creation and delivery platform that AI tools can use. Rebuilt from how a real production tool behaves, specified screen by screen, and built with Claude Code." />
+<link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/media-os-studio/" />
+<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
+     hreflang pair (audit 2.5); its language is the html element's. -->
+<meta name="theme-color" content="#05060a" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Daikie.Work" />
+<meta property="og:title" content="Media OS Studio" />
+<meta property="og:description" content="A video ad creation and delivery platform that AI tools can use. Rebuilt from how a real production tool behaves, specified screen by screen, and built with Claude Code." />
+<meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/media-os-studio/" />
+<meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/media-os-studio/editor-shoppable.jpg" />
+<meta property="og:image:alt" content="The Media OS Studio editor: on the left the layer list, with the cards and pins of a car-lineup ad open; in the middle the 970 by 250 ad, four cars beside a road film; on the right its properties; along the bottom the animation timeline, with four rows of product data and the keyframes of the call to action." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Media OS Studio" />
+<meta name="twitter:description" content="A video ad creation and delivery platform that AI tools can use. Rebuilt from how a real production tool behaves, specified screen by screen, and built with Claude Code." />
+<meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/media-os-studio/editor-shoppable.jpg" />
+<meta name="twitter:image:alt" content="The Media OS Studio editor: on the left the layer list, with the cards and pins of a car-lineup ad open; in the middle the 970 by 250 ad, four cars beside a road film; on the right its properties; along the bottom the animation timeline, with four rows of product data and the keyframes of the call to action." />
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
+<link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+<!-- the head picture early: it is the first thing on the page -->
+<link rel="preload" href="../../images/case/media-os-studio/editor-shoppable.avif" as="image" type="image/avif" fetchpriority="high" />
+<link rel="stylesheet" href="../../css/site.css?v=3.57" />
+<link rel="stylesheet" href="../../css/case.css?v=8" />
+<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
+     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
+     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<script id="case-lang">
+(function () {
+  var ja = false;
+  try {
+    var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
+    var r = document.referrer ? new URL(document.referrer) : null;
+    if (r && r.origin === location.origin) {
+      if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
+      else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
+    } else if (r) sessionStorage.removeItem('case.lang');
+    ja = sessionStorage.getItem('case.lang') === 'ja';
+  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  if (ja) document.documentElement.setAttribute('data-from', 'ja');
+})();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/media-os-studio/#article",
+  "headline": "Media OS Studio",
+  "description": "A video ad creation and delivery platform that AI tools can use. Rebuilt from how a real production tool behaves, specified screen by screen, and built with Claude Code.",
+  "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/media-os-studio/",
+  "mainEntityOfPage": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/media-os-studio/",
+  "inLanguage": "en",
+  "image": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/media-os-studio/editor-shoppable.jpg",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person",
+    "name": "Ishinuki Daikie",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "publisher": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#person"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/#website",
+    "url": "https://ishinuki-moncion.github.io/Personal-Website-3.0/"
+  },
+  "about": {
+    "@id": "https://ishinuki-moncion.github.io/Personal-Website-3.0/case/media-os-studio/#work"
+  },
+  "keywords": "Vue 3, TypeScript, MCP, Claude Code"
+}
+</script>
+</head>
+<body class="packet-body" data-case="media-os-studio">
+<a class="skip-link" href="#packet-main">Skip to content</a>
+
+<header class="site-head packet-head">
+  <nav class="nav packet-nav" aria-label="Primary navigation">
+    <a class="brand" href="../../" data-home="">
+      <span class="dia" aria-hidden="true">◆</span>
+      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+      <a class="nav-link active" href="../../#projects" data-home="#projects">Projects</a>
+      <a class="nav-link" href="../../#work" data-home="#work">Work</a>
+      <a class="nav-link" href="../../#gallery" data-home="#gallery">Gallery</a>
+      <a class="nav-link" href="../../#about" data-home="#about">About</a>
+      <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
+      </div>
+      <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+    </div>
+  </nav>
+</header>
+
+<main class="packet" id="packet-main">
+  <article>
+    <header class="packet-intro">
+      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_01</span><span class="packet-kicker-text">Product case study — personal project</span></p>
+      <h1>Media OS Studio</h1>
+      <p class="packet-summary">One place to make and deliver video ads: a timeline motion editor, brand libraries, templates, product feeds, scheduling and client previews.</p>
+    </header>
+    <figure class="packet-media packet-shot">
+      <picture>
+        <source type="image/avif" srcset="../../images/case/media-os-studio/editor-shoppable.avif" />
+        <img src="../../images/case/media-os-studio/editor-shoppable.jpg" width="1600" height="1000" alt="The Media OS Studio editor: on the left the layer list, with the cards and pins of a car-lineup ad open; in the middle the 970 by 250 ad, four cars beside a road film; on the right its properties; along the bottom the animation timeline, with four rows of product data and the keyframes of the call to action." decoding="async" fetchpriority="high" />
+      </picture>
+      <figcaption>The editor on a sample pitch: a shoppable car-lineup ad. The layers are on the left, and the animation timeline is along the bottom, where four rows from a product feed fill the cards. Sample pitch work, not a delivered campaign.</figcaption>
+    </figure>
+    <div class="packet-col">
+    <dl class="packet-meta">
+      <div><dt>Period</dt><dd>2026</dd></div>
+      <div><dt>Role</dt><dd>I designed and specified it, and built it with Claude Code.</dd></div>
+      <div><dt>Stack</dt><dd>Vue 3 · TypeScript · MCP · Claude Code</dd></div>
+    </dl>
+
+
+
+    <aside class="packet-evidence">
+      <h2>Evidence boundary</h2>
+      <p>Media OS Studio is my rebuild of a real ad production tool, made with approval, to learn how such a tool works. It was rebuilt from how the tool behaves, without its source code. The pictures show the rebuilt editor with sample pitch work: ads made for a pitch, not delivered campaigns. This page names no client, brand or campaign, and claims no figures of the original tool's owner.</p>
+    </aside>
+
+    <nav class="packet-contents" aria-label="Sections">
+      <h2>Contents</h2>
+      <ol>
+            <li><a href="#why-rebuild-a-tool-that-exists">Why rebuild a tool that exists</a></li>
+            <li><a href="#what-it-does">What it does</a></li>
+            <li><a href="#rebuilt-from-behaviour">Rebuilt from behaviour</a></li>
+            <li><a href="#an-mcp-server-for-ai-tools">An MCP server for AI tools</a></li>
+            <li><a href="#what-i-learned">What I learned</a></li>
+      </ol>
+    </nav>
+
+      <section class="packet-section" id="why-rebuild-a-tool-that-exists">
+        <h2>Why rebuild a tool that exists</h2>
+        <p>I wanted to know how a real production tool works from the inside, and what an AI agent needs to work inside one.</p>
+        <p>Reading about a tool teaches its features. Rebuilding it teaches its decisions: why a screen is laid out the way it is, what a template locks, and what has to be true before an ad can go live.</p>
+      </section>
+
+      <section class="packet-section" id="what-it-does">
+        <h2>What it does</h2>
+        <p>One place to make and deliver video ads. A timeline motion editor sets what moves, and when. Brand libraries keep a brand's material ready to reuse, and templates fix what should not change. Product feeds fill an ad from a list of products. Scheduling sets when each ad runs, and client previews show a client the ad before it goes live.</p>
+      </section>
+      <figure class="packet-inset">
+        <picture>
+          <source type="image/avif" srcset="../../images/case/media-os-studio/editor-timeline.avif" />
+          <img src="../../images/case/media-os-studio/editor-timeline.jpg" width="1600" height="1000" alt="The editor on a film ad: the layer list with one group open, the 970 by 250 ad with a car on black and a Japanese headline, and the animation timeline below, its layers keyframed for opacity, blur and position over 35.84 seconds." decoding="async" loading="lazy" />
+        </picture>
+        <figcaption>The timeline motion editor on a second creative of the same pitch, a film ad: each layer's opacity, blur and position keyframed over its 35.84 seconds. Sample pitch work, not a delivered ad.</figcaption>
+      </figure>
+
+      <section class="packet-section" id="rebuilt-from-behaviour">
+        <h2>Rebuilt from behaviour</h2>
+        <p>The rebuild started from what the tool does, not from its code. Each screen was observed, written down as a specification, rebuilt, and then proved with a test that compares the rebuild with the specification.</p>
+        <p>Many Claude Code sessions built it in parallel, each on its own part. Nothing reached the main line until it passed one shared gate: the same full set of checks for every session.</p>
+      </section>
+      <figure class="packet-inset">
+        <picture>
+          <source type="image/avif" srcset="../../images/case/media-os-studio/editor-code.avif" />
+          <img src="../../images/case/media-os-studio/editor-code.jpg" width="1600" height="1000" alt="The editor on a car configurator ad: the layer list with the configurator panel open, the ad with three grade tabs and colour swatches, and the code view below, showing the script that steps through grades and colours." decoding="async" loading="lazy" />
+        </picture>
+        <figcaption>The code view on a third creative, a configurator with three styles: the script that steps through the grades and colours, beside the layers it drives. Sample pitch work, not a delivered ad.</figcaption>
+      </figure>
+
+      <section class="packet-section" id="an-mcp-server-for-ai-tools">
+        <h2>An MCP server for AI tools</h2>
+        <p>Added an MCP server so AI tools like Claude or ChatGPT can build editable, animated ads from a brief, and check with the user before anything goes live.</p>
+        <p>MCP (Model Context Protocol) is a standard way for an AI tool to call another program's functions. The ads it builds stay editable in the editor, like any other ad.</p>
+      </section>
+
+      <section class="packet-section" id="what-i-learned">
+        <h2>What I learned</h2>
+        <p>A rebuild needs a referee. With many sessions working at once, the one shared gate was what kept the parts fitting together.</p>
+        <p>An AI tool needs the same guard rails as a person. The safest rule is the plainest one: nothing goes live without the user's yes.</p>
+      </section>
+    </div>
+  </article>
+
+  <nav class="packet-pager" aria-label="More case studies">
+    <a class="pager-link pager-prev" href="../tokyo-apartment-hunt/" rel="prev">
+      <span class="pager-shot pager-shot--none" aria-hidden="true"></span>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_08</span><span class="pager-title">Tokyo Apartment Hunt</span></span>
+    </a>
+    <a class="pager-link pager-next" href="../local-ai-studio/" rel="next">
+      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/local-ai-studio-thumb.avif" /><img src="../../images/case/local-ai-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_02</span><span class="pager-title">Local AI Studio</span></span>
+    </a>
+  </nav>
+
+  <p class="packet-foot">
+    <a href="../../#case-media-os-studio" data-home="#case-media-os-studio">← All case studies</a>
+    <a href="../../#contact" data-home="#contact">Start a conversation →</a>
+  </p>
+</main>
+
+<footer class="packet-footer">
+  <div class="footer">
+    <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
+    <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
+    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
+         the sources' own and the licence text is a legal string. -->
+    <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
+  </div>
+</footer>
+<script>
+/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
+if (document.documentElement.getAttribute('data-from') === 'ja') {
+  [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
+}
+</script>
+</body>
+</html>

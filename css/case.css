@@ -229,6 +229,11 @@
   .packet-gallery--strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* a plain list in the text (Media OS Studio's gate) */
+.packet-list { margin: 0 0 16px 1.2em; display: grid; gap: 6px; }
+.packet-list li { font-size: var(--step-0); line-height: 1.6; color: var(--text-1); padding-left: 4px; text-wrap: pretty; }
+.packet-list li::marker { color: var(--cyan); }
+
 /* a workflow's node graph (the local AI studio): the band's width, the graph's own dark ground; select to open full size */
 .packet-graph { width: min(var(--band), calc(100vw - 2 * var(--pad))); margin: clamp(24px, 4vw, 40px) 0 clamp(32px, 5vw, 48px) 50%; translate: -50% 0; }
 .packet-graph-view { display: block; background: var(--void); box-shadow: 0 0 0 1px var(--line-2); transition: box-shadow var(--t-fast); }
