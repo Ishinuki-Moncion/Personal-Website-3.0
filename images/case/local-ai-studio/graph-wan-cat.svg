@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 3092 1094" width="2473" height="875" role="img" aria-labelledby="t">
+<title id="t">The workflow that animated the cat: Wan 2.2 image to video, high-noise and low-noise passes</title>
+<style>.t{font:600 17px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:#e9edf2}.s{font:14px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:#b8c0c9}.v{font:13px Menlo,ui-monospace,monospace;fill:#9aa3ad}.k{font:13px Menlo,ui-monospace,monospace;fill:#6f7882}</style>
+<rect x="40" y="40" width="3091.6640625" height="1094" fill="#0d1015"/>
+<text x="64" y="74" class="k">The workflow that animated the cat: Wan 2.2 image to video, high-noise and low-noise passes</text>
+<path d="M370 408 C430 408 423 176 483 176" fill="none" stroke="#b39ddb" stroke-width="3" opacity="0.85"/>
+<path d="M370 596 C430 596 423 364 483 364" fill="none" stroke="#b39ddb" stroke-width="3" opacity="0.85"/>
+<path d="M370 784 C430 784 423 552 483 552" fill="none" stroke="#ffd500" stroke-width="3" opacity="0.85"/>
+<path d="M370 784 C430 784 423 882 483 882" fill="none" stroke="#ffd500" stroke-width="3" opacity="0.85"/>
+<path d="M883 552 C943 552 923 176 983 176" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M883 882 C943 882 923 200 983 200" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M370 1020 C646 1020 707 224 983 224" fill="none" stroke="#ff6e6e" stroke-width="3" opacity="0.85"/>
+<path d="M383 176 C653 176 713 272 983 272" fill="none" stroke="#64b5f6" stroke-width="3" opacity="0.85"/>
+<path d="M753 176 C1023 176 1083 176 1353 176" fill="none" stroke="#b39ddb" stroke-width="3" opacity="0.85"/>
+<path d="M1253 176 C1313 176 1293 200 1353 200" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1253 200 C1313 200 1293 224 1353 224" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1253 224 C1313 224 1293 248 1353 248" fill="none" stroke="#ff9cf9" stroke-width="3" opacity="0.85"/>
+<path d="M753 364 C1208 364 1310 176 1765 176" fill="none" stroke="#b39ddb" stroke-width="3" opacity="0.85"/>
+<path d="M1253 176 C1483 176 1535 200 1765 200" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1253 200 C1483 200 1535 224 1765 224" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1665 176 C1725 176 1705 248 1765 248" fill="none" stroke="#ff9cf9" stroke-width="3" opacity="0.85"/>
+<path d="M2078 176 C2138 176 2118 176 2178 176" fill="none" stroke="#ff9cf9" stroke-width="3" opacity="0.85"/>
+<path d="M370 1020 C1183 1020 1364 200 2178 200" fill="none" stroke="#ff6e6e" stroke-width="3" opacity="0.85"/>
+<path d="M2328 176 C2388 176 2358 176 2418 176" fill="none" stroke="#64b5f6" stroke-width="3" opacity="0.85"/>
+<path d="M2702 176 C2762 176 2742 176 2802 176" fill="none" stroke="#90caf9" stroke-width="3" opacity="0.85"/>
+<rect x="100" y="130" width="282.798828125" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 138 a8 8 0 0 1 8 -8 h266.798828125 a8 8 0 0 1 8 8 v26 h-282.798828125 z" fill="#2c313b"/>
+<text x="114" y="153" class="t">Your 9:16 start image</text>
+<circle cx="382.798828125" cy="176" r="5" fill="#64b5f6"/><text x="370.798828125" y="181" class="s" text-anchor="end">IMAGE</text>
+<circle cx="382.798828125" cy="200" r="5" fill="#81c784"/><text x="370.798828125" y="205" class="s" text-anchor="end">MASK</text>
+<rect x="110" y="220" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="235" class="k">image</text><text x="364.798828125" y="235" class="v" text-anchor="end">mikan_shot1.png</text>
+<rect x="110" y="244" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="259" class="k">upload</text><text x="364.798828125" y="259" class="v" text-anchor="end">image</text>
+<rect x="100" y="362" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 370 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="385" class="t">Wan 2.2 high-noise (motion)</text>
+<circle cx="370" cy="408" r="5" fill="#b39ddb"/><text x="358" y="413" class="s" text-anchor="end">MODEL</text>
+<rect x="110" y="428" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="443" class="k">unet_name</text><text x="352" y="443" class="v" text-anchor="end">wan2.2_i2v_A14b_hi…</text>
+<rect x="100" y="550" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 558 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="573" class="t">Wan 2.2 low-noise (detail)</text>
+<circle cx="370" cy="596" r="5" fill="#b39ddb"/><text x="358" y="601" class="s" text-anchor="end">MODEL</text>
+<rect x="110" y="616" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="631" class="k">unet_name</text><text x="352" y="631" class="v" text-anchor="end">wan2.2_i2v_A14b_lo…</text>
+<rect x="482.798828125" y="130" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M482.798828125 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="496.798828125" y="153" class="t">ModelSamplingSD3</text>
+<circle cx="482.798828125" cy="176" r="5" fill="#b39ddb"/><text x="494.798828125" y="181" class="s">model</text>
+<circle cx="752.798828125" cy="176" r="5" fill="#b39ddb"/><text x="740.798828125" y="181" class="s" text-anchor="end">MODEL</text>
+<rect x="492.798828125" y="196" width="250" height="20" rx="4" fill="#191c22"/><text x="500.798828125" y="211" class="k">shift</text><text x="734.798828125" y="211" class="v" text-anchor="end">5</text>
+<rect x="482.798828125" y="318" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M482.798828125 326 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="496.798828125" y="341" class="t">ModelSamplingSD3</text>
+<circle cx="482.798828125" cy="364" r="5" fill="#b39ddb"/><text x="494.798828125" y="369" class="s">model</text>
+<circle cx="752.798828125" cy="364" r="5" fill="#b39ddb"/><text x="740.798828125" y="369" class="s" text-anchor="end">MODEL</text>
+<rect x="492.798828125" y="384" width="250" height="20" rx="4" fill="#191c22"/><text x="500.798828125" y="399" class="k">shift</text><text x="734.798828125" y="399" class="v" text-anchor="end">5</text>
+<rect x="100" y="738" width="270" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 746 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="761" class="t">CLIPLoader</text>
+<circle cx="370" cy="784" r="5" fill="#ffd500"/><text x="358" y="789" class="s" text-anchor="end">CLIP</text>
+<rect x="110" y="804" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="819" class="k">clip_name</text><text x="352" y="819" class="v" text-anchor="end">umt5_xxl_fp8_e4m3f…</text>
+<rect x="110" y="828" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="843" class="k">type</text><text x="352" y="843" class="v" text-anchor="end">wan</text>
+<rect x="110" y="852" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="867" class="k">device</text><text x="352" y="867" class="v" text-anchor="end">default</text>
+<rect x="482.798828125" y="506" width="400" height="200" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M482.798828125 514 a8 8 0 0 1 8 -8 h384 a8 8 0 0 1 8 8 v26 h-400 z" fill="#2c313b"/>
+<text x="496.798828125" y="529" class="t">Motion prompt (what moves)</text>
+<circle cx="482.798828125" cy="552" r="5" fill="#ffd500"/><text x="494.798828125" y="557" class="s">clip</text>
+<circle cx="882.798828125" cy="552" r="5" fill="#ffa931"/><text x="870.798828125" y="557" class="s" text-anchor="end">CONDITIONING</text>
+<rect x="492.798828125" y="572" width="380" height="20" rx="4" fill="#191c22"/><text x="500.798828125" y="587" class="k">text</text><text x="864.798828125" y="587" class="v" text-anchor="end">The ginger tabby cat in a charcoal apron…</text>
+<rect x="482.798828125" y="836" width="400" height="200" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M482.798828125 844 a8 8 0 0 1 8 -8 h384 a8 8 0 0 1 8 8 v26 h-400 z" fill="#2c313b"/>
+<text x="496.798828125" y="859" class="t">Negative prompt</text>
+<circle cx="482.798828125" cy="882" r="5" fill="#ffd500"/><text x="494.798828125" y="887" class="s">clip</text>
+<circle cx="882.798828125" cy="882" r="5" fill="#ffa931"/><text x="870.798828125" y="887" class="s" text-anchor="end">CONDITIONING</text>
+<rect x="492.798828125" y="902" width="380" height="20" rx="4" fill="#191c22"/><text x="500.798828125" y="917" class="k">text</text><text x="864.798828125" y="917" class="v" text-anchor="end">色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰…</text>
+<rect x="100" y="974" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 982 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="997" class="t">VAELoader</text>
+<circle cx="370" cy="1020" r="5" fill="#ff6e6e"/><text x="358" y="1025" class="s" text-anchor="end">VAE</text>
+<rect x="110" y="1040" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="1055" class="k">vae_name</text><text x="352" y="1055" class="v" text-anchor="end">wan_2.1_vae.safeten…</text>
+<rect x="982.798828125" y="130" width="270" height="292" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M982.798828125 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="996.798828125" y="153" class="t">Size &amp; length (480x848, 81 …</text>
+<circle cx="982.798828125" cy="176" r="5" fill="#ffa931"/><text x="994.798828125" y="181" class="s">positive</text>
+<circle cx="982.798828125" cy="200" r="5" fill="#ffa931"/><text x="994.798828125" y="205" class="s">negative</text>
+<circle cx="982.798828125" cy="224" r="5" fill="#ff6e6e"/><text x="994.798828125" y="229" class="s">vae</text>
+<circle cx="982.798828125" cy="248" r="5" fill="#9aa3ad"/><text x="994.798828125" y="253" class="s">clip_vision_output</text>
+<circle cx="982.798828125" cy="272" r="5" fill="#64b5f6"/><text x="994.798828125" y="277" class="s">start_image</text>
+<circle cx="982.798828125" cy="296" r="5" fill="#64b5f6"/><text x="994.798828125" y="301" class="s">ref_pad_image</text>
+<circle cx="1252.798828125" cy="176" r="5" fill="#ffa931"/><text x="1240.798828125" y="181" class="s" text-anchor="end">positive</text>
+<circle cx="1252.798828125" cy="200" r="5" fill="#ffa931"/><text x="1240.798828125" y="205" class="s" text-anchor="end">negative</text>
+<circle cx="1252.798828125" cy="224" r="5" fill="#ff9cf9"/><text x="1240.798828125" y="229" class="s" text-anchor="end">latent</text>
+<rect x="992.798828125" y="316" width="250" height="20" rx="4" fill="#191c22"/><text x="1000.798828125" y="331" class="k">width</text><text x="1234.798828125" y="331" class="v" text-anchor="end">480</text>
+<rect x="992.798828125" y="340" width="250" height="20" rx="4" fill="#191c22"/><text x="1000.798828125" y="355" class="k">height</text><text x="1234.798828125" y="355" class="v" text-anchor="end">848</text>
+<rect x="992.798828125" y="364" width="250" height="20" rx="4" fill="#191c22"/><text x="1000.798828125" y="379" class="k">length</text><text x="1234.798828125" y="379" class="v" text-anchor="end">81</text>
+<rect x="992.798828125" y="388" width="250" height="20" rx="4" fill="#191c22"/><text x="1000.798828125" y="403" class="k">batch_size</text><text x="1234.798828125" y="403" class="v" text-anchor="end">1</text>
+<rect x="1352.798828125" y="130" width="312.353515625" height="334" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M1352.798828125 138 a8 8 0 0 1 8 -8 h296.353515625 a8 8 0 0 1 8 8 v26 h-312.353515625 z" fill="#2c313b"/>
+<text x="1366.798828125" y="153" class="t">Steps 1-2 (high-noise)</text>
+<circle cx="1352.798828125" cy="176" r="5" fill="#b39ddb"/><text x="1364.798828125" y="181" class="s">model</text>
+<circle cx="1352.798828125" cy="200" r="5" fill="#ffa931"/><text x="1364.798828125" y="205" class="s">positive</text>
+<circle cx="1352.798828125" cy="224" r="5" fill="#ffa931"/><text x="1364.798828125" y="229" class="s">negative</text>
+<circle cx="1352.798828125" cy="248" r="5" fill="#ff9cf9"/><text x="1364.798828125" y="253" class="s">latent_image</text>
+<circle cx="1665.15234375" cy="176" r="5" fill="#ff9cf9"/><text x="1653.15234375" y="181" class="s" text-anchor="end">LATENT</text>
+<rect x="1362.798828125" y="268" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1370.798828125" y="283" class="k">add_noise</text><text x="1647.15234375" y="283" class="v" text-anchor="end">enable</text>
+<rect x="1362.798828125" y="292" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1370.798828125" y="307" class="k">noise_seed</text><text x="1647.15234375" y="307" class="v" text-anchor="end">42</text>
+<rect x="1362.798828125" y="316" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1370.798828125" y="331" class="k">steps</text><text x="1647.15234375" y="331" class="v" text-anchor="end">4</text>
+<rect x="1362.798828125" y="340" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1370.798828125" y="355" class="k">cfg</text><text x="1647.15234375" y="355" class="v" text-anchor="end">1</text>
+<rect x="1362.798828125" y="364" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1370.798828125" y="379" class="k">sampler_name</text><text x="1647.15234375" y="379" class="v" text-anchor="end">euler</text>
+<rect x="1362.798828125" y="388" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1370.798828125" y="403" class="k">scheduler</text><text x="1647.15234375" y="403" class="v" text-anchor="end">simple</text>
+<rect x="1765.15234375" y="130" width="312.353515625" height="334" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M1765.15234375 138 a8 8 0 0 1 8 -8 h296.353515625 a8 8 0 0 1 8 8 v26 h-312.353515625 z" fill="#2c313b"/>
+<text x="1779.15234375" y="153" class="t">Steps 3-4 (low-noise)</text>
+<circle cx="1765.15234375" cy="176" r="5" fill="#b39ddb"/><text x="1777.15234375" y="181" class="s">model</text>
+<circle cx="1765.15234375" cy="200" r="5" fill="#ffa931"/><text x="1777.15234375" y="205" class="s">positive</text>
+<circle cx="1765.15234375" cy="224" r="5" fill="#ffa931"/><text x="1777.15234375" y="229" class="s">negative</text>
+<circle cx="1765.15234375" cy="248" r="5" fill="#ff9cf9"/><text x="1777.15234375" y="253" class="s">latent_image</text>
+<circle cx="2077.505859375" cy="176" r="5" fill="#ff9cf9"/><text x="2065.505859375" y="181" class="s" text-anchor="end">LATENT</text>
+<rect x="1775.15234375" y="268" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1783.15234375" y="283" class="k">add_noise</text><text x="2059.505859375" y="283" class="v" text-anchor="end">disable</text>
+<rect x="1775.15234375" y="292" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1783.15234375" y="307" class="k">noise_seed</text><text x="2059.505859375" y="307" class="v" text-anchor="end">0</text>
+<rect x="1775.15234375" y="316" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1783.15234375" y="331" class="k">steps</text><text x="2059.505859375" y="331" class="v" text-anchor="end">4</text>
+<rect x="1775.15234375" y="340" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1783.15234375" y="355" class="k">cfg</text><text x="2059.505859375" y="355" class="v" text-anchor="end">1</text>
+<rect x="1775.15234375" y="364" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1783.15234375" y="379" class="k">sampler_name</text><text x="2059.505859375" y="379" class="v" text-anchor="end">euler</text>
+<rect x="1775.15234375" y="388" width="292.353515625" height="20" rx="4" fill="#191c22"/><text x="1783.15234375" y="403" class="k">scheduler</text><text x="2059.505859375" y="403" class="v" text-anchor="end">simple</text>
+<rect x="2177.505859375" y="130" width="150" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M2177.505859375 138 a8 8 0 0 1 8 -8 h134 a8 8 0 0 1 8 8 v26 h-150 z" fill="#2c313b"/>
+<text x="2191.505859375" y="153" class="t">VAEDecode</text>
+<circle cx="2177.505859375" cy="176" r="5" fill="#ff9cf9"/><text x="2189.505859375" y="181" class="s">samples</text>
+<circle cx="2177.505859375" cy="200" r="5" fill="#ff6e6e"/><text x="2189.505859375" y="205" class="s">vae</text>
+<circle cx="2327.505859375" cy="176" r="5" fill="#64b5f6"/><text x="2315.505859375" y="181" class="s" text-anchor="end">IMAGE</text>
+<rect x="2417.505859375" y="130" width="284.158203125" height="220" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M2417.505859375 138 a8 8 0 0 1 8 -8 h268.158203125 a8 8 0 0 1 8 8 v26 h-284.158203125 z" fill="#2c313b"/>
+<text x="2431.505859375" y="153" class="t">CreateVideo</text>
+<circle cx="2417.505859375" cy="176" r="5" fill="#64b5f6"/><text x="2429.505859375" y="181" class="s">images</text>
+<circle cx="2417.505859375" cy="200" r="5" fill="#4db6ac"/><text x="2429.505859375" y="205" class="s">audio</text>
+<circle cx="2701.6640625" cy="176" r="5" fill="#90caf9"/><text x="2689.6640625" y="181" class="s" text-anchor="end">VIDEO</text>
+<rect x="2427.505859375" y="220" width="264.158203125" height="20" rx="4" fill="#191c22"/><text x="2435.505859375" y="235" class="k">fps</text><text x="2683.6640625" y="235" class="v" text-anchor="end">16</text>
+<rect x="2427.505859375" y="244" width="264.158203125" height="20" rx="4" fill="#191c22"/><text x="2435.505859375" y="259" class="k">bit_depth</text><text x="2683.6640625" y="259" class="v" text-anchor="end">auto</text>
+<rect x="2427.505859375" y="268" width="264.158203125" height="20" rx="4" fill="#191c22"/><text x="2435.505859375" y="283" class="k">color_space</text><text x="2683.6640625" y="283" class="v" text-anchor="end">sRGB</text>
+<rect x="2427.505859375" y="292" width="264.158203125" height="20" rx="4" fill="#191c22"/><text x="2435.505859375" y="307" class="k">chroma_subsampling</text><text x="2683.6640625" y="307" class="v" text-anchor="end">auto</text>
+<rect x="2427.505859375" y="316" width="264.158203125" height="20" rx="4" fill="#191c22"/><text x="2435.505859375" y="331" class="k">codec</text><text x="2683.6640625" y="331" class="v" text-anchor="end">none</text>
+<rect x="2801.6640625" y="130" width="270" height="172" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M2801.6640625 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="2815.6640625" y="153" class="t">SaveVideo</text>
+<circle cx="2801.6640625" cy="176" r="5" fill="#90caf9"/><text x="2813.6640625" y="181" class="s">video</text>
+<circle cx="3071.6640625" cy="176" r="5" fill="#90caf9"/><text x="3059.6640625" y="181" class="s" text-anchor="end">video</text>
+<rect x="2811.6640625" y="196" width="250" height="20" rx="4" fill="#191c22"/><text x="2819.6640625" y="211" class="k">filename_prefix</text><text x="3053.6640625" y="211" class="v" text-anchor="end">video/wan</text>
+<rect x="2811.6640625" y="220" width="250" height="20" rx="4" fill="#191c22"/><text x="2819.6640625" y="235" class="k">format</text><text x="3053.6640625" y="235" class="v" text-anchor="end">auto</text>
+<rect x="2811.6640625" y="244" width="250" height="20" rx="4" fill="#191c22"/><text x="2819.6640625" y="259" class="k">format.codec</text><text x="3053.6640625" y="259" class="v" text-anchor="end">auto</text>
+<rect x="2811.6640625" y="268" width="250" height="20" rx="4" fill="#191c22"/><text x="2819.6640625" y="283" class="k">codec</text><text x="3053.6640625" y="283" class="v" text-anchor="end">auto</text>
+</svg>

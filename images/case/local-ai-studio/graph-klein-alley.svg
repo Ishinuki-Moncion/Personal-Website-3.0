@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 2562 1142" width="2049" height="914" role="img" aria-labelledby="t">
+<title id="t">The workflow that placed the character into the alley: FLUX.3 Klein edit with two reference pictures</title>
+<style>.t{font:600 17px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:#e9edf2}.s{font:14px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:#b8c0c9}.v{font:13px Menlo,ui-monospace,monospace;fill:#9aa3ad}.k{font:13px Menlo,ui-monospace,monospace;fill:#6f7882}</style>
+<rect x="40" y="40" width="2561.628515625" height="1142" fill="#0d1015"/>
+<text x="64" y="74" class="k">The workflow that placed the character into the alley: FLUX.3 Klein edit with two reference pictures</text>
+<path d="M370 364 C430 364 423 176 483 176" fill="none" stroke="#ffd500" stroke-width="3" opacity="0.85"/>
+<path d="M370 176 C951 176 1080 176 1662 176" fill="none" stroke="#b39ddb" stroke-width="3" opacity="0.85"/>
+<path d="M1562 176 C1622 176 1602 200 1662 200" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1562 200 C1622 200 1602 224 1662 224" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1562 224 C1622 224 1602 248 1662 248" fill="none" stroke="#ff9cf9" stroke-width="3" opacity="0.85"/>
+<path d="M1932 176 C1992 176 1972 176 2032 176" fill="none" stroke="#ff9cf9" stroke-width="3" opacity="0.85"/>
+<path d="M370 600 C1118 600 1284 200 2032 200" fill="none" stroke="#ff6e6e" stroke-width="3" opacity="0.85"/>
+<path d="M2182 176 C2242 176 2212 176 2272 176" fill="none" stroke="#64b5f6" stroke-width="3" opacity="0.85"/>
+<path d="M883 176 C1065 176 1105 176 1287 176" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M1187 176 C1247 176 1227 200 1287 200" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<path d="M370 600 C783 600 874 224 1287 224" fill="none" stroke="#ff6e6e" stroke-width="3" opacity="0.85"/>
+<path d="M383 788 C790 788 880 248 1287 248" fill="none" stroke="#64b5f6" stroke-width="3" opacity="0.85"/>
+<path d="M383 1020 C790 1020 880 272 1287 272" fill="none" stroke="#64b5f6" stroke-width="3" opacity="0.85"/>
+<path d="M883 176 C943 176 923 176 983 176" fill="none" stroke="#ffa931" stroke-width="3" opacity="0.85"/>
+<rect x="100" y="130" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="153" class="t">Load Diffusion Model</text>
+<circle cx="370" cy="176" r="5" fill="#b39ddb"/><text x="358" y="181" class="s" text-anchor="end">MODEL</text>
+<rect x="110" y="196" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="211" class="k">unet_name</text><text x="352" y="211" class="v" text-anchor="end">flux-3-image-klein…</text>
+<rect x="100" y="318" width="270" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 326 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="341" class="t">CLIPLoader</text>
+<circle cx="370" cy="364" r="5" fill="#ffd500"/><text x="358" y="369" class="s" text-anchor="end">CLIP</text>
+<rect x="110" y="384" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="399" class="k">clip_name</text><text x="352" y="399" class="v" text-anchor="end">qwen3vl_4b_bf16.sa…</text>
+<rect x="110" y="408" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="423" class="k">type</text><text x="352" y="423" class="v" text-anchor="end">flux3</text>
+<rect x="110" y="432" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="447" class="k">device</text><text x="352" y="447" class="v" text-anchor="end">default</text>
+<rect x="100" y="554" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 562 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="114" y="577" class="t">VAELoader</text>
+<circle cx="370" cy="600" r="5" fill="#ff6e6e"/><text x="358" y="605" class="s" text-anchor="end">VAE</text>
+<rect x="110" y="620" width="250" height="20" rx="4" fill="#191c22"/><text x="118" y="635" class="k">vae_name</text><text x="352" y="635" class="v" text-anchor="end">flux2-vae.safetenso…</text>
+<rect x="482.798828125" y="130" width="400" height="200" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M482.798828125 138 a8 8 0 0 1 8 -8 h384 a8 8 0 0 1 8 8 v26 h-400 z" fill="#2c313b"/>
+<text x="496.798828125" y="153" class="t">Positive Prompt</text>
+<circle cx="482.798828125" cy="176" r="5" fill="#ffd500"/><text x="494.798828125" y="181" class="s">clip</text>
+<circle cx="882.798828125" cy="176" r="5" fill="#ffa931"/><text x="870.798828125" y="181" class="s" text-anchor="end">CONDITIONING</text>
+<rect x="492.798828125" y="196" width="380" height="20" rx="4" fill="#191c22"/><text x="500.798828125" y="211" class="k">text</text><text x="864.798828125" y="211" class="v" text-anchor="end">Put the woman from &lt;ref_image_1&gt; into &lt;r…</text>
+<rect x="1661.628515625" y="130" width="270" height="292" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M1661.628515625 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="1675.628515625" y="153" class="t">KSampler</text>
+<circle cx="1661.628515625" cy="176" r="5" fill="#b39ddb"/><text x="1673.628515625" y="181" class="s">model</text>
+<circle cx="1661.628515625" cy="200" r="5" fill="#ffa931"/><text x="1673.628515625" y="205" class="s">positive</text>
+<circle cx="1661.628515625" cy="224" r="5" fill="#ffa931"/><text x="1673.628515625" y="229" class="s">negative</text>
+<circle cx="1661.628515625" cy="248" r="5" fill="#ff9cf9"/><text x="1673.628515625" y="253" class="s">latent_image</text>
+<circle cx="1931.628515625" cy="176" r="5" fill="#ff9cf9"/><text x="1919.628515625" y="181" class="s" text-anchor="end">LATENT</text>
+<rect x="1671.628515625" y="268" width="250" height="20" rx="4" fill="#191c22"/><text x="1679.628515625" y="283" class="k">seed</text><text x="1913.628515625" y="283" class="v" text-anchor="end">1145530856</text>
+<rect x="1671.628515625" y="292" width="250" height="20" rx="4" fill="#191c22"/><text x="1679.628515625" y="307" class="k">steps</text><text x="1913.628515625" y="307" class="v" text-anchor="end">16</text>
+<rect x="1671.628515625" y="316" width="250" height="20" rx="4" fill="#191c22"/><text x="1679.628515625" y="331" class="k">cfg</text><text x="1913.628515625" y="331" class="v" text-anchor="end">1</text>
+<rect x="1671.628515625" y="340" width="250" height="20" rx="4" fill="#191c22"/><text x="1679.628515625" y="355" class="k">sampler_name</text><text x="1913.628515625" y="355" class="v" text-anchor="end">euler</text>
+<rect x="1671.628515625" y="364" width="250" height="20" rx="4" fill="#191c22"/><text x="1679.628515625" y="379" class="k">scheduler</text><text x="1913.628515625" y="379" class="v" text-anchor="end">simple</text>
+<rect x="1671.628515625" y="388" width="250" height="20" rx="4" fill="#191c22"/><text x="1679.628515625" y="403" class="k">denoise</text><text x="1913.628515625" y="403" class="v" text-anchor="end">1</text>
+<rect x="2031.628515625" y="130" width="150" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M2031.628515625 138 a8 8 0 0 1 8 -8 h134 a8 8 0 0 1 8 8 v26 h-150 z" fill="#2c313b"/>
+<text x="2045.628515625" y="153" class="t">VAEDecode</text>
+<circle cx="2031.628515625" cy="176" r="5" fill="#ff9cf9"/><text x="2043.628515625" y="181" class="s">samples</text>
+<circle cx="2031.628515625" cy="200" r="5" fill="#ff6e6e"/><text x="2043.628515625" y="205" class="s">vae</text>
+<circle cx="2181.628515625" cy="176" r="5" fill="#64b5f6"/><text x="2169.628515625" y="181" class="s" text-anchor="end">IMAGE</text>
+<rect x="2271.628515625" y="130" width="270" height="100" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M2271.628515625 138 a8 8 0 0 1 8 -8 h254 a8 8 0 0 1 8 8 v26 h-270 z" fill="#2c313b"/>
+<text x="2285.628515625" y="153" class="t">SaveImage</text>
+<circle cx="2271.628515625" cy="176" r="5" fill="#64b5f6"/><text x="2283.628515625" y="181" class="s">images</text>
+<circle cx="2541.628515625" cy="176" r="5" fill="#64b5f6"/><text x="2529.628515625" y="181" class="s" text-anchor="end">images</text>
+<rect x="2281.628515625" y="196" width="250" height="20" rx="4" fill="#191c22"/><text x="2289.628515625" y="211" class="k">filename_prefix</text><text x="2523.628515625" y="211" class="v" text-anchor="end">recipes/klei…</text>
+<rect x="100" y="742" width="282.798828125" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 750 a8 8 0 0 1 8 -8 h266.798828125 a8 8 0 0 1 8 8 v26 h-282.798828125 z" fill="#2c313b"/>
+<text x="114" y="765" class="t">LoadImage</text>
+<circle cx="382.798828125" cy="788" r="5" fill="#64b5f6"/><text x="370.798828125" y="793" class="s" text-anchor="end">IMAGE</text>
+<circle cx="382.798828125" cy="812" r="5" fill="#81c784"/><text x="370.798828125" y="817" class="s" text-anchor="end">MASK</text>
+<rect x="110" y="832" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="847" class="k">image</text><text x="364.798828125" y="847" class="v" text-anchor="end">dsh_73174994_093056_imag…</text>
+<rect x="110" y="856" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="871" class="k">upload</text><text x="364.798828125" y="871" class="v" text-anchor="end">image</text>
+<rect x="1286.93359375" y="130" width="274.694921875" height="244" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M1286.93359375 138 a8 8 0 0 1 8 -8 h258.694921875 a8 8 0 0 1 8 8 v26 h-274.694921875 z" fill="#2c313b"/>
+<text x="1300.93359375" y="153" class="t">ReferenceMultiLatent</text>
+<circle cx="1286.93359375" cy="176" r="5" fill="#ffa931"/><text x="1298.93359375" y="181" class="s">positive</text>
+<circle cx="1286.93359375" cy="200" r="5" fill="#ffa931"/><text x="1298.93359375" y="205" class="s">negative</text>
+<circle cx="1286.93359375" cy="224" r="5" fill="#ff6e6e"/><text x="1298.93359375" y="229" class="s">vae</text>
+<circle cx="1286.93359375" cy="248" r="5" fill="#64b5f6"/><text x="1298.93359375" y="253" class="s">images.image0</text>
+<circle cx="1286.93359375" cy="272" r="5" fill="#64b5f6"/><text x="1298.93359375" y="277" class="s">images.image1</text>
+<circle cx="1286.93359375" cy="296" r="5" fill="#64b5f6"/><text x="1298.93359375" y="301" class="s">images.image2</text>
+<circle cx="1561.628515625" cy="176" r="5" fill="#ffa931"/><text x="1549.628515625" y="181" class="s" text-anchor="end">positive</text>
+<circle cx="1561.628515625" cy="200" r="5" fill="#ffa931"/><text x="1549.628515625" y="205" class="s" text-anchor="end">negative</text>
+<circle cx="1561.628515625" cy="224" r="5" fill="#ff9cf9"/><text x="1549.628515625" y="229" class="s" text-anchor="end">empty_latent</text>
+<rect x="1296.93359375" y="316" width="254.69492187499998" height="20" rx="4" fill="#191c22"/><text x="1304.93359375" y="331" class="k">resolution</text><text x="1543.628515625" y="331" class="v" text-anchor="end">resize</text>
+<rect x="1296.93359375" y="340" width="254.69492187499998" height="20" rx="4" fill="#191c22"/><text x="1304.93359375" y="355" class="k">resolution.megapi…</text><text x="1543.628515625" y="355" class="v" text-anchor="end">1</text>
+<rect x="982.798828125" y="130" width="204.134765625" height="76" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M982.798828125 138 a8 8 0 0 1 8 -8 h188.134765625 a8 8 0 0 1 8 8 v26 h-204.134765625 z" fill="#2c313b"/>
+<text x="996.798828125" y="153" class="t">ConditioningZeroOut</text>
+<circle cx="982.798828125" cy="176" r="5" fill="#ffa931"/><text x="994.798828125" y="181" class="s">conditioning</text>
+<circle cx="1186.93359375" cy="176" r="5" fill="#ffa931"/><text x="1174.93359375" y="181" class="s" text-anchor="end">CONDITIONING</text>
+<rect x="100" y="974" width="282.798828125" height="148" rx="8" fill="#22262e" stroke="#3a414d"/>
+<path d="M100 982 a8 8 0 0 1 8 -8 h266.798828125 a8 8 0 0 1 8 8 v26 h-282.798828125 z" fill="#2c313b"/>
+<text x="114" y="997" class="t">Reference 2</text>
+<circle cx="382.798828125" cy="1020" r="5" fill="#64b5f6"/><text x="370.798828125" y="1025" class="s" text-anchor="end">IMAGE</text>
+<circle cx="382.798828125" cy="1044" r="5" fill="#81c784"/><text x="370.798828125" y="1049" class="s" text-anchor="end">MASK</text>
+<rect x="110" y="1064" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="1079" class="k">image</text><text x="364.798828125" y="1079" class="v" text-anchor="end">dsh_4c265327_092938_imag…</text>
+<rect x="110" y="1088" width="262.798828125" height="20" rx="4" fill="#191c22"/><text x="118" y="1103" class="k">upload</text><text x="364.798828125" y="1103" class="v" text-anchor="end">image</text>
+</svg>

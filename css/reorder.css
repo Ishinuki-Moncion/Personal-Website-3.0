@@ -1,0 +1,45 @@
+/* The home page in its new order (2026-12-18, the owner's approval): hero, Projects, Work, Photography, About,
+   Contact. Work reads as one line a job; the gallery shows the owner's five (2, 4, 6, 8, 12 of the old order), and its
+   button, like any of them, opens the viewer on all twelve. */
+/* Work (2026-12-23, the owner's pick): the job he has now large, with its sentence and the case studies that show it; the
+   earlier jobs in one row each (dates, title and company, sentence); education in one line a degree */
+#work .row { padding-block: 24px; }
+#work .work-grid { grid-template-columns: 17.5rem minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto 1fr; gap: 0 36px; align-items: start; }
+#work .row-meta { grid-area: 1 / 1 / span 2; margin: 0; padding-top: 0.7em; }
+#work .row-title { grid-area: 1 / 2; font-size: clamp(24px, 2.2vw, 32px); font-weight: var(--wght-light); line-height: 1.15; }
+#work .row-sub { grid-area: 2 / 2; margin-top: 6px; font-size: 1rem; }
+#work .row-text { grid-area: 1 / 3 / span 2; padding-top: 0.35em; }
+#work .row-desc { max-width: 46ch; font-size: clamp(15px, 1.2vw, 18px); line-height: 1.5; text-wrap: pretty; }
+#work .row-now { padding-block: 34px 38px; }
+#work .row-now .work-grid { grid-template-rows: auto auto 1fr; }
+#work .row-now .row-meta { grid-area: 1 / 1 / auto / span 2; margin-bottom: 12px; padding-top: 0; }
+#work .row-now .row-title { grid-area: 2 / 1 / auto / span 2; font-size: clamp(38px, 4vw, 58px); font-weight: 200; line-height: 1.02; }
+#work .row-now .row-sub { grid-area: 3 / 1 / auto / span 2; margin-top: 10px; font-size: clamp(15px, 1.2vw, 18px); }
+#work .row-now .row-text { grid-area: 2 / 3 / span 2; padding-top: 0.5em; }
+#work .row-now .row-desc { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; }
+.row-proof { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 14px; }
+.row-proof a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.02em; color: var(--signal-hot); transition: color var(--t-fast); }   /* the lighter cyan: this section's horizon is lit */
+.row-proof a:hover, .row-proof a:focus-visible { color: var(--fg); text-shadow: var(--glow-signal); }
+#work .heading-edu { margin: clamp(44px, 5vw, 72px) 0 18px; font-size: clamp(24px, 2.6vw, 38px); }
+#work .edu .row { padding-block: 16px; }
+#work .edu .row-title { font-size: clamp(20px, 1.7vw, 24px); }
+#work .edu .row-sub { grid-area: 1 / 3; margin-top: 0.3em; }
+@media (max-width: 820px) {
+  #work .row { padding-block: 20px; }
+  #work .row .work-grid { display: block; grid-template-columns: none; }
+  #work .row .row-meta { margin: 0 0 10px; padding: 0; }
+  #work .row .row-text { padding: 0; }
+  #work .row .row-desc { margin-top: 10px; font-size: 1rem; }
+  #work .row-now .row-title { font-size: 34px; }
+  html[lang="ja"] #work .row-now .row-title { font-size: min(34px, 7.1vw); }   /* テクニカルプロデューサー is one word: it stays on one line */
+  #work .edu .row { padding-block: 16px; }
+  .row-proof { flex-direction: column; gap: 0; margin-top: 6px; }
+  .row-proof a { min-height: 44px; }
+}
+/* the gallery: the first five on the page; "View all twelve" opens the viewer, which holds every photograph */
+.gallery-grid { position: relative; }
+/* five: two full rows (the first photograph spans two columns). The rest stay in the layout, invisible and out of the
+   tab order, not display: none: WebKit fetches a lazy image that is display: none at once (measured: 7 requests on a
+   cold load), and one that is merely invisible only as the gallery comes near. */
+.gallery-more { margin-top: clamp(20px, 3vw, 32px); }
+.gallery-grid .shot:nth-of-type(n + 6) { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; }
