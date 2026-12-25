@@ -12,7 +12,7 @@
    the far-side dots do. It fades in as the Earth assembles. The lite tier draws a point only (amber in shadow).
    Whether it is night in Tokyo comes from the globe's own sun (globe.tokyoIsNight). */
 import * as THREE from 'three';
-import { GLSL_GLOBE, ORBIT_R } from './globe.mjs?v=9';
+import { GLSL_GLOBE, ORBIT_R } from './globe.mjs?v=10';
 import { TOKYO, latLonToXYZ } from './data/places.mjs?v=2';
 import { inEarthShadow } from './sky-math.mjs?v=1';
 
@@ -119,6 +119,7 @@ export function createEye({ globe, detail = true }) {
     U.uPanel.value = 0.5 + 0.5 * view.dot(s);                         // the phase: 1 with the sun behind the viewer
   }
   function placeOnRing() {
+    globe.U.uEyeA.value = angle;   // the orbit is drawn as its trail (globe.mjs)
     U.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     local.set(Math.cos(angle) * ORBIT_R, 0, Math.sin(angle) * ORBIT_R);
     world.copy(local).applyMatrix4(orbit.matrixWorld);

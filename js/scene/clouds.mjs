@@ -10,7 +10,7 @@
    with the draw set, fades out between zoom 1.6 and 2.6 (the Japan and Tokyo levels are clear) and toward the poles
    from 60 to 72 degrees (the source mirrors its polar data there). On a small Earth (the phone) the outer line goes. */
 import * as THREE from 'three';
-import { GLSL_GLOBE } from './globe.mjs?v=9';
+import { GLSL_GLOBE } from './globe.mjs?v=10';
 import { FW, FH, FIELD_SLICE_MS, fieldSteps } from './clouds-field.mjs?v=1';   // the working field (the trial's r4 look was tuned at this size) and its steps
 
 const ZOOM_IN = 1.6, ZOOM_OUT = 2.6;
@@ -135,8 +135,10 @@ export async function createClouds({ globe, data }) {
           float dpx = abs(f - L) / w;
           line = max(line, (1.0 - smoothstep(max(hw - 0.5, 0.0), hw + 0.6, dpx)) * (i == 0 ? 0.35 * big : (i == 1 ? 0.6 : 0.9)));
         }
-        float fill = smoothstep(0.84, 0.93, f) * 0.07 * uOcean * (1.0 - landNear(uv, lat));
-        gl_FragColor = vec4(toSRGB(tonemap(lc * (line * 0.6 + fill) * k)) * globeK(), 1.0);
+        /* December 2026: the lines a quarter fainter than the look first chosen, and the fill a breath of it: over the sea east of
+           Japan it read as land */
+        float fill = smoothstep(0.84, 0.93, f) * 0.014 * uOcean * (1.0 - landNear(uv, lat));
+        gl_FragColor = vec4(toSRGB(tonemap(lc * (line * 0.46 + fill) * k)) * globeK(), 1.0);
       }`,
     transparent: true, depthWrite: false, depthTest: true,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor,

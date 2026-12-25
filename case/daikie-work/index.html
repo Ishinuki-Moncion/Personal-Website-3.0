@@ -15,18 +15,18 @@
 <meta property="og:description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
 <meta property="og:url" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/daikie-work/" />
 <meta property="og:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikie-work.jpg" />
-<meta property="og:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." />
+<meta property="og:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light that stands mirrored in still black water, with the Earth, Japan and Tokyo buttons at the edge." />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Daikie.Work — Personal Website 3.0" />
 <meta name="twitter:description" content="A portfolio with no build step and no framework that treats its real-time 3D scene as optional. Measured device speed sets the quality, and memory has a fixed budget." />
 <meta name="twitter:image" content="https://ishinuki-moncion.github.io/Personal-Website-3.0/images/case/daikie-work.jpg" />
-<meta name="twitter:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." />
+<meta name="twitter:image:alt" content="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light that stands mirrored in still black water, with the Earth, Japan and Tokyo buttons at the edge." />
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <!-- the head picture early: it is the first thing on the page -->
 <link rel="preload" href="../../images/case/daikie-work.avif" as="image" type="image/avif" fetchpriority="high" />
-<link rel="stylesheet" href="../../css/site.css?v=3.58" />
+<link rel="stylesheet" href="../../css/site.css?v=3.59" />
 <link rel="stylesheet" href="../../css/case.css?v=10" />
 <!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
      the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
@@ -116,7 +116,7 @@
     <figure class="packet-media packet-shot">
       <picture>
         <source type="image/avif" srcset="../../images/case/daikie-work.avif" />
-        <img src="../../images/case/daikie-work.jpg" width="1600" height="1000" alt="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light, with rain falling in front of it and the Earth, Japan and Tokyo buttons at the edge." decoding="async" fetchpriority="high" />
+        <img src="../../images/case/daikie-work.jpg" width="1600" height="1000" alt="This site's home page on a wide screen: the name Ishinuki Daikie on the left, and on the right the live 3D Earth turned toward Japan, inside a ring of light that stands mirrored in still black water, with the Earth, Japan and Tokyo buttons at the edge." decoding="async" fetchpriority="high" />
       </picture>
       <figcaption>The home page as it opens: the name, and the live Earth lit as it is over Tokyo at that moment.</figcaption>
     </figure>
@@ -170,11 +170,11 @@
           </div>
           <div>
             <dt>Real weather</dt>
-            <dd>The Earth carries the world's real cloud cover, drawn as thin contour lines. A scheduled job is set to fetch a new cloud map every three hours. A map older than nine hours is hidden, never shown as today's. At the Tokyo level the visitor picks the weather: clear, cloud or rain. The rain in the opening view is part of the scene's look, not a forecast.<span class="packet-facts-test">Tested in <code>scene-clouds</code>, <code>scene-tokyo-control</code></span></dd>
+            <dd>The Earth carries the world's real cloud cover, drawn as thin contour lines. A scheduled job is set to fetch a new cloud map every three hours. A map older than nine hours is hidden, never shown as today's. At the Tokyo level the visitor picks the weather: clear, cloud or rain. It rains in the scene only when rain is picked.<span class="packet-facts-test">Tested in <code>scene-clouds</code>, <code>scene-tokyo-control</code></span></dd>
           </div>
           <div>
             <dt>Closer views of Japan and a 3D Tokyo</dt>
-            <dd>Three buttons beside the globe, Earth, Japan and Tokyo, move the view between levels. Tokyo is a 3D model of the city's buildings from Japan's national PLATEAU data, with a control for the time of day.<span class="packet-facts-test">Tested in <code>scene-japan</code>, <code>scene-tokyo</code>, <code>scene-journey</code></span></dd>
+            <dd>Three buttons beside the globe, Earth, Japan and Tokyo, move the view between levels. Tokyo is a 3D model of the city's buildings from Japan's national PLATEAU data, with a control for the time of day. Tokyo Tower, the Skytree, the Rainbow Bridge and the Fuji TV building are modelled by hand.<span class="packet-facts-test">Tested in <code>scene-japan</code>, <code>scene-tokyo</code>, <code>scene-journey</code></span></dd>
           </div>
           <div>
             <dt>Quality adapts to each device</dt>
@@ -209,7 +209,7 @@
       <figure class="packet-inset">
         <picture>
           <source type="image/avif" srcset="../../images/case/daikie-work-tokyo.avif" />
-          <img src="../../images/case/daikie-work-tokyo.jpg" width="1600" height="1000" alt="The same page after pressing Tokyo: the ring now holds a 3D model of central Tokyo in late-afternoon light, with Shinjuku and Ikebukuro labelled on the skyline and a time-of-day panel beside it." decoding="async" loading="lazy" />
+          <img src="../../images/case/daikie-work-tokyo.jpg" width="1600" height="1000" alt="The same page after pressing Tokyo: the ring now holds a wide 3D view over Tokyo Bay in late-afternoon light, with the Rainbow Bridge in front, the city along the horizon, three stations named above it, and a time-of-day panel beside it." decoding="async" loading="lazy" />
         </picture>
         <figcaption>The Tokyo level, pinned to 16:00 with the scene's own time control. Everything in the ring is optional: the page around it works without it.</figcaption>
       </figure>

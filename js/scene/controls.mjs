@@ -5,8 +5,9 @@
      tokens with 44 px targets, injected by the scene so the default site never has them. Their keyboard: the
      arrows turn the Earth (orbit) or pan (below orbit), + and - change the level, Escape returns to the
      section's view. Tab reaches them from the hero; focus wears the site's one :focus-visible ring.
-   - Double-click (mouse) or double-tap (touch) on the globe: one level deeper, centred on that spot. Pinch on
-     touch: a level deeper or up. Drag: turn at orbit, pan below it. All of it only where nothing else is
+   - Double-click (mouse) or double-tap (touch) on the globe: one level deeper, centred on that spot (at Tokyo, where
+     nothing is deeper, the view turns to the spot). Pinch on touch: a level deeper or up. Drag: turn at orbit, pan at
+     Japan, look round at Tokyo; at the Earth a drag let go in motion runs on (THE FLICK, below). All of it only where nothing else is
      under the pointer (no link, control, text or photograph) and only on the globe itself.
    - NEVER: the wheel is not listened to at all, so it always scrolls the page, over the globe too. On touch the
      hero leaves vertical panning to the browser (touch-action: pan-y), so a vertical swipe that starts on the
@@ -15,7 +16,7 @@
      event. Outside the hero the browser keeps every gesture (pinch-zoom included); the buttons and the
      keyboard work everywhere.
    Styles: css/site.css, under html[data-scene="next"] (step L1); nothing inline in the HTML. */
-import { LEVELS, LADDER } from './story.mjs?v=11';
+import { LEVELS, LADDER } from './story.mjs?v=13';
 
 const IGNORE = 'a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [contenteditable], nav, img, picture, video, .shot, .lightbox, .mobile-menu, .deck, .deck-toggle, .scene-levels';
 const DRAG_PX = 4;           // mouse: movement before a press becomes a drag
@@ -28,7 +29,33 @@ const RING_CLEAR = 22;       // phones: the buttons' left edge from the disc's l
 /* Step L1: the buttons' styles live in css/site.css (scoped to html[data-scene="next"], tokens only); this module
    keeps no CSS. On desktop the stylesheet also places them: under the section ticks, inside one hairline frame
    (.scene-instrument, drawn here as an empty decorative element), the ticks above and the levels below. */
-export function createControls({ story, globe, overlay, onChange = () => {}, follow = false }) {
+/** pick(x, y): the place on the ground under a point of the page ({ lat, lon, x, y }), by whatever lens draws the level. glide(): whether
+    a flick may run on (not in the still scene, not paused). */
+export function createControls({ story, globe, overlay, pick = globe.pick, onChange = () => {}, follow = false, glide = () => false }) {
+  /* THE FLICK (December 2026; the owner: "Build all of it"). A drag at the Earth that is let go while it still moves keeps the globe turning, and
+     it slows down over about two seconds. A press anywhere stops it, a level button or a key wins over it, and after the usual rest
+     (story.mjs IDLE_MS) the view goes home to Japan as after any drag. It runs on the scene's own clock (update, from next.mjs). */
+  const FLICK = { span: 90, rest: 60, least: 160, most: 2600, mostY: 900, slow: 2.1, slowY: 3.4, end: 14 };   // ms, ms, css px/s (the least that counts; the most, across and up), 1/s, 1/s, css px/s
+  let trail = [], fling = null;   // the hand's last moves [ms, x, y]; the speed the globe runs on with
+  const trace = e => { trail.push([e.timeStamp, e.clientX, e.clientY]); while (trail.length > 2 && e.timeStamp - trail[0][0] > FLICK.span) trail.shift(); };
+  function letGo(e) {
+    const a = trail[0], b = trail.at(-1); trail = [];
+    story.hold(false);
+    if (!glide() || !a || a === b || e.timeStamp - b[0] > FLICK.rest || story.viewLevel() !== 'orbit') return;
+    const s = Math.max(0.016, (b[0] - a[0]) / 1000), held = (v, most) => Math.max(-most, Math.min(most, v / s));
+    const x = held(b[1] - a[1], FLICK.most), y = held(b[2] - a[2], FLICK.mostY) * 0.5;   // up and down it runs half as far: the poles stay in their place
+    if (Math.hypot(x, y) >= FLICK.least) fling = { x, y };
+  }
+  function update(dt) {
+    if (!fling) return;
+    if (!glide() || !story.takenOver() || story.viewLevel() !== 'orbit') { fling = null; return; }   // paused, sent home, or on its way to another level
+    if (!(dt > 0)) return;
+    const kx = Math.exp(-dt * FLICK.slow), ky = Math.exp(-dt * FLICK.slowY);
+    story.nudge(fling.x * (1 - kx) / FLICK.slow, fling.y * (1 - ky) / FLICK.slowY, true);   // the way gone in dt at a speed that falls so, whatever the frame rate
+    fling.x *= kx; fling.y *= ky;
+    if (Math.hypot(fling.x, fling.y) < FLICK.end) fling = null;
+  }
+  addEventListener('pointerdown', () => { fling = null; trail = []; }, { passive: true });
   // ---------------------------------------------------------------- the frame around the ticks and the levels (desktop)
   const frame = document.createElement('div');
   frame.className = 'scene-instrument';
@@ -51,11 +78,20 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
     b.textContent = LEVELS[level].label;
     b.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-describedby', help.id);
-    b.addEventListener('click', () => { story.takeOver({ level, why: 'button' }); onChange(); });
+    b.addEventListener('click', () => { fling = null; story.takeOver({ level, why: 'button' }); onChange(); });
     group.appendChild(b);
     return b;
   });
   (document.getElementById('home') || document.body).appendChild(group);
+  /* The circle round Japan (globe.mjs point) is drawn while its button is pointed at: by a mouse or a pen over it, or by the keyboard's focus. */
+  {
+    const b = buttons[LADDER.indexOf('japan')], by = { over: false, focus: false };
+    const set = (k, v) => { by[k] = v; globe.point(by.over || by.focus); onChange(); };
+    b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') set('over', true); });
+    b.addEventListener('pointerleave', () => set('over', false));
+    b.addEventListener('focus', () => set('focus', b.matches(':focus-visible')));
+    b.addEventListener('blur', () => set('focus', false));
+  }
 
   function setLevel(level) {
     for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.sceneLevel === level ? 'true' : 'false');
@@ -113,6 +149,7 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
   // ---------------------------------------------------------------- keyboard
   group.addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key !== 'Tab' && e.key !== 'Shift') fling = null;
     const r = globe.layout.r * KEY_STEP;
     const arrows = { ArrowLeft: [-r, 0], ArrowRight: [r, 0], ArrowUp: [0, -r], ArrowDown: [0, r] };
     if (arrows[e.key]) { e.preventDefault(); story.nudge(...arrows[e.key], false); onChange(); return; }   // focus is in the widget: the arrows are its own
@@ -135,9 +172,9 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
   const allowed = t => t instanceof Element && !t.closest(IGNORE) && !hasText(t);
   const onGlobe = (x, y) => (globe.shown ? globe.shown() : globe.fade()) > 0.5 && globe.reveal() > 0.9 && Math.hypot(x - globe.layout.cx, y - globe.layout.cy) <= globe.layout.r;
   const deeperAt = (x, y, why) => {
-    const g = globe.pick(x, y);
+    const g = pick(x, y);
     if (!g) return false;
-    story.stepLevel(1, { lat: g.lat, lon: g.lon, why });
+    story.stepLevel(1, { ...g, why });
     onChange();
     return true;
   };
@@ -158,9 +195,9 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
       getSelection()?.removeAllRanges();
     }
     press.x = e.clientX; press.y = e.clientY;
-    story.nudge(dx, dy, true); onChange();
+    story.nudge(dx, dy, true, e.clientX, e.clientY); trace(e); onChange();
   }, { passive: true });
-  const endPress = e => { if (press && e.pointerId === press.id) { if (press.dragging) story.hold(false); press = null; } };
+  const endPress = e => { if (press && e.pointerId === press.id) { if (press.dragging) { if (e.type === 'pointerup') letGo(e); else story.hold(false); } press = null; } };
   /* A press that is the globe's never starts a text selection. The press usually lands on the hero's heading (its box
      spans the page), so the browser anchors a selection there. Clearing it once when the drag begins is enough in
      Chromium, which then leaves it alone; WebKit starts it again on the next move and paints the label and the name
@@ -200,8 +237,8 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
       const ratio = Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, pinch.d0);
       if (!pinch.done && (ratio > PINCH || ratio < 1 / PINCH)) {
         pinch.done = true;
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, g = ratio > 1 ? globe.pick(mx, my) : null;
-        story.stepLevel(ratio > 1 ? 1 : -1, g ? { lat: g.lat, lon: g.lon, why: 'pinch' } : null);
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, g = ratio > 1 ? pick(mx, my) : null;
+        story.stepLevel(ratio > 1 ? 1 : -1, g ? { ...g, why: 'pinch' } : null);
         onChange();
       }
       return;
@@ -212,14 +249,14 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
       t.mode = Math.abs(dx) > SIDEWAYS * Math.abs(dy) ? 'turn' : 'page';
       if (t.mode === 'turn') story.hold(true);
     }
-    if (t.mode === 'turn') { story.nudge(t.x - px, t.y - py, true); onChange(); }
+    if (t.mode === 'turn') { story.nudge(t.x - px, t.y - py, true, t.x, t.y); trace(e); onChange(); }
   }, { passive: true });
   const endTouch = (e, cancelled) => {
     const t = touches.get(e.pointerId);
     if (!t) return;
     touches.delete(e.pointerId);
     if (pinch) { if (touches.size < 2) { pinch = null; story.hold(false); } return; }
-    if (t.mode === 'turn') story.hold(false);
+    if (t.mode === 'turn') { if (cancelled) story.hold(false); else letGo(e); }
     if (cancelled || t.mode !== null || e.timeStamp - t.t0 > TAP_MS) return;
     // a tap: two on the same spot of the globe make a double-tap (a tap on the eye or a mark is the labels')
     if (overlay?.hitTest(t.x, t.y)) { lastTap = null; return; }
@@ -232,7 +269,7 @@ export function createControls({ story, globe, overlay, onChange = () => {}, fol
   addEventListener('pointercancel', e => endTouch(e, true), { passive: true });   // the browser took the gesture: it scrolls
 
   return {
-    group, buttons, place, setLevel, setSection, setStrength,
-    debug: () => ({ pressed: buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.sceneLevel), touches: touches.size }),
+    group, buttons, place, setLevel, setSection, setStrength, update,
+    debug: () => ({ fling: fling ? { x: Math.round(fling.x), y: Math.round(fling.y) } : null, pressed: buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.sceneLevel), touches: touches.size }),
   };
 }

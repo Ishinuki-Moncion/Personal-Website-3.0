@@ -1,45 +1,59 @@
-/* The TOKYO level (T7, the owner's pick of 2026-11-29): the city itself inside the ring, seen from over the bay at a
- * slant, on the designed gentle bend (the ground falls away about a little planet of 40 km: one uniform, uBendK;
- * tokyo-light.mjs BEND), each bend name with its own fitted camera (BEND_CAMS) and the debug views in CAMS3D.
+/* The TOKYO level: the city itself inside the ring, seen from over Odaiba with the Rainbow Bridge in front, through a true
+ * fisheye lens 90 degrees across (the owner's pick of 2026-12-24; tokyo-lens.mjs, OPENING below), on the designed gentle bend
+ * (the ground falls away about a little planet of 60 km: one uniform, uBendK; tokyo-light.mjs BENDS). The debug views are in
+ * CAMS3D, the level's view until then among them (`city`), each with its own fitted camera.
  *
  * What it draws: the true ground and water (data/tokyo-ground.bin.gz, tools/build-tokyo-ground.mjs: OpenStreetMap's
  * water outlines and coast as a signed distance; open land in the city green); the buildings, Project PLATEAU's LOD1
  * solids for eight wards baked by tools/build-tokyo-city.mjs into two files (data/tokyo-city-a.bin.gz: every block of
  * 14 m and over, first and alone on a phone; data/tokyo-city-b.bin.gz: the rest, on the desktop, after), coloured by
  * their use with a window grid from their storeys, shadows marched over their height field toward the Sun (desktop),
- * red aviation lights on the tallest roofs; on the desktop the detailed models about Tokyo Station
- * (data/tokyo-lod2.bin.gz), swapped in with a dissolve;
+ * red aviation lights on the tallest roofs; for a view that stands near them (MODELS_NEAR) the detailed models about Tokyo
+ * Station (data/tokyo-lod2.bin.gz), swapped in with a dissolve;
  * 出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成 (SOURCES.md).
- * The light is one (time, weather) state (tokyo-light.mjs; the Sun is the globe's), with clouds on the curved sky;
- * what moves is tokyo-movers.mjs (trains, boats, a plane, cars); the time control's state comes in through setLook.
- * From tokyo.mjs it reuses the flat map's pure parts: the camera maths, the runs of data/tokyo-map.mjs (OpenStreetMap,
+ * By hand: Tokyo Tower, the Skytree and the Rainbow Bridge (tokyo-landmarks.mjs, tokyo-kit.mjs), and the trees near the eye.
+ * The light is one (time, weather) state (tokyo-light.mjs; the Sun is the globe's), worked out in linear light
+ * (tokyo-relight.mjs) on the level's own film (tokyo-film.mjs), with clouds on the curved sky. What moves: trains and cars
+ * (tokyo-movers.mjs), boats (tokyo-boats.mjs), what flies (tokyo-sky.mjs); the time control's state comes in through setLook.
+ * From tokyo.mjs it takes the flat map's pure parts: the camera maths, the runs of data/tokyo-map.mjs (OpenStreetMap,
  * ODbL), the ground's masks and the names' anchors (buildCitySteps), the names' placement.
  *
  * Frames: the level's flat map (metres, x east, y north, z up), the ground falling away with the Earth's curve,
- * heights drawn VEX times their true size so the skyline reads at a ring of 560 px. Everything writes and tests the
- * city's own depth (cleared when the city starts drawing). What should glow is authored above 1.0 (linear): the glow
- * pass lifts it; without it the picture stands as it is.
+ * heights drawn VEX times their true size so the skyline reads at a ring of 560 px. Everything writes and tests the film's
+ * own depth. What should glow is authored above 1.0 (linear): the film's bloom lifts it.
  *
  * Built in slices (no main-thread task over about 15 ms of this module's own work, measured in stats.timing; larger
  * slices only on a software rasteriser, sliceBudget); the picture comes up from its lights once a page load (DRAW_S);
  * under reduced motion it is simply there and the trains stand at stations. No allocation per frame, except the
  * names' placement when the camera has turned (throttled). */
 import {
-  makeCamera, fitFocal, project, layerRuns, buildCitySteps, hexRGB, R_EARTH, FOLLOW_K, HAZE, HAZE_DAY, GROUND, WATER, CITY_GLOW, ICE,
-  WARM, BOXM, ground, TOWERS, PHONE_NAMES, trainAt, placeNames, PALACE,
-} from './tokyo.mjs?v=2';
+  makeCamera, lookFrom, fitFocal, project, layerRuns, buildCitySteps, hexRGB, R_EARTH, FOLLOW_K, BOXM, ground, PHONE_NAMES, trainAt, placeNames, aimAt, MX, MY, ORIGIN,
+} from './tokyo.mjs?v=3';
+import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';
+import { LENS_GLSL, LENS_CUT, cutsFor, fitLens, rayOf, toRing } from './tokyo-lens.mjs?v=1';
+import { RELIT, RELIT_CITY, RELIT_GROUND, RELIT_ROAD, relitLook, relitGrade, relitTones } from './tokyo-relight.mjs?v=1';
+import { patchCity, tokyoTower, skytree, rainbowBridge, crossings, BRIDGE_GLSL, deckAt, onBridge, cutRun, isBridgeRun } from './tokyo-landmarks.mjs?v=1';
+import { makeKit, kitMeshes, treeSpots, treeMesh } from './tokyo-kit.mjs?v=1';
+import { blocksOf, seenSteps } from './tokyo-seen.mjs?v=1';
+import { BEACH, fujiTV, onBeach, rooftops, roadTrees } from './tokyo-near.mjs?v=1';
+import { createBoats } from './tokyo-boats.mjs?v=1';
+import { createSky } from './tokyo-sky.mjs?v=1';
 import { TOKYO_LINES } from './data/tokyo-map.mjs?v=1';
 import { loadCityAsync } from './data/tokyo-city.mjs?v=2';
 import { TOKYO, latLonToXYZ } from './data/places.mjs?v=2';
-import { lightState, hourJST, BENDS, BEND } from './tokyo-light.mjs?v=2';
-import { buildMovers3, buildCars3, INST_FLOATS, NC_MAX, CAR_FLOATS, MOVER3, TIME_K3 } from './tokyo-movers.mjs?v=2';
+import { lightState, hourJST, BENDS, BEND } from './tokyo-light.mjs?v=3';
+import { buildMovers3, buildCars3, INST_FLOATS, NC_MAX, CAR_FLOATS, TIME_K3 } from './tokyo-movers.mjs?v=3';
 import { decodeLod2Async } from './data/tokyo-lod2.mjs?v=1';
 
 export const URL_G = new URL('./data/tokyo-ground.bin.gz?v=1', import.meta.url).href;
 /* r4 l2: PLATEAU's DETAILED models (LOD2) for 1,800 m about Tokyo Station (data/tokyo-lod2.mjs; tools/build-tokyo-lod2.mjs),
-   on the desktop only: fetched beside the first file, decoded and built in slices once the level has landed, then
-   swapped in for the blocks they replace (see buildLod2 and l2Mat) */
+   on the desktop only, and only for a view that stands near them: fetched beside the first file, decoded and built in slices
+   once the level has landed, then swapped in for the blocks they replace (see buildLod2 and l2Mat). The opening view does not
+   ask for them: from Odaiba they are 5 to 8 km off, where a set-back is a pixel (measured, 2026-12-24: 0.04 % of the ring's pixels differ at noon,
+   0.10 % at night). */
 export const URL_L2 = new URL('./data/tokyo-lod2.bin.gz?v=1', import.meta.url).href;
+/** How near an eye has to stand to them (m, from Tokyo Station) for the detailed models to be fetched. */
+export const MODELS_NEAR = 5200;
 /** L2: the swap's cross-fade (s), the data texture's width (texels; two a building), the facing cull's margin (cos). */
 export const L2 = { fade: 0.45, texW: 2048, faceMargin: 0.14, slice: 9 };   // slice: ms of work between pauses (the level's own budget when smaller)
 /** The detailed models' file, fetched and gunzipped (the decode is the level's, in slices): the raw bytes. */
@@ -63,8 +77,6 @@ export async function loadGround(url = URL_G) {
 export const FAMILY = [0, 1, 2, 2, 2, 3, 3, 2, 2, 3, 4, 4, 5, 5, 5, 0];
 export const AVIATION_M = 120;   // round 2: only the tallest roofs carry a red light (was 60 m: too many)
 export const GLASS_M = 60;
-/** The rim's limb: the bright line's and the glow's scale heights (metres of the ray's closest pass over the bent ground). */
-export const LIMB_M = { line: 14, glow: 260 };
 /** The ray from p toward direction (dx, dy, dz) against the bent ground: [t of the first hit or Infinity]. */
 export function bentHit(p, d, focus, k) {
   const ex = p[0] - focus.x, ey = p[1] - focus.y;
@@ -106,8 +118,20 @@ export const URL_A = new URL('./data/tokyo-city-a.bin.gz?v=2', import.meta.url).
 export const URL_B = new URL('./data/tokyo-city-b.bin.gz?v=2', import.meta.url).href;
 const DEG = Math.PI / 180;
 const T0 = ground(139.7671, 35.6812);   // Tokyo Station
-/* The view: from over the bay off Odaiba (about 35.61N 139.80E, 2.5 km up), looking north-north-west: Tokyo Tower at
-   the left, Shinjuku's towers behind it, the Marunouchi wall and the palace in the middle, the Skytree at the right. */
+/* THE OPENING VIEW (the owner's pick, 2026-12-24): from over Odaiba, 560 m up, looking north-north-west over the Rainbow Bridge
+   to Tokyo Tower and the towers of Marunouchi, through a fisheye 90 degrees across the ring. */
+/** The footprint an irregular pattern (lit rooms, roofs, streets, ripples) is drawn for, in pixels of the ring: the film averages
+    sixteen frames a fraction of a pixel apart, so it may be finer than one frame could show. A regular one (the day's panes) may
+    not: it would beat with the pixels. */
+const FINE = 0.6;
+export const VEX = 1.35;                       // the heights' exaggeration
+export const OPENING = Object.freeze(lookFrom({ name: 'odaiba', eye: [139.7800, 35.6225, 560], at: [139.7590, 35.6520], half: 45, lens: 1, vex: VEX }));
+/** How far the visitor's hand turns the opening view (degrees of heading and of tilt from its rest): the city is built this
+    far round. Further left the wards are not in the data (Shinagawa), further right the Skytree and the river come in. */
+export const REACH = { yaw: [-8, 18], pitch: [-7, 6] };
+/* The other views, for renders and tests (?sceneDebug=1&tokyoCam=...). bay: from over the bay off Odaiba (about 35.61N 139.80E,
+   2.5 km up), looking north-north-west: Tokyo Tower at the left, Shinjuku's towers behind it, the Marunouchi wall and the
+   palace in the middle, the Skytree at the right. */
 const CAMS0 = {
   bay: { name: 'bay', tilt: 76, heading: 339, dist: 9800, horizon: 0.42, target: [T0[0] - 400, T0[1] + 700] },
   near: { name: 'near', tilt: 74, heading: 296, dist: 4300, horizon: 0.64, target: [T0[0] - 500, T0[1] + 300] },
@@ -125,39 +149,31 @@ export function fitFocalBent(c, k) {
   for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (bentHit(cam.pos, up(m), focus, k) < Infinity) lo = m; else hi = m; }
   return c.horizon / hi;
 }
-/* Round 2: the bend has its own camera, its focal fitted to the bent horizon (the strong bend, not chosen, is gone).
-   GENTLE keeps the skyline view's heading and target, looking down a little more (66 degrees, 6 km out; the old
-   74-degree view put the bent horizon under its own axis), its horizon at 0.44, falling about 0.06 to the sides. */
-const BEND_CAMS0 = {
-  gentle: { ...CAMS0.skyline, name: 'gentle', tilt: 66, dist: 6000, horizon: 0.44 },
-};
-export const BEND_CAMS = Object.fromEntries(Object.entries(BEND_CAMS0).map(([k, c]) => [k, Object.freeze({ ...c, focal: fitFocalBent(c, BEND_K(k)) })]));
+/* CITY: the level's view from 29 November to December 2026, over Toyosu looking west-north-west (66 degrees, 6 km out), its own
+   bend of 40 km and its focal fitted to the bent horizon (at 0.44, falling about 0.06 to the sides). Kept whole, for the line
+   of places. */
+const CITY0 = { ...CAMS0.skyline, name: 'city', tilt: 66, dist: 6000, horizon: 0.44, bend: 40000 };
+CAMS3D.city = Object.freeze({ ...CITY0, focal: fitFocalBent(CITY0, 1 / (2 * CITY0.bend)) });
 /* r4 l2: THE PROOF's camera (?sceneDebug=1&tokyoCam=proof), the reference's view (jeantimex/tokyo): from the south-east
    of Tokyo Station looking north-west over Marunouchi to the Imperial Palace, about 20 degrees down, the gentle bend's
    horizon high in the ring (the sky its top fifth). Fitted like the bend cameras. Not the level's default. Tried
    against the reference's noon still (SP/r4/l2/cam1, cam2): 3 km along the view, 1.1 km up, 2.4 km over the ground
    from the station (25 degrees down to it), aimed 500 m past it toward Otemachi, so the station sits left of the
    middle, the palace upper left and the Marunouchi and Otemachi towers in the middle, as the reference frames them. */
-const PROOF0 = { name: 'proof', tilt: 68, heading: 315, dist: 3000, horizon: 0.6, target: [T0[0] - 70, T0[1] + 500] };
-CAMS3D.proof = Object.freeze({ ...PROOF0, focal: fitFocalBent(PROOF0, BEND_K(BEND)) });
+const PROOF0 = { name: 'proof', tilt: 68, heading: 315, dist: 3000, horizon: 0.6, bend: 40000, target: [T0[0] - 70, T0[1] + 500] };
+CAMS3D.proof = Object.freeze({ ...PROOF0, focal: fitFocalBent(PROOF0, 1 / (2 * PROOF0.bend)) });
 export const NEAR = 40, FAR = 220000;
-export const VEX = 1.35;                       // the heights' exaggeration
-export const FLOOR_M = 3.7, BAY_M = 3.4;
 export const TOWER = { ratio: 1.3, min: 60, inset: 0.55 };   // a measured peak this far over the block: a tower on it
-export const LOW = { far: 9000, wedge: 44 };   // the low buildings (file b): within LOW.far m of the camera, LOW.wedge degrees of its heading
+export const LOW = { far: 9000, wedge: 66 };   // the low buildings (file b): within LOW.far m of the camera, LOW.wedge degrees of its heading
 export const DRAW_S = 1.6, DRAW = { windows: [0, 0.8], streets: [0.4, 1.1], movers: [0.9, 1.6] };
-/* The western hills: from this camera only their northern end reaches the ring, a lone mound at the left horizon
-   that read as a fault (stage 3); Fuji lies outside the view. Off: the horizon is the haze's. */
-export const HILLS_DRAWN = false;
 /** The buildings' cover (where they stand, drawn on the ground) in px a side, by tier. */
 export const COVER_PX = { desk: 2048, phone: 1024 };
 /** Road and rail lines: never drawn thinner than this (css px); a thinner line keeps its light by fading instead. */
 export const LINE_FLOOR = 1.25;
+/** The time-lapse of the cars near the eye (times life; far off they run at TIME_K3): on the bridge a stream one can follow. */
+export const NEAR_LAPSE = 6;
 export const SLICE_MS = 8;   // checked every few dozen buildings: a slice overshoots by a few ms at most
-export const LANDMARKS = [
-  { name: 'Tokyo Tower', lat: 35.6586, lon: 139.7454, h: 333, sides: 4, r0: 62, r1: 4, colour: '#c8372d', decks: [150, 250], k: 2.1 },   // the plate's seal vermilion
-  { name: 'Skytree', lat: 35.7101, lon: 139.8107, h: 634, sides: 12, r0: 40, r1: 5, colour: '#cdf3ff', decks: [350, 450], k: 1.35 },
-];
+export const LANDMARKS = ['Tokyo Tower', 'Skytree', 'Rainbow Bridge', 'Fuji TV Building'];   // by hand (tokyo-landmarks.mjs)
 /** Is a low building at (x, y) kept on the desktop: near enough the camera and inside its view's wedge. */
 export function keepLow(x, y, cam, far = LOW.far, wedge = LOW.wedge) {
   const dx = x - cam.pos[0], dy = y - cam.pos[1], d2 = dx * dx + dy * dy;
@@ -165,51 +181,25 @@ export function keepLow(x, y, cam, far = LOW.far, wedge = LOW.wedge) {
   const h = Math.hypot(cam.F[0], cam.F[1]), c = (dx * cam.F[0] + dy * cam.F[1]) / (Math.sqrt(d2) * h || 1);
   return c >= Math.cos(wedge * DEG);
 }
-/** A tapered prism (sides, radius r0 at z0 to r1 at z1, n storeys of rings): positions and a height fraction. */
-export function taperedPrism(sides, r0, r1, z0, z1, n = 12, bow = 0.55) {
-  const P = [], F = [];
-  for (let s = 0; s < sides; s++) {
-    for (let i = 0; i < n; i++) {
-      const f0 = i / n, f1 = (i + 1) / n, ra = r0 + (r1 - r0) * f0 ** bow, rb = r0 + (r1 - r0) * f1 ** bow;
-      const a0 = (s / sides) * 2 * Math.PI + Math.PI / sides, a1 = ((s + 1) / sides) * 2 * Math.PI + Math.PI / sides;
-      const za = z0 + (z1 - z0) * f0, zb = z0 + (z1 - z0) * f1;
-      const q = [[Math.cos(a0) * ra, Math.sin(a0) * ra, za, f0], [Math.cos(a1) * ra, Math.sin(a1) * ra, za, f0], [Math.cos(a1) * rb, Math.sin(a1) * rb, zb, f1], [Math.cos(a0) * rb, Math.sin(a0) * rb, zb, f1]];
-      for (const k of [0, 1, 2, 0, 2, 3]) { P.push(q[k][0], q[k][1], q[k][2]); F.push(q[k][3]); }
-    }
-  }
-  return { P, F };
-}
-
 const glslV3 = hex => { const [r, g, b] = hexRGB(hex); return `vec3(${r.toFixed(4)}, ${g.toFixed(4)}, ${b.toFixed(4)})`; };
-/* THE PRINT (stage 3, the orchestrator's art direction): the level in the palette and manner of the Japan plate
-   (js/scene/japan.mjs CREAM, GOLD, SEAL, PAPER_CENTRE/RIM; tools/build-japan-plate.mjs SEA_TONES, LAND, SHADE_INK), a
-   woodblock print, not realism. Day: a graded sky (bokashi) from indigo through paper-blue to cream; blocks in three
-   flat tones by the way a face looks; the far wards a pale silhouette; Prussian water. Night: indigo, gold. These are
-   display colours (written as they are: no linear step here, as the rest of this level). */
-export const PRINT = {
-  cream: '#efe6d2', gold: '#e2b55a', seal: '#c8372d',                         // japan.mjs CREAM, GOLD, SEAL
-  nightTop: '#0d1638', nightRim: '#060a1a',                                   // japan.mjs PAPER_CENTRE, PAPER_RIM
-  skyTop: '#1f2f63', paperBlue: '#a9bfd6',                                    // the day sky's indigo and paper-blue
-  sunlit: '#e6dabd', side: '#6f86a0', shade: '#2b3f63', roof: '#e8e8e0',      // the blocks by day
-  park: '#3d5a55', land: '#3b4772', landBuilt: '#4d5a80',                     // open ground; the land near the plate's LAND (38, 45, 80), the built land lighter
-  prussian: '#123a5e', prussianFar: '#5f7f9e', prussianNight: '#060f20',      // the water
-  nightBlock: '#0a1129', nightRimLit: '#1c2b57', nightLand: '#070c1e', nightHaze: '#1d2a58',
-};
-const P3 = Object.fromEntries(Object.entries(PRINT).map(([k, v]) => [k, glslV3(v)]));
 /* T7: the light's uniforms (tokyo-light.mjs lightState, set in update) and what every material derives from them:
    the designed bend, the sky in a direction (with its clouds), the haze, the shadows over the blocks' height field.
    THE BEND (round 2): every point is lowered by d * d * uBendK (uBendK = 1 / (2 Rb), d its ground distance from
    uFocus, where the camera looks), in camOf, so the ground's ray cast, the blocks, roads, trains, lamps and lights all
    take the same curve; one uniform, which a later stage can animate. */
 const GLSL = /* glsl */`
-  uniform vec4 uLens; uniform vec2 uRes; uniform float uDpr, uFocal, uFade, uNight, uDraw, uClock, uStill;
+  #define NEAR_M ${NEAR.toFixed(1)}
+  #define RING_K clamp(uLens.z / (280.0 * uDpr), 0.65, 1.0)
+  uniform vec4 uLens; uniform vec2 uRes; uniform float uDpr, uDraw, uClock, uStill;
+  ${LENS_GLSL}
   uniform vec3 uCamPos, uCamF, uCamR, uCamU, uSun;
-  uniform vec3 uSunCol, uZen, uMid, uHor, uSunSide, uAmb, uHaze, uLimb, uCloudLit; uniform vec4 uWin;   // uWin: work, home, shop, lamps
+  uniform vec3 uSunCol, uZen, uMid, uHor, uSunSide, uAmb, uLimb, uCloudLit; uniform vec4 uWin;   // uWin: work, home, shop, lamps
   uniform float uSunK, uDay, uTwi, uHazeK, uWet, uGlitter, uOver, uCityGlow, uShadow, uCloud, uCloudH, uCloudA;
   uniform vec2 uFocus; uniform float uBendK, uDipZ, uTraffic;
-  uniform sampler2D uCov; uniform vec4 uCity; uniform vec2 uCovN;
+  uniform sampler2D uCov; uniform vec4 uCity;
   uniform sampler2D uOcc; uniform vec4 uLit;   // round 4 c2: the city's openness (made at load); uLit: lamp pools, windows' show, 0, 0
   uniform float uL2Fade;   // r4 l2: the detailed models' swap (0..1)
+  #define FINE ${FINE.toFixed(2)}
   /* T7 dive (setDive): uDiveMask the city's disc while the Japan map is still round it (x, y its centre, z..w the
      ground distance over which it gives way to the map); uFogT the haze's path length cap (from high above the haze is
      the air under the eye, not a horizontal path); uRoofK the unbuilt blocks' roofs laid flat on the ground */
@@ -226,12 +216,10 @@ const GLSL = /* glsl */`
     vec3 air = uLimb * mix(0.55, 1.0, uDay) * (1.0 - 0.5 * uOver);
     return c * f + air * (0.5 * pow(r, 30.0) + 0.14 * pow(r, 5.0));
   }
-  float dayK(){ return uDay; }
   float h1(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float fbm(vec2 p){ return vn2(p) * 0.5 + vn2(p * 2.03 + 7.1) * 0.27 + vn2(p * 4.1 + 3.3) * 0.15 + vn2(p * 8.3 + 1.7) * 0.08; }
   vec3 bend(vec3 p){ vec2 e = p.xy - uFocus; p.z -= dot(e, e) * uBendK; return p; }
   vec3 camOf(vec3 p){ vec3 d = bend(p) - uCamPos; d.z -= dot(d.xy, d.xy) / ${(2 * R_EARTH).toFixed(1)}; return vec3(dot(d, uCamR), dot(d, uCamU), dot(d, uCamF)); }
   /* round 2: 1 where the point p (drawn metres, unbent) is seen over the bent ground, 0 where the planet's curve hides
@@ -246,17 +234,14 @@ const GLSL = /* glsl */`
     float t = (B < 0.0 && D > 0.0) ? 2.0 * C / (-B + sqrt(D)) : 1e9;
     return step(L - 4.0 - 0.002 * L, t) * diveMaskK(p.xy);   // T7 dive: none outside the city's disc while the map is round it
   }
-  vec2 devOf(vec3 c){ return uLens.xy + uFocal * c.xy / c.z * uLens.z; }
+  vec2 devOf(vec3 c){ return uLens.xy + lensRing(c) * uLens.z; }
   vec4 clipOfDev(vec2 dev, float z){ return vec4((dev / uRes * 2.0 - 1.0) * z, (z * ${((FAR + NEAR) / (FAR - NEAR)).toFixed(6)} - ${((2 * FAR * NEAR) / (FAR - NEAR)).toFixed(3)}), z); }
-  vec3 hazeOf(){ return uHaze; }
   float fogOf(float t){
     t = min(t, uFogT);   // T7 dive
     float L = mix(24000.0, 32000.0, uDay) / uHazeK;
     float f = 1.0 - exp(-max(t - 1200.0, 0.0) / L);
     return clamp(f * mix(0.92, 0.88, uDay), 0.0, 0.95);
   }
-  /* the haze's colour; by night the city's warm light in the low haze over the dense wards */
-  vec3 fogCol(float t){ float s = smoothstep(4000.0, 26000.0, min(t, uFogT)); return uHaze * mix(0.85, 1.0, s) + ${glslV3('#7a5032')} * 0.22 * (1.0 - uDay) * uCityGlow * mix(1.0, 0.2, uOver) * (0.4 + 0.6 * s); }   // prod: hardly brown under an overcast (a rainy night read grey-brown)
   float drawK(vec2 w){ return uStill > 0.5 ? 1.0 : smoothstep(w.x, w.y, uDraw); }
   /* ROUND 2 CLOUDS. The noise is turned 37 degrees and shifted between octaves (no octave lines up with another, so
      no tile repeats) and its domain is warped once (no round blobs). A cell of the deck is about 1.9 km (4.2 km
@@ -271,13 +256,11 @@ const GLSL = /* glsl */`
     return fbmR(p, oct);
   }
   float cloudTh(){ return mix(0.58, 0.24, uCloud); }
-  /* the clouds' cover over a ground point (their deck at uCloudH) */
-  float cloudAt(vec2 w){ float th = cloudTh(); return smoothstep(th, th + mix(0.14, 0.40, uOver), cloudN(w, 5)); }
-  /* the same deck, soft (three octaves, a wide edge): the shadows on the city, large and soft */
+  /* the clouds' deck, soft (three octaves, a wide edge): the shadows on the city, large and soft */
   float cloudSoft(vec2 w){ float th = cloudTh(); return smoothstep(th - 0.08, th + 0.30, cloudN(w, 3)); }
   /* the sky in direction d: the horizon (orange toward the sun at the golden hour, cooler away from it), a middle band
      (peach to pale green-blue), the zenith; the sun's halo; the city's glow low down at night; and the clouds */
-  vec3 skyOf(vec3 d){
+  vec3 skyBase(vec3 d){   // without the clouds: what the glass and the ground's horizon take (the noise of the clouds is most of a shader's size, and of the time its pipeline takes to build)
     float e = max(d.z - uDipZ, 0.0);   // measured from the bent horizon (round 2), not the true horizontal
     vec2 sh = normalize(uSun.xy + vec2(1e-5, 0.0));
     float az = dot(normalize(d.xy + vec2(1e-5, 0.0)), sh) * 0.5 + 0.5;          // 1 toward the sun, 0 away
@@ -288,7 +271,12 @@ const GLSL = /* glsl */`
     float c = max(dot(d, uSun), 0.0);
     s += uSunCol * uSunK * (pow(c, 16.0) * 0.30 + pow(c, 900.0) * 3.0) * (1.0 - uOver);
     s += uSunSide * uTwi * pow(c, 6.0) * 0.35 * (1.0 - uOver);
-    s += ${glslV3('#7a5032')} * (1.0 - uDay) * uCityGlow * mix(1.0, 0.35, uOver) * (0.30 * exp(-e * 14.0) + mix(0.05, 0.0, uOver) * exp(-e * 3.0));   // round 3: under an overcast only low down
+    s += ${glslV3('#6e3f44')} * (1.0 - uDay) * uCityGlow * mix(1.0, 0.35, uOver) * (0.30 * exp(-e * 14.0) + mix(0.05, 0.0, uOver) * exp(-e * 3.0));   // round 3: under an overcast only low down
+    return s;
+  }
+  vec3 skyOf(vec3 d){
+    vec3 s = skyBase(d);
+    float e = max(d.z - uDipZ, 0.0), az = dot(normalize(d.xy + vec2(1e-5, 0.0)), normalize(uSun.xy + vec2(1e-5, 0.0))) * 0.5 + 0.5, c = max(dot(d, uSun), 0.0);
     // the clouds on their deck (seen from the camera's height); lit by the sun's colour, by night from below by the city
     /* round 2: the deck at least 1.5 km over the eye (the strong bend's camera flies above an overcast's true base); it
        fades out softly toward the bent horizon and with distance, and toward the ring's edge (gCloudK); lit by the
@@ -308,11 +296,14 @@ const GLSL = /* glsl */`
          darker than the sky with a faint warm underside: the sky's deep gradient is the picture, not the clouds */
       float nk = (1.0 - smoothstep(0.12, 0.6, uDay)) * (1.0 - uOver);
       float n = cloudN(w, 6), th = cloudTh() + 0.13 * nk;
-      float cv = smoothstep(th, th + mix(0.07, 0.34, uOver), n) * (1.0 - smoothstep(60000.0, 200000.0, tc));
+      float cv = smoothstep(th - 0.012, th + mix(0.17, 0.34, uOver), n); cv = mix(cv * (1.35 - 0.35 * cv), cv, uOver) * (1.0 - smoothstep(60000.0, 200000.0, tc));   // the edge thins out over a quarter of the cloud
       cv *= mix(1.0, 0.45 * (1.0 - smoothstep(0.02, 0.20, e)), nk);
       // a cloud's body: bright at its thin edges, greyer in its thick core (its base, seen from under it)
       float core = smoothstep(0.02, 0.26, n - th);
       vec3 cl = uCloudLit * mix(1.08, mix(0.95, 0.80, uDay), core * (1.0 - 0.6 * uOver));
+      /* it stands up: where the cloud is thicker on the Sun's side it lies in its own shade, and the side turned to the Sun is bright */
+      float lean = clamp((n - cloudN(w + normalize(uSun.xy + vec2(1e-5, 0.0)) * 620.0, 4)) * 7.0, -1.0, 1.0) * (1.0 - uOver);
+      cl *= 1.0 + lean * mix(0.10, 0.17, uDay);
       cl += uSunSide * uTwi * pow(az, 2.0) * 0.55 * (1.0 - 0.7 * uOver) * (1.0 - 0.5 * core);   // the low light on the sun's side
       cl += uSunCol * uSunK * pow(c, 8.0) * 0.30 * (1.0 - uOver) * (1.0 - core);           // silver lining near the sun
       // an overcast deck: broad lighter and darker rolls (never blobs), and the rain's darker base
@@ -331,7 +322,7 @@ const GLSL = /* glsl */`
   }
   /* the blocks' heights (the cover's red: metres / 1.5) at a ground point, nearest texel; 0 outside */
   float hAt(vec2 g){ vec2 cu = (g - uCity.xy) / (uCity.zw - uCity.xy); if (cu.x < 0.0 || cu.y < 0.0 || cu.x > 1.0 || cu.y > 1.0) return 0.0;
-    return texelFetch(uCov, ivec2(cu * uCovN), 0).r * 382.5 * ${VEX.toFixed(2)}; }   // the canvas texture is flipped on upload: row 0 is the south
+    return texture2D(uCov, cu).r * 382.5 * ${VEX.toFixed(2)}; }   // the canvas texture is flipped on upload: row 0 is the south
   /* the sun's light at p (unbent drawn metres): a march toward the sun over the height field, twelve steps out to
      about 1.2 km (the golden hour's long shadows) */
   float sunShadow(vec3 p){
@@ -360,10 +351,12 @@ const GLSL = /* glsl */`
   /* how much of the sky the ground at g sees: 1 on open land, down to 0.3 deep in a narrow street among towers */
   float groundOpen(vec2 g){ vec4 o = occAt(g); return 1.0 - clamp(o.y * 2.2 + o.z * 1.2, 0.0, 0.75); }
 `;
-const FRAG = GLSL + /* glsl */`
-  float ringK(){ float d = length(gl_FragCoord.xy - uLens.xy); return 1.0 - smoothstep(uLens.z - 1.5 * uDpr, uLens.z + 0.5 * uDpr, d); }
-`;
 const v2 = a => `vec2(${a[0].toFixed(2)}, ${a[1].toFixed(2)})`;
+/** The fragments' head: the level's helpers and the light (tokyo-relight.mjs). The film masks the ring and fades the level, no shader here does. */
+const FRAG = GLSL + `
+#define DRAW_W ${v2(DRAW.windows)}
+#define DRAW_S ${v2(DRAW.streets)}
+` + RELIT;
 
 /* ---- ROUND 4 c2: THE BUILDINGS' SHARED LIGHT. Every building material (the blocks here; the detailed models next)
    includes FRAG + CITY_GLSL and calls cityShade(), so all are lit and windowed alike. The arguments, all in the
@@ -460,8 +453,9 @@ export const CITY_GLSL = /* glsl */`
     rc = mix(rc, vec3(0.58, 0.60, 0.61), step(0.78, rk));   // some darker membrane
     vec2 rc4 = floor(p.xy / 3.5), rf = fract(p.xy / 3.5);
     float box = step(0.78, h1(vec3(rc4, seed * 3.0))) * step(0.12, rf.x) * step(rf.x, 0.88) * step(0.12, rf.y) * step(rf.y, 0.88);
-    vec2 fwr = fwidth(p.xy / 3.5); box *= 1.0 - smoothstep(0.25, 0.6, max(fwr.x, fwr.y));
-    rc = mix(rc, mix(vec3(0.58, 0.60, 0.62), vec3(0.92, 0.92, 0.90), h1(vec3(rc4, 9.0))), box * flatR);
+    vec2 fwr = fwidth(p.xy / 3.5) * FINE; box *= 1.0 - smoothstep(0.25, 0.6, max(fwr.x, fwr.y));
+    float nearR = 1.0 - smoothstep(1900.0, 2700.0, length(p - uCamPos)); box *= 1.0 - nearR;   // near the eye real things stand on the roofs (tokyo-near.mjs)
+    rc = mix(rc, mix(vec3(0.58, 0.60, 0.62), vec3(0.92, 0.92, 0.90), h1(vec3(rc4, 9.0))), box * flatR) * mix(1.0, 0.90 + 0.16 * vn2(p.xy / 11.0) * (0.7 + 0.6 * vn2(p.xy / 3.1)), nearR);
     /* T7 points2: roof colours that survive the golden hour's shade: the flat roofs' coats a little varied (a pale
        green urethane, a warm beige), the sloped tiles in their own colours (blue-grey, terracotta, green-grey, brown) */
     float rk2 = fract(seed * 9.71);
@@ -493,17 +487,25 @@ export const CITY_GLSL = /* glsl */`
     float wx = smoothstep(rect.x - fw.x, rect.x + fw.x, f.x) * (1.0 - smoothstep(rect.y - fw.x, rect.y + fw.x, f.x));
     float wy = smoothstep(rect.z - fw.y, rect.z + fw.y, f.y) * (1.0 - smoothstep(rect.w - fw.y, rect.w + fw.y, f.y));
     float area = (rect.y - rect.x) * (rect.w - rect.z);
-    float wd = 1.0 - smoothstep(0.35, 0.9, max(fw.x, fw.y));       // far: the panes fade to their mean
+    float wd = 1.0 - smoothstep(0.24, 0.78, max(fw.x, fw.y));       // far: the panes fade to their mean
     float wdR = 1.0 - smoothstep(0.45, 1.1, fw.y);                  // r4 c3: the floor bands hold further than the bays
     float above = step(1.0, id.y) * step(h, 1e4);
     float ground = 1.0 - step(1.0, id.y);
     // homes and the unknown: some bays plain wall (re-implemented from jeantimex/tokyo's idea)
     float plainBay = (fam < 0.5 || (fam > 2.5 && fam < 3.5)) && tall < 0.5 ? step(h1(vec3(id, seed * 31.0)), 0.2) : 0.0;
     float pane = mix(mix(area, wy * (rect.y - rect.x), wdR), wx * wy * (1.0 - plainBay), wd) * above;
+    /* the large order, for what stands near the eye, where single panes run together at the page's own size: piers every few bays, a belt
+       of wall every few storeys, each building its own; no window is lit behind them */
+    float nearB = 1.0 - smoothstep(1500.0, 3200.0, length(p - uCamPos)), sty = fract(seed * 53.7), order = 0.0;
+    if (nearB > 0.0 && top > 13.0) {
+      vec2 mm = sty < 0.38 ? vec2(4.0, 5.0) : sty < 0.68 ? vec2(3.0, 40.0) : vec2(7.0, 3.0), mc = vec2(cell.x / mm.x, (cell.y - 1.0) / mm.y), mf = fract(mc), mw = fwidth(mc) + 1e-4;
+      float hx = 0.42 / mm.x, hy = 0.85 / mm.y;
+      order = max(1.0 - smoothstep(hx - mw.x * 0.6, hx + mw.x * 0.6, min(mf.x, 1.0 - mf.x)), 1.0 - smoothstep(hy - mw.y * 0.6, hy + mw.y * 0.6, mf.y)) * nearB;
+      order = max(order, smoothstep(top - 2.6, top - 1.6, h) * nearB); pane *= 1.0 - 0.93 * order;
+    }
     // by day: glass, the sky mirrored (towers most, more at a grazing look), the sun's glint
     vec3 rv = reflect(rd, n3); float rvz = rv.z; rv.z = abs(rv.z) * 0.6 + 0.04;
-    gCloudK = 0.0;   // round 3 (cost): the glass mirrors the sky without its clouds (a cloud march a fragment was the towers' largest cost)
-    vec3 skyR = skyOf(rv); skyR = mix(vec3(dot(skyR, vec3(0.333))), skyR, 0.6);   // the sky in glass, a little greyed
+    vec3 skyR = skyBase(rv); skyR = mix(vec3(dot(skyR, vec3(0.333))), skyR, 0.6);   // the sky in glass, a little greyed
     float fres = pow(1.0 - abs(dot(rd, n3)), 3.0);
     float mir = tall > 0.5 ? mix(0.62, 0.9, fres) : mix(0.14, 0.4, fres);
     vec3 gTint = tall > 0.5 ? gTone * mix(1.0, 0.62, punched) : vec3(0.40, 0.43, 0.46);
@@ -579,11 +581,13 @@ export const CITY_GLSL = /* glsl */`
     // the building's mean over its storeys (what the far levels show)
     float bldRate = clamp(mix(mix(rate0, rate0 * 0.9 + (1.0 - rate0) * 0.04, byFloor), tMean, towerK), 0.0, 0.95);
     float litOld = max(step(h1(vec3(id.y, seed * 13.1, 2.0)), share * (fam > 0.5 && fam < 1.5 ? 0.55 : 0.18)), step(h1(vec3(floor(id.x / 2.0), id.y, seed * 91.7)), share * 0.9) * step(h1(vec3(id, seed * 17.3)), 0.82));
-    float lit = mix(litOld, step(h1(vec3(id, seed * 17.3)), rowRate), nW);
+    litOld *= mix(1.0, step(h1(vec3(floor(id.x / 3.0), id.y, seed * 41.3)), 0.92), nearB);   // near: here and there a whole room dark among the lit
+    vec2 idn = nearB > 0.5 ? vec2(floor(id.x * 0.5) + 0.25, id.y) : id;                      // near: a room is two bays wide
+    float lit = mix(litOld, step(h1(vec3(idn, seed * 17.3)), rowRate), nW);
     float glowB = mix(0.65, 1.25, b3);
-    float bright = mix(mix(0.55, 1.15, h1(vec3(id * 1.7, seed))), mix(0.3, 1.35, h1(vec3(id * 1.7, seed))) * glowB, nW);
+    float bright = mix(mix(0.55, 1.15, h1(vec3(id * 1.7, seed))), mix(0.3, 1.35, h1(vec3(idn * 1.7, seed))) * glowB, nW) * mix(1.0, 0.80, nW * nearB);   // (at the golden hour the near windows shine as in the picture the owner picked)
     // colours: the old (golden hour) by use, the night's by room or by building
-    vec3 wcOld = fam > 0.5 && fam < 1.5 ? vec3(1.0, 0.93, 0.82) : fam > 1.5 && fam < 2.5 ? vec3(1.0, 0.86, 0.66) : vec3(1.0, 0.76, 0.48);
+    vec3 wcOld = fam > 0.5 && fam < 1.5 ? vec3(1.0, 0.82, 0.58) : fam > 1.5 && fam < 2.5 ? vec3(1.0, 0.80, 0.54) : vec3(1.0, 0.70, 0.40);
     float tint = h1(vec3(id, seed * 3.3));
     vec3 warmC = mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.82, 0.60), step(0.5, h1(vec3(id, seed * 6.1))));
     vec3 coolC = mix(vec3(1.0, 0.95, 0.86), vec3(0.80, 0.90, 1.0), office > 0.5 ? b1 : h1(vec3(id, seed * 8.9)));
@@ -602,7 +606,7 @@ export const CITY_GLSL = /* glsl */`
     float hue = fract(seed * 47.3);
     float acc = towerK * step(0.80, fract(seed * 31.7));
     vec3 accC = hue < 0.42 ? vec3(0.22, 0.45, 1.0) : hue < 0.76 ? vec3(1.0, 0.74, 0.22) : hue < 0.89 ? vec3(0.2, 0.85, 1.0) : vec3(0.72, 0.36, 1.0);
-    wc = mix(wc, accC, acc * 0.85); wcB = mix(wcB, accC, acc * 0.85);
+    wc = mix(wc, accC, acc * 0.45); wcB = mix(wcB, accC, acc * 0.45);
     wc = mix(wcOld, wc, nW); wcB = mix(wcOld, wcB, nW);
     float meanB = mix(0.85, 0.825 * glowB, nW);   // the rooms' mean brightness
     /* with distance (round 4): panes -> storeys (the floors still resolved, the bays averaged, so a tower's bands
@@ -611,7 +615,8 @@ export const CITY_GLSL = /* glsl */`
     /* the far level: the mean, dimmed a little, and over it single lit rooms as points a pixel or two wide (a cell
        of 1, 2, 4 ... rooms by the pixel's footprint, one in a few lit), carrying the rest of the mean: a sparkle
        that never grows into a square */
-    float fwm = max(fw.x, fw.y);
+    vec2 fn = fw * FINE; float fwm = max(fn.x, fn.y), wdn = 1.0 - smoothstep(0.35, 0.9, fwm);
+    float wxn = smoothstep(rect.x - fn.x, rect.x + fn.x, f.x) * (1.0 - smoothstep(rect.y - fn.x, rect.y + fn.x, f.x)), wyn = smoothstep(rect.z - fn.y, rect.z + fn.y, f.y) * (1.0 - smoothstep(rect.w - fn.y, rect.w + fn.y, f.y));
     float Ls = exp2(clamp(ceil(log2(max(fwm * 1.6, 1.0))), 0.0, 5.0));
     vec2 sc2 = cell / Ls, sid2 = floor(sc2), sf2 = fract(sc2);
     float sw = fwm / Ls;
@@ -620,11 +625,11 @@ export const CITY_GLSL = /* glsl */`
     float pS = clamp(bldRate * 0.7, 0.0, 1.0);
     float sOn = step(h1(vec3(sid2, seed * 29.1 + Ls)), pS) * mix(0.6, 1.4, h1(vec3(sid2, seed * 3.7 + Ls)));
     float Lfar = area * bldRate * meanB * 0.5 + dotS * sOn * 0.55 * area * meanB / (0.7 * 0.36);
-    float wf = (1.0 - smoothstep(0.45, 1.0, fw.y)) * max(byFloor, towerK) * (1.0 - roomsT);   // storeys only where they differ
-    float Lrow = mix(Lfar, wy * (rect.y - rect.x) * rowRate * meanB, wf);
-    float Lw = mix(Lrow, wx * wy * (1.0 - plainBay) * lit * bright, wd) * above * (1.0 + 0.5 * hub * (1.0 - wd));
-    emit += mix(wcB, wc, wd) * Lw * 1.1;
-    emit += accC * acc * 0.085 * pane;   // the accent tower's glass washed in its colour
+    float wf = (1.0 - smoothstep(0.45, 1.0, fn.y)) * max(byFloor, towerK) * (1.0 - roomsT);   // storeys only where they differ
+    float Lrow = mix(Lfar, wyn * (rect.y - rect.x) * rowRate * meanB, wf);
+    float Lw = mix(Lrow, wxn * wyn * (1.0 - plainBay) * lit * bright, wdn) * above * (1.0 + 0.5 * hub * (1.0 - wdn)) * (1.0 - order);
+    emit += mix(wcB, wc, wdn) * Lw * 1.1;
+    emit += accC * acc * 0.022 * pane;   // the accent tower's glass washed in its colour
     // the street level: shopfronts lit along the ground floor (shops, offices' lobbies), signs on the first floors
     float shopK = fam > 1.5 && fam < 2.5 ? 1.0 : fam > 0.5 && fam < 1.5 ? 0.45 : fam < 0.5 ? 0.3 : 0.1;
     emit += vec3(1.0, 0.84, 0.62) * ground * step(0.2, h) * shopK * uWin.z * 0.9 * (0.6 + 0.4 * h1(vec3(floor(wallU / 6.0), seed, 4.0)));
@@ -786,19 +791,25 @@ export function* occPackSteps(g, rW) {
 }
 
 /* What is built (TOKYO 3D, stage 3: the level made light). The camera is fixed but for the follow's small turn
-   (FOLLOW_K times the follow's 10.5 / zoom degrees: at most about 2.5 degrees of yaw and 1.1 of pitch at Tokyo,
-   measured), so what no reachable camera can see is never built: a building outside the ring for every camera
+   (FOLLOW_K times the follow's 10.5 / zoom degrees: at most 2.53 degrees of yaw and 1.12 of pitch at Tokyo: CULL.walk,
+   for the opening view; the other views keep a wider margin) and for the hand's (REACH), so what no reachable camera can see is never built: a building outside the ring for every camera
    of reachCams, a building whose drawn height stands under CULL px at the ring's reference radius (the far low city
    stays as the ground's light scatter and cover), and a wall facing away from every one of them (its building's
    other walls and roof hide it). Positions and attributes are 16-bit (packed in vert below). */
-export const CULL = { yaw: 3.5, pitch: 2, ring: 1.08, desk: { r: 280, px: 0.5 }, phone: { r: 150, px: 1.2 } };
-/** The cameras the follow can reach: the base and the four corners of its turn. */
-export function reachCams(base, yaw = CULL.yaw, pitch = CULL.pitch) {
-  return [[0, 0], [-yaw, -pitch], [-yaw, pitch], [yaw, -pitch], [yaw, pitch]].map(([y, p]) => makeCamera(base, y, p));
+export const CULL = { yaw: 3.5, pitch: 2, ring: 1.08, lens: 1.03, walk: [2.6, 1.15], desk: { r: 280, px: 0.5 }, phone: { r: 150, px: 1.2 }, deskLens: { r: 280, px: 0.8 }, phoneLens: { r: 117, px: 0.8 } };
+/** The cameras a visitor can reach: the base and the four corners of the follow's turn; with a reach ({ yaw, pitch }: degrees, from
+    and to) the hand's as well, in steps small enough that nothing falls between two of them. The first is the base. */
+export function reachCams(base, yaw = CULL.yaw, pitch = CULL.pitch, reach = null) {
+  const corners = [[0, 0], [-yaw, -pitch], [-yaw, pitch], [yaw, -pitch], [yaw, pitch]].map(([y, p]) => makeCamera(base, y, p));
+  if (!reach) return corners;
+  const steps = ([a, b], most) => { const n = Math.max(1, Math.ceil((b - a) / most)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
+  for (const y of steps([reach.yaw[0] - yaw, reach.yaw[1] + yaw], 12)) for (const p of steps([reach.pitch[0] - pitch, reach.pitch[1] + pitch], 9)) corners.push(makeCamera(base, 0, 0, undefined, { yaw: y, pitch: p }));
+  return corners;
 }
 const pc = [0, 0, 0];
 /** Is building b (top: its drawn top, metres) in some reachable camera's ring, and tall enough there to draw? */
 export function buildingSeen(d, b, top, cams, size) {
+  if (cams[0].k) return seenThroughLens(d, b, top, cams, size);
   let inView = false, minW = Infinity;
   const r0 = d.ringStart[b];
   for (let v = d.vertStart[r0]; v < d.vertStart[r0 + 1]; v++) {
@@ -813,8 +824,21 @@ export function buildingSeen(d, b, top, cams, size) {
   if (!inView) return 0;
   return (VEX * (top - d.ground[b]) * cams[0].f * size.r) / minW >= size.px ? 1 : 2;
 }
+/* The same through a lens, which a point's own direction settles: one angle a camera, about the building's first corner with its
+   whole size as slack. A block the planet's curve hides whole is never seen from here either. */
+const ray = [0, 0, 0], focusOf = { x: 0, y: 0 };
+function seenThroughLens(d, b, top, cams, size) {
+  const c0 = cams[0], p = c0.pos, v0 = d.vertStart[d.ringStart[b]], v1 = d.vertStart[d.ringStart[b] + 1], x = d.xy[2 * v0], y = d.xy[2 * v0 + 1];
+  let r = top * VEX; for (let v = v0 + 1; v < v1; v++) r = Math.max(r, Math.hypot(d.xy[2 * v] - x, d.xy[2 * v + 1] - y));
+  const dx = x - p[0], dy = y - p[1], fall = c0.bk ? c0.bk * ((x - c0.fo[0]) ** 2 + (y - c0.fo[1]) ** 2) : 0, dz = -fall - p[2], D = Math.hypot(dx, dy, dz);
+  const reach = Math.asin(Math.min(1, CULL.lens / c0.f)) + Math.asin(Math.min(1, r / D));
+  let inView = false; for (const c of cams) if (Math.acos(Math.min(1, Math.max(-1, (dx * c.F[0] + dy * c.F[1] + dz * c.F[2]) / D))) < reach) { inView = true; break; }
+  if (!inView) return 0;
+  if (c0.bk) { const tz = top * VEX + 6 - fall - (dx * dx + dy * dy) / (2 * R_EARTH) - p[2], T = Math.hypot(dx, dy, tz); ray[0] = dx / T; ray[1] = dy / T; ray[2] = tz / T; focusOf.x = c0.fo[0]; focusOf.y = c0.fo[1]; if (bentHit(p, ray, focusOf, c0.bk) < T - 60) return 0; }
+  return (VEX * (top - d.ground[b]) * c0.f * size.r) / D >= size.px ? 1 : 2;
+}
 /** Does a wall (outward normal nx, ny; middle mx, my) face some reachable camera? */
-export const wallFaces = (cams, nx, ny, mx, my) => cams.some(c => nx * (c.pos[0] - mx) + ny * (c.pos[1] - my) > 0);
+export const wallFaces = (eyes, nx, ny, mx, my) => eyes.some(c => nx * (c.pos[0] - mx) + ny * (c.pos[1] - my) > 0);
 /** The packed vertex (16-bit): position [x, y in 0.5 m, z in 0.1 m (heights times VEX)]; aux [u along the wall in
     0.25 m (wrapping at 8 km), ground in 0.1 m, the building's seed (16 bits), the wall's normal as two bytes
     ((nx * 127 + 127) * 256 + ny * 127 + 127 - 32768; a roof is the normal 0, 0)]. */
@@ -822,8 +846,9 @@ export const PACK = { xy: 0.5, z: 0.1, u: 0.25, g: 0.1 };
 export const packNormal = (nx, ny) => (Math.round(nx * 127) + 127) * 256 + (Math.round(ny * 127) + 127) - 32768;
 
 /** The buildings of one file as mesh arrays (walls: 4 vertices an edge; roofs: earcut), towers on podiums, in slices. */
-async function buildingArrays(THREE, d, keep, timing, cams, size) {
-  let nv = 0, ni = 0, kept = 0, outView = 0, small = 0, backWalls = 0;
+async function buildingArrays(THREE, d, keep, timing, cams, size, sighted = false) {   // sighted: keep has already asked what a camera sees
+  const eyes = cams.slice(0, 5);   // the hand turns the eye where it stands: only the follow's corners stand elsewhere
+  let nv = 0, ni = 0, kept = 0, outView = 0, small = 0;
   const on = new Uint8Array(d.n);
   let t0 = performance.now();
   const lap = async () => { const dt = performance.now() - t0; if (dt > budgetOf(timing)) { timing.maxSlice = Math.max(timing.maxSlice, dt); timing.slices++; await yieldTo(timing); t0 = performance.now(); } };
@@ -836,14 +861,14 @@ async function buildingArrays(THREE, d, keep, timing, cams, size) {
       const a = v0 + i, e = v0 + ((i + 1) % n);
       const ax = cx + (d.xy[2 * a] - cx) * s, ay = cy + (d.xy[2 * a + 1] - cy) * s, dx = (d.xy[2 * e] - d.xy[2 * a]) * s, dy = (d.xy[2 * e + 1] - d.xy[2 * a + 1]) * s, L = Math.hypot(dx, dy);
       if (L < 0.01) continue;
-      if (wallFaces(cams, dy / L, -dx / L, ax + dx / 2, ay + dy / 2)) k++;
+      if (wallFaces(eyes, dy / L, -dx / L, ax + dx / 2, ay + dy / 2)) k++;
     }
     return k;
   };
   for (let b = 0; b < d.n; b++) {
     if ((b & 31) === 31) await lap();
     if (!keep(b)) continue;
-    const tower = isTower(b), seen = buildingSeen(d, b, d.ground[b] + (tower ? d.peak[b] : d.height[b]), cams, size);
+    const tower = isTower(b), seen = sighted ? 1 : buildingSeen(d, b, d.ground[b] + (tower ? d.peak[b] : d.height[b]), cams, size);
     if (seen !== 1) { if (seen) small++; else outView++; continue; }
     on[b] = 1; kept++;
     for (let r = d.ringStart[b]; r < d.ringStart[b + 1]; r++) {
@@ -852,31 +877,52 @@ async function buildingArrays(THREE, d, keep, timing, cams, size) {
       if (tower && r === d.ringStart[b]) { nv += 4 * c + c; ni += 6 * c + 3 * c; }   // the inset tower (all its walls at most)
     }
   }
-  const P = new Int16Array(nv * 3), X = new Int16Array(nv * 4), I = new Uint32Array(ni), UA = new Uint8Array(nv * 3);
+  let P = new Int16Array(nv * 3), X = new Int16Array(nv * 4), I = new Uint32Array(ni), UA = new Uint8Array(nv * 3);
   let useNow = 0, floorNow = 0, topNow = 0;
   const aviation = [];   // [x, y, z (drawn)] on the roofs over AVIATION_M
   let pv = 0, pi = 0;
   const vr0 = new Uint32Array(d.n), vr1 = new Uint32Array(d.n);   // r4 l2: each block's vertex range (empty when not built)
-  const stats = { buildings: kept, outView, small, walls: 0, backWalls: 0, roofTris: 0, towers: 0 };
+  const stats = { buildings: kept, outView, small, walls: 0, backWalls: 0, roofTris: 0, towers: 0, cut: 0 };
   let seed16 = 0;
+  /* what is cut for the lens takes more than was counted: the arrays grow where they are written */
+  const grow = (a, n) => { const b = new a.constructor(n); b.set(a); return b; };
+  const ix = v => { if (pi === I.length) I = grow(I, Math.ceil(pi * 1.15) + 9000); I[pi++] = v; };
   const vert = (x, y, z, u, g, nq) => {
+    if (3 * pv === P.length) { const n = Math.ceil(pv * 1.15) + 3000; P = grow(P, 3 * n); X = grow(X, 4 * n); UA = grow(UA, 3 * n); }
     P[3 * pv] = Math.round(x / PACK.xy); P[3 * pv + 1] = Math.round(y / PACK.xy); P[3 * pv + 2] = Math.round((z * VEX) / PACK.z);
     X[4 * pv] = Math.round(u / PACK.u) % 32768; X[4 * pv + 1] = Math.round(g / PACK.g); X[4 * pv + 2] = seed16; X[4 * pv + 3] = nq;
     UA[3 * pv] = useNow; UA[3 * pv + 1] = floorNow; UA[3 * pv + 2] = topNow;
     return pv++;
   };
   const ROOF = packNormal(0, 0);
+  /* THE LENS bends what covers much of the view, and an edge between two vertices stays straight: near the eye a triangle is
+     halved across its widest edge until none covers more than LENS_CUT. Whether an edge is halved depends on its own two ends
+     alone, so a wall and the roof on it, or two walls at a corner, are cut at the same points and no gap opens between them. */
+  const eye = cams[0].k ? cams[0].pos : null;
+  let cutting = false, g0 = 0, nq0 = 0;
+  const far2 = p => (p[0] - eye[0]) ** 2 + (p[1] - eye[1]) ** 2 + (p[2] * VEX - eye[2]) ** 2;
+  const width = (p, q) => ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + ((p[2] - q[2]) * VEX) ** 2) / Math.min(far2(p), far2(q));   // (the angle) squared
+  function cutTri(a, b, c, deep = 0) {   // a, b, c: [x, y, z, u]
+    const ab = width(a, b), bc = width(b, c), ca = width(c, a), most = Math.max(ab, bc, ca);
+    if (deep < 14 && most > LENS_CUT * LENS_CUT) {
+      const [p, q, r] = most === ab ? [a, b, c] : most === bc ? [b, c, a] : [c, a, b], m = [0, 1, 2, 3].map(i => (p[i] + q[i]) / 2);
+      cutTri(p, m, r, deep + 1); cutTri(m, q, r, deep + 1); return;
+    }
+    for (const v of [a, b, c]) ix(vert(v[0], v[1], v[2], v[3], g0, nq0));
+    stats.cut++;
+  }
   const wall = (ring, z0, z1, g) => {
     let u = 0;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
       if (L < 0.01) continue;
       const nx = dy / L, ny = -dx / L;
-      if (!wallFaces(cams, nx, ny, a[0] + dx / 2, a[1] + dy / 2)) { u += L; stats.backWalls++; continue; }
+      if (!wallFaces(eyes, nx, ny, a[0] + dx / 2, a[1] + dy / 2)) { u += L; stats.backWalls++; continue; }
       const nq = packNormal(nx, ny);
+      if (cutting) { g0 = g; nq0 = nq; const A0 = [a[0], a[1], z0, u], B1 = [b[0], b[1], z1, u + L]; cutTri(A0, [b[0], b[1], z0, u + L], B1); cutTri(A0, B1, [a[0], a[1], z1, u]); u += L; stats.walls++; continue; }
       const a0 = vert(a[0], a[1], z0, u, g, nq), b0 = vert(b[0], b[1], z0, u + L, g, nq);
       const b1 = vert(b[0], b[1], z1, u + L, g, nq), a1 = vert(a[0], a[1], z1, u, g, nq);
-      I[pi++] = a0; I[pi++] = b0; I[pi++] = b1; I[pi++] = a0; I[pi++] = b1; I[pi++] = a1;
+      ix(a0); ix(b0); ix(b1); ix(a0); ix(b1); ix(a1);
       u += L; stats.walls++;
     }
   };
@@ -886,15 +932,17 @@ async function buildingArrays(THREE, d, keep, timing, cams, size) {
     const vec = (p) => { const v = v2s[k] || (v2s[k] = new THREE.Vector2()); k++; return v.set(p[0], p[1]); };
     const c = outer.map(vec), h = holes.map(r => r.map(vec));
     const tris = THREE.ShapeUtils.triangulateShape(c, h), v0 = pv;
+    if (cutting) { const all = [...outer, ...holes.flat()]; g0 = g; nq0 = ROOF; for (const t of tris) cutTri(...t.map(j => [all[j][0], all[j][1], z, 0])); stats.roofTris += tris.length; return; }
     for (const p of outer) vert(p[0], p[1], z, 0, g, ROOF);
     for (const r of holes) for (const p of r) vert(p[0], p[1], z, 0, g, ROOF);
-    for (const t of tris) for (const j of t) I[pi++] = v0 + j;
+    for (const t of tris) for (const j of t) ix(v0 + j);
     stats.roofTris += tris.length;
   };
   const area = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; };
   for (let b = 0; b < d.n; b++) {
     if ((b & 63) === 63) await lap();
     if (!on[b]) continue;
+    if (eye) { const v = d.vertStart[d.ringStart[b]], w = d.vertStart[d.ringStart[b] + 1]; let r2 = (Math.max(d.height[b], d.peak[b]) * VEX) ** 2; for (let i = v + 1; i < w; i++) r2 = Math.max(r2, (d.xy[2 * i] - d.xy[2 * v]) ** 2 + (d.xy[2 * i + 1] - d.xy[2 * v + 1]) ** 2); cutting = r2 * 1.4 > LENS_CUT * LENS_CUT * ((d.xy[2 * v] - eye[0]) ** 2 + (d.xy[2 * v + 1] - eye[1]) ** 2 + eye[2] ** 2); }   // large enough from the eye that some edge of it may bend
     vr0[b] = pv;   // r4 l2: this block's vertices start here (a detailed model may hide them)
     const g = d.ground[b], top = g + d.height[b], seed = ((b * 2654435761 + (d.header.part === 'low' ? 7919 : 0)) % 4294967296) / 4294967296;
     seed16 = Math.floor(seed * 65536) - 32768;
@@ -928,7 +976,6 @@ async function buildingArrays(THREE, d, keep, timing, cams, size) {
     }
   }
   await lap();
-  if (pv > nv || pi > ni) throw new Error(`tokyo3d: counted ${nv}/${ni}, built ${pv}/${pi}`);
   return { P: P.slice(0, pv * 3), X: X.slice(0, pv * 4), U: UA.slice(0, pv * 3), I: I.slice(0, pi), stats, aviation, vr0, vr1 };
 }
 
@@ -1056,42 +1103,46 @@ async function buildLod2(L, A, timing, cams, size) {
   return { chunks, data, rows: Math.ceil((2 * n) / tw), hide: hideL.map(h => Uint32Array.from(h)), stats: st, workMs: Math.round(work), maxStep: +maxStep.toFixed(1) };
 }
 
-/** Ribbons (a screen-space width, or the world width when wider) for runs of [x, y] at height z. */
-function ribbonArrays(runs, z, width, rgb, k, out) {
-  for (const pts of runs) {
+/** Ribbons (a screen-space width, or the world width when wider) for runs of [x, y] at height z, k strong. */
+function ribbonArrays(runs, z, width, k, out) {
+  runs.forEach((pts, r) => {
+    let s = (r * 1313) % 20000;   // metres along the run, from a place of its own (its traffic: tokyo-relight.mjs RELIT_ROAD)
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       for (const [end, side] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) {
-        out.A.push(a[0], a[1], z); out.B.push(b[0], b[1], z); out.S.push(end, side, width[0], width[1]); out.C.push(rgb[0], rgb[1], rgb[2], k);
+        out.A.push(a[0], a[1], a[2] ?? z); out.B.push(b[0], b[1], b[2] ?? z); out.S.push(end, side, width[0], width[1]); out.D.push(s, k);
       }
+      s += Math.hypot(b[0] - a[0], b[1] - a[1]);
     }
-  }
+  });
 }
 
-export async function createTokyoCity({ THREE, globe, still = false, follow = null, phone = false, holdDraw = null, cam: camIn = null, look: lookIn = null, lod2 = false, prime = null, busy = null, softGL = false, redraw = null }) {
+export async function createTokyoCity({ THREE, globe, still = false, follow = null, phone = false, holdDraw = null, cam: camIn = null, look: lookIn = null, lod2: lod2In = false, prime = null, busy = null, softGL = false, redraw = null }) {
+  const base = camIn || OPENING, cam = makeCamera(base);
+  const lod2 = lod2In && Math.hypot(cam.pos[0] - T0[0], cam.pos[1] - T0[1]) < MODELS_NEAR;   // only a view that stands near them asks for the detailed models
   /* T3 (inspection 2026-11-29): the low buildings and the detailed models land late; under reduced motion or paused no
      frame loop draws them, so each asks for a frame when it is added (next.mjs: settles a paused level, then one frame) */
-  const lateDrawn = () => { if (typeof redraw === 'function') { try { redraw(); } catch { /* the next frame shows it */ } } };
+  let late = 0;   // how many of them have come: part of stamp(), so a scene that is not running draws the film again for each
+  const lateDrawn = () => { late++; if (typeof redraw === 'function') { try { redraw(); } catch { /* the next frame shows it */ } } };
   const timing = { maxSlice: 0, slices: 0, steps: {}, soft: !!softGL };   // softGL: a software rasteriser draws (sliceBudget)
   let tm = performance.now();
   const mark = k => { const n = performance.now(); timing.steps[k] = Math.round(n - tm); tm = n; };
   const bend = BENDS[lookIn?.bend] != null ? lookIn.bend : BEND;   // the designed bend (gentle); others only under ?sceneDebug=1 (next.mjs)
-  const base = camIn || BEND_CAMS[bend] || CAMS3D.skyline;   // each bend its own camera (none: the flat skyline view)
-  const cam = makeCamera(base);
+  const bendOf = bend === 'none' ? 0 : base.bend ? 1 / (2 * base.bend) : BEND_K(bend);   // a view may bring its own bend; ?bend=none: a flat plain
   const v3 = () => new THREE.Vector3();
   const U = {
     uLens: globe.U.uLens, uRes: globe.U.uRes, uDpr: globe.U.uDpr,
-    uFocal: { value: cam.f }, uFade: { value: 0 }, uNight: { value: 1 }, uClock: { value: 0 }, uStill: { value: still ? 1 : 0 },
+    uFocal: { value: cam.f }, uLensK: { value: cam.k }, uClock: { value: 0 }, uStill: { value: still ? 1 : 0 },
     uDraw: { value: still ? 1e4 : 0 },
     uCamPos: { value: v3() }, uCamF: { value: v3() }, uCamR: { value: v3() }, uCamU: { value: v3() }, uSun: { value: new THREE.Vector3(-0.3, -0.6, 0.74) },
     // T7: the light (tokyo-light.mjs), set in update
-    uSunCol: { value: v3() }, uZen: { value: v3() }, uMid: { value: v3() }, uHor: { value: v3() }, uSunSide: { value: v3() }, uAmb: { value: v3() }, uHaze: { value: v3() },
+    uSunCol: { value: v3() }, uZen: { value: v3() }, uMid: { value: v3() }, uHor: { value: v3() }, uSunSide: { value: v3() }, uAmb: { value: v3() },
     uLimb: { value: v3() }, uCloudLit: { value: v3() }, uCloud: { value: 0 }, uCloudH: { value: 9000 }, uCloudA: { value: 0.7 },
-    uFocus: { value: new THREE.Vector2(...base.target) }, uBendK: { value: BEND_K(bend) }, uDipZ: { value: 0 },
-    uWin: { value: new THREE.Vector4() }, uSunK: { value: 0 }, uDay: { value: 0 }, uTwi: { value: 0 }, uHazeK: { value: 1 }, uWet: { value: 0 },
+    uFocus: { value: new THREE.Vector2(...base.target) }, uBendK: { value: bendOf }, uDipZ: { value: 0 },
+    uWin: { value: new THREE.Vector4() }, uSunK: { value: 0 }, uDay: { value: 0 }, uTwi: { value: 0 }, uHazeK: { value: 1 }, uWet: { value: 0 }, uRain: { value: 0 },
     uGlitter: { value: 0 }, uOver: { value: 0 }, uCityGlow: { value: 1 }, uTraffic: { value: 0.7 }, uShadow: { value: phone ? 0 : 1 },
     uHubs: { value: HUBS.map(([lon, lat]) => new THREE.Vector2(...ground(lon, lat))) },
-    uCov: { value: null }, uCity: { value: new THREE.Vector4() }, uCovN: { value: new THREE.Vector2(1, 1) },
+    uCov: { value: null }, uCity: { value: new THREE.Vector4() },
     uOcc: { value: null }, uLit: { value: new THREE.Vector4(0, 0.12, 0, 0) },
     uL2Fade: { value: 0 },   // r4 l2: the detailed models' share in the swap (0 none, 1 in and their blocks gone)
     uDiveMask: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, uFogT: { value: 1e9 }, uRoofK: { value: 0 }, uLineK: { value: 1 },   // T7 dive (setDive)
@@ -1107,6 +1158,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const sunV = [0, 0, 1];
   const root = new THREE.Group();
   root.visible = false;
+  let fadeK = 0;   // the level's share of the ring: the film develops it (tokyo-film.mjs setFade), the shaders do not know of it
   const premul = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const additive = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 
@@ -1120,6 +1172,8 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const l2T0 = performance.now();
   const A = await loadCityAsync(URL_A, { slice: () => budgetOf(timing), pause: () => yieldTo(timing) });
   timing.fetchA = A.fetchMs; mark('a');
+  A.ground.fill(0);   // the level draws no hills, so a building stands on the plain (its walls had run down to the sea)
+  const patched = patchCity(A);   // the city's own block under each tower, put right before the heights are read
   let l2RawP = lod2 ? fetchLod2Raw() : null;   // T12: let go once read (the promise had held the unzipped bytes for the page's life)
   if (l2RawP) { l2S.state = 'fetching'; l2RawP.then(r => { l2S.fetchMs = Math.round(performance.now() - l2T0); l2S.rawBytes = r.byteLength; if (l2S.state === 'fetching') l2S.state = 'fetched'; }, () => {}); }
   const GR = await groundP;
@@ -1128,6 +1182,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 });
     t.needsUpdate = true; return t;
   };
+  { const n = GR.header.park.n, [x0, y0, x1, y1] = GR.header.box, i = x => Math.floor((x - x0) / (x1 - x0) * n), j = y => Math.floor((y1 - y) / (y1 - y0) * n); for (let r = j(-2560); r <= j(-3560); r++) for (let c = i(-420); c <= i(620); c++) GR.park[r * n + c] = 255; }   // the old gun batteries and the bird island in front of Odaiba are woods
   const waterTex = tex8(GR.water, GR.header.water.n), parkTex = tex8(GR.park, GR.header.park.n);
   const gBox = GR.header.box;   // x0, y0, x1, y1; the textures' row 0 is the north
   mark('ground');
@@ -1188,7 +1243,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   await fillCover(A);
   mark('coverA');
   const uCity = new THREE.Vector4(cx0, cy0, cx0 + cw * cpx, cy0 + ch * cpx);
-  U.uCov.value = covTex; U.uCity.value.copy(uCity); U.uCovN.value.set(cw, ch);
+  U.uCov.value = covTex; U.uCity.value.copy(uCity);
   /* round 4 c2: THE CITY'S OPENNESS, made once at load (and again when the low buildings arrive): every building's
      footprint area laid flat from above onto a grid of about 32 m (64 m on the phone) over the same box as the cover,
      with its height, then blurred (two box blurs a field, about a gaussian), so the light can tell a narrow street among
@@ -1204,11 +1259,13 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
      the build's other slices; w.ms counts the work */
   async function runSteps(it, w) {
     let t0 = performance.now();
-    for (let r = it.next(); !r.done; r = it.next()) {
+    let r = it.next();
+    for (; !r.done; r = it.next()) {
       const dt = performance.now() - t0;
       if (dt > budgetOf(timing)) { w.ms += dt; timing.maxSlice = Math.max(timing.maxSlice, dt); timing.slices++; await yieldTo(timing); t0 = performance.now(); }
     }
     w.ms += performance.now() - t0;
+    return r.value;
   }
   async function makeOcc(d, last) {
     const w = { ms: 0 };
@@ -1223,347 +1280,61 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   U.uOcc.value = occTex;
 
   // ---- the ground, the water and the sky: one quad over the ring, each pixel casting its ray onto the curved ground
-  /* the hills' horizon line (the ridge in the ring) is not computed: HILLS_DRAWN is off and no shader reads it
-     (inspection T7: it ran every frame, bound to nothing) */
-  const DOME = [T0[0] - 2500, T0[1] + 1500, 1800];
-  /* T7: the ground, the water and the sky in one quad over the ring, each pixel casting its ray onto the curved
-     ground. Inside the ground file's box the water is the baked signed distance (crisp at any zoom: the edge is
-     anti-aliased over one pixel's footprint), outside it the old map's coarse mask (far, in the haze). Land is warm
-     paving with darker streets among the blocks, green open land, a pale hard quay; everything lit by the one light. */
+  /* the ground, the water and the sky (tokyo-relight.mjs RELIT_GROUND): one quad over the ring at the far plane, drawn after
+     the buildings, so it is worked out only where it shows */
+  const opaque = { depthWrite: true, depthTest: true }, FULL = /* glsl */`uniform vec4 uLens; uniform vec2 uRes; void main(){ gl_Position = vec4((uLens.xy + position.xy * (uLens.z + 3.0)) / uRes * 2.0 - 1.0, 1.0, 1.0); }`;
   const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { ...U, uMasks: { value: masks }, uSoft: { value: softTex }, uWide: { value: wideTex }, uBox: { value: new THREE.Vector4(BOXM.x0, BOXM.y0, BOXM.x1, BOXM.y1) }, uWater: { value: waterTex }, uPark: { value: parkTex }, uGBox: { value: new THREE.Vector4(...gBox) } },
-    vertexShader: /* glsl */`uniform vec4 uLens; uniform vec2 uRes; void main(){ gl_Position = vec4((uLens.xy + position.xy * (uLens.z + 3.0)) / uRes * 2.0 - 1.0, 0.0, 1.0); }`,
-    fragmentShader: FRAG + /* glsl */`
-      uniform sampler2D uMasks, uSoft, uWide, uWater, uPark; uniform vec4 uBox, uGBox; uniform vec2 uHubs[5];
-      vec2 cityUV(vec2 g){ return (g - uCity.xy) / (uCity.zw - uCity.xy); }
-      float softAt(vec2 g){ vec2 c = cityUV(g); return c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0 ? 0.0 : texture2D(uSoft, c).g; }
-      void main(){
-        float m = ringK() * uFade;
-        if (m < 0.004) discard;
-        vec2 q = (gl_FragCoord.xy - uLens.xy) / uLens.z;
-        vec3 rd = normalize(uCamF + (q.x * uCamR + q.y * uCamU) / uFocal);
-        float kS = drawK(${v2(DRAW.streets)}), kW = drawK(${v2(DRAW.windows)});
-        /* the ray against the bent ground: z = -|xy - focus|^2 kB - |xy - cam|^2 kE (the Earth's own curve, under a
-           metre here, kept as the old level had it) */
-        vec2 ef = uCamPos.xy - uFocus;
-        float A = dot(rd.xy, rd.xy) * (uBendK + ${(1 / (2 * R_EARTH)).toExponential(6)});
-        float B = 2.0 * uBendK * dot(ef, rd.xy) + rd.z, Cc = uBendK * dot(ef, ef) + uCamPos.z;
-        float D = B * B - 4.0 * A * Cc;
-        bool onGround = B < 0.0 && D > 0.0;
-        float t = onGround ? 2.0 * Cc / (-B + sqrt(D)) : 1e9;
-        // how near the ray passes the planet's edge: 0 at the tangent (the curved horizon)
-        float hmin = B < 0.0 ? max(Cc - B * B / (4.0 * A), 0.0) : Cc;
-        float graze = onGround ? sqrt(D) / max(-B, 1e-6) : 0.0;
-        vec2 hd = normalize(rd.xy + vec2(1e-6, 0.0));
-        gCloudK = 1.0 - smoothstep(0.72, 1.0, length(q));   // round 2: the clouds thin toward the ring's edge
-        vec3 sky = skyOf(rd);   // (skyOf measures from the bent horizon)
-        gCloudK = 1.0;
-        vec3 col, veil = vec3(0.0); float alpha = 1.0;
-        // T7 dive: the city's disc over the map (off the ground: the disc at the ray's closest pass)
-        float dm = diveMaskK(uCamPos.xy + rd.xy * (onGround ? t : max(-B / (2.0 * A), 0.0)));
-        if (onGround) {
-          vec2 g = uCamPos.xy + rd.xy * t;
-          vec2 uv = vec2((g.x - uBox.x) / (uBox.z - uBox.x), (uBox.w - g.y) / (uBox.w - uBox.y));
-          vec2 inB = step(vec2(0.0), uv) * step(uv, vec2(1.0));
-          float inside = inB.x * inB.y;
-          vec4 mk = texture2D(uMasks, clamp(uv, 0.0, 1.0));
-          vec2 gu = vec2((g.x - uGBox.x) / (uGBox.z - uGBox.x), (uGBox.w - g.y) / (uGBox.w - uGBox.y));
-          float inG = step(0.0005, gu.x) * step(gu.x, 0.9995) * step(0.0005, gu.y) * step(gu.y, 0.9995);
-          float sd = inG > 0.5 ? (texture2D(uWater, gu).r * 255.0 - 128.0) * 0.5 : mix(40.0, -40.0, smoothstep(0.3, 0.7, mk.r * inside));
-          vec2 gw = fwidth(g); float pxm = max(max(gw.x, gw.y), 0.25);
-          float water = 1.0 - smoothstep(-0.5 * pxm, 0.5 * pxm, sd);
-          float park = inG > 0.5 ? texture2D(uPark, gu).r : 0.0;
-          park = max(park, mk.a * inside);
-          vec2 cu = cityUV(g);
-          vec2 inC = step(vec2(0.0), cu) * step(cu, vec2(1.0));
-          float inCity = inC.x * inC.y;
-          float covr = texture2D(uCov, cu).g * inCity, softr = texture2D(uSoft, cu).g * inCity, wider = texture2D(uWide, cu).g * inCity;
-          float built = smoothstep(0.01, 0.08, wider);
-          float n3 = vn2(g / 420.0 + 7.0), n2 = vn2(g / 23.0 + 3.0);
-          vec3 stone = vec3(0.80, 0.765, 0.70) * (0.95 + 0.07 * n3);
-          vec3 asph = vec3(0.53, 0.52, 0.50) * (0.96 + 0.06 * n2);
-          float street = smoothstep(0.10, 0.42, softr) * (1.0 - covr);
-          vec3 land = mix(stone, asph, street * 0.8);
-          // the plain beyond the wards: warm land with the grain of a distant city (blocks, roofs, a few greens)
-          float blk = smoothstep(0.42, 0.58, vn2(g / 48.0)) * 0.6 + smoothstep(0.5, 0.62, vn2(g / 17.0 + 9.0)) * 0.4;
-          float grain = h2(floor(g / 26.0));
-          /* round 3: the far land is a city too: a fine grain of low roofs (14 m) in greys, blue-greys and brown tiles,
-             with lanes between blocks; where a roof is under a pixel, their mean, mottled by districts, never a pale strip */
-          vec2 rcell = floor(g / 14.0); float rh = h2(rcell + 0.37);
-          vec3 roofT = rh < 0.42 ? vec3(0.60, 0.58, 0.55) : rh < 0.66 ? vec3(0.50, 0.52, 0.56) : rh < 0.82 ? vec3(0.57, 0.45, 0.38) : rh < 0.93 ? vec3(0.70, 0.68, 0.64) : vec3(0.40, 0.42, 0.44);
-          float lane = max(step(0.80, fract(g.x / 66.0 + 0.4 * vn2(g / 310.0))), step(0.80, fract(g.y / 58.0 + 0.4 * vn2(g / 290.0 + 3.0))));
-          vec3 fineC = mix(roofT, vec3(0.43, 0.42, 0.41), lane * 0.85);
-          vec3 plainC = mix(fineC, vec3(0.555, 0.535, 0.515), smoothstep(5.0, 16.0, pxm));
-          plainC *= (0.80 + 0.30 * vn2(g / 700.0 + 4.0)) * (0.92 + 0.14 * vn2(g / 170.0)) * (0.96 + 0.08 * grain);
-          plainC = mix(plainC, vec3(0.70, 0.67, 0.62), blk * 0.15);
-          plainC = mix(plainC, vec3(0.52, 0.57, 0.42), smoothstep(0.72, 0.8, vn2(g / 900.0 + 2.0)) * 0.6);
-          land = mix(plainC, land, built);
-          /* r4 c3: THE PARKS' TREES. Woods and lawns by a broad noise (woods about 60 %: the palace grounds mostly
-             woods with lawns in them); in the woods a canopy of crowns, each a small dome on two crossed lattices (7 m
-             and 9 m, the higher crown wins), dense in the woods and a few on the lawns, lit on the Sun's side and dark on
-             the other, the gaps between them in shade; canopy darker and bluer green than the lawn, the lawn lighter and
-             yellower. Far (a crown under 2 px) their mean. Re-implemented, procedural, no geometry. */
-          float parkK = smoothstep(0.3, 0.75, park) * (1.0 - covr);
-          float treeK = 1.0;
-          if (parkK > 0.01) {
-            float wood = smoothstep(0.30, 0.44, vn2(g / 70.0 + 2.3) * 0.65 + vn2(g / 22.0 + 5.1) * 0.35);
-            vec3 lawn = mix(vec3(0.58, 0.64, 0.35), vec3(0.52, 0.60, 0.32), vn2(g / 9.0));
-            float nearT = 1.0 - smoothstep(2.5, 6.5, pxm);
-            // the far mean: the canopy's clumps still grained at the crowns' scale, lit and shaded by the Sun's side
-            float clump = vn2(g / 8.0) * 0.6 + vn2(g / 3.7 + 1.3) * 0.4;
-            float clumpL = mix(1.0, clamp(1.0 + 2.4 * (vn2(g / 8.0) - vn2(g / 8.0 - normalize(uSun.xy + vec2(1e-5, 0.0)) * 0.35)), 0.55, 1.4), uSunK * (1.0 - uOver));   // lit on the Sun's side of each clump
-            vec3 green = mix(lawn, vec3(0.19, 0.29, 0.21) * mix(0.7, 1.15, clump) * clumpL, wood * 0.92);
-            float shT = 1.0;
-            if (nearT > 0.0) {
-              vec2 ta = g / 7.0, tb = mat2(0.866, 0.5, -0.5, 0.866) * g / 9.0 + 3.7;
-              vec2 ia = floor(ta), ib = floor(tb);
-              vec2 da = (fract(ta) - 0.5 - (vec2(h2(ia + 1.3), h2(ia + 4.1)) - 0.5) * 0.4) * 7.0;
-              vec2 db = (fract(tb) - 0.5 - (vec2(h2(ib + 2.9), h2(ib + 6.7)) - 0.5) * 0.4) * 9.0;
-              float pT = mix(0.06, 0.97, wood);
-              float ra = mix(2.6, 3.9, h2(ia + 8.1)) * step(h2(ia + 0.7), pT), rb = mix(3.2, 4.9, h2(ib + 5.3)) * step(h2(ib + 9.2), pT);
-              float qa = ra > 0.0 ? 1.0 - dot(da, da) / (ra * ra) : -1.0, qb = rb > 0.0 ? 1.0 - dot(db, db) / (rb * rb) : -1.0;
-              float hA = qa > 0.0 ? sqrt(qa) * ra : -1.0, hB = qb > 0.0 ? sqrt(qb) * rb : -1.0;
-              vec3 nT = vec3(0.0, 0.0, 1.0); float inC = 0.0; float hue = 0.5;
-              if (hA > 0.0 || hB > 0.0) {
-                inC = 1.0;
-                if (hA >= hB) { nT = normalize(vec3(da / ra, sqrt(qa))); hue = h2(ia + 3.3); }
-                else { nT = normalize(vec3(db / rb, sqrt(qb))); hue = h2(ib + 7.7); }
-              }
-              vec3 crownC = mix(vec3(0.18, 0.29, 0.21), vec3(0.25, 0.34, 0.19), hue);
-              float lam = clamp(dot(nT, uSun), 0.0, 1.0);
-              float shadeC = mix(mix(0.55, 1.35, lam) , 0.7 + 0.4 * nT.z, clamp(uOver + 1.0 - uSunK, 0.0, 1.0));
-              float gap = wood * (1.0 - inC);   // between crowns in the woods: their shade
-              vec3 nearC = mix(lawn, crownC, max(inC, wood * 0.9));
-              green = mix(green, nearC, nearT);
-              shT = mix(1.0, mix(1.0, shadeC, inC) * (1.0 - 0.55 * gap), nearT);
-            }
-            land = mix(land, green, parkK);
-            treeK = mix(1.0, shT, parkK);
-          }
-          float quay = step(0.0, sd) * (1.0 - smoothstep(2.0, 3.0 + 0.5 * pxm, sd));
-          land = mix(land, vec3(0.88, 0.86, 0.82), quay * 0.9);
-          float sh = sunShadow(vec3(g, 0.5)) * cloudShade(g);
-          vec3 amb = uAmb * mix(1.0, 0.85 + 0.3 * cloudAt(g * 0.7), uOver);           // an overcast is never flat
-          /* round 4 c2: the ground sees the sky by the city's openness (made at load): streets and courtyards among close,
-             tall blocks dark, open ground and wide avenues light; the foot of a block darker still (the sharp cover's
-             soft edge). The sun is not dimmed by it where the shadows are marched (desktop), a little on the phone. */
-          float openG = groundOpen(g);
-          float footG = 1.0 - 0.38 * smoothstep(0.04, 0.5, covr) * built;
-          float skyG = openG * footG;
-          float sunG = sh * mix(1.0, mix(1.0, 0.55, 1.0 - openG), 1.0 - uShadow) * mix(1.0, footG, 0.5);
-          vec3 lightC = amb * 0.62 * skyG + uSunCol * uSunK * max(uSun.z, 0.0) * 1.05 * sunG + uSunCol * uSunK * 0.10 * sunG + uSunSide * uTwi * uSunK * 0.05 * sunG;   // prod: the golden hour's warm sky light (round 4 c2: on the sunlit ground only; the shade is the sky's blue)
-          col = land * lightC * treeK;
-          /* T7 dive: from high above, every block's roof laid flat from the cover (the level builds only what its own
-             camera can reach; the rest would be holes): pale roofs in the sun's light, a few lit windows by night */
-          if (uRoofK > 0.004) {
-            float rk = smoothstep(0.25, 0.6, covr) * uRoofK;
-            vec3 roofC = mix(vec3(0.66, 0.65, 0.62), vec3(0.74, 0.70, 0.64), h2(floor(g / 30.0))) * (0.9 + 0.2 * n2);
-            vec3 roofL = roofC * (amb * 0.62 + uSunCol * uSunK * max(uSun.z, 0.0) * 0.9 * sh) * 0.82;   // a block's mean from above (roof, a little wall, its shade)
-            col = mix(col, mix(${P3.nightBlock} * (0.8 + 0.4 * n2), roofL, smoothstep(0.05, 0.5, uDay)), rk);
-            col += vec3(1.0, 0.80, 0.56) * rk * (0.5 * (uWin.x + uWin.y)) * 0.22 * (1.0 - uDay) * step(0.55, h2(floor(g / 18.0) + 2.0)) * uWin.w;
-          }
-          if (uWet > 0.01) {   // round 3 (cost): the wet mirror only when wet (it cast the clouds a second time a pixel)
-            vec3 rfl = reflect(rd, vec3(0.0, 0.0, 1.0));
-            float fres = 0.05 + 0.95 * pow(1.0 - max(-rd.z, 0.0), 5.0);
-            col = mix(col, col * 0.55 + skyOf(rfl) * fres * 0.55, uWet * (1.0 - water));
-          }
-          // the city's own light: lamps along the streets, a scatter over the plain, lamps along the quays, wet mirrors
-          float far = length(g - uCamPos.xy) / 1000.0;
-          float plain = (vn2(g / 4200.0) * 0.6 + vn2(g / 1500.0 + 5.0) * 0.4) * (1.0 - smoothstep(45.0, 90.0, far));
-          float dens = clamp(plain * 0.75 + mk.g * inside * 0.8, 0.0, 1.0) * (1.0 - water) * (1.0 - park) * (1.0 - built);
-          float rad = max(3.5, pxm * 0.9);
-          vec2 ga = mat2(0.8253, 0.5646, -0.5646, 0.8253) * g, gb = mat2(0.2675, -0.9636, 0.9636, 0.2675) * g + 17.0;
-          vec2 ca = floor(ga / 46.0), fa = ga - (ca + 0.5) * 46.0, cb = floor(gb / 59.0), fb = gb - (cb + 0.5) * 59.0;
-          vec2 oa = (vec2(h2(ca + 7.1), h2(ca + 3.3)) - 0.5) * (46.0 - 2.0 * rad), ob = (vec2(h2(cb + 5.7), h2(cb + 2.9)) - 0.5) * (59.0 - 2.0 * rad);
-          float share = 0.75 * (0.5 + 0.75 * uWin.y);
-          float la = step(h2(ca), dens * share * 0.5), lb = step(h2(cb + 11.3), dens * share * 0.5 * (59.0 * 59.0) / (46.0 * 46.0));
-          float ka = mix(0.55, 1.0, h2(ca + 4.4)), kb = mix(0.55, 1.0, h2(cb + 8.8));
-          float spot = (la * ka * exp(-dot(fa - oa, fa - oa) / (rad * rad)) + lb * kb * exp(-dot(fb - ob, fb - ob) / (rad * rad))) * (3.5 / rad) * (3.5 / rad);
-          float avg = dens * share * 0.78 * 3.14 * 12.25 / (46.0 * 46.0);
-          float pts = mix(spot, avg, smoothstep(6.0, 24.0, pxm));
-          vec3 lampC = mix(vec3(1.0, 0.78, 0.50), vec3(0.95, 0.93, 0.90), 0.5 * uWet), ptc = mix(lampC, vec3(0.92, 0.95, 1.0), step(0.72, h2(ca + cb + 1.9)));   // prod: wet, the lamps whiter (a rainy night is not brown)
-          float lampK = uWin.w;
-          /* round 4: the even warm glow of the streets halved (by night only; the golden hour's first lamps as they were),
-             and pools of lamp light along them instead: a lamp every 30 to 40 m on two crossed lattices (the second for
-             the wider streets, so they light on both sides), warm white with some cooler ones; where pools overlap the
-             brighter one wins (max, never a sum). The pools light the ground (its own colour), they fall on the streets
-             (the cover keeps them off the blocks), parks keep a few path lamps; far away, their mean.
-             Procedural in this shader: no texture, no pass (the streets are only known here as the gaps in the cover). */
-          float nG = 1.0 - smoothstep(0.35, 0.7, uDay);
-          float major = mk.g * inside;
-          /* round 4 c2: each lamp a small warm core inside a wider dim pool (a compact falloff that ends inside its own
-             cell, so one cell a lattice is enough: no seams, the cost of the round-4 pools), its place jittered and its
-             strength varied (a few dark); the two crossed lattices' pools summed and softly limited, so along a street
-             they run into one glow with brighter spots in it, never a row of equal dots; the major roads brighter. Their
-             strength follows the darkness (uLit.x: dim at 17:00, full by about 18:00).
-             (cost note: the four nearest cells a lattice had looked a little smoother and cost 0.8 ms at night) */
-          float pr = 13.0, pc = 4.2;
-          float probA = mix(0.74, 0.12, park), probB = clamp(major * 1.4, 0.0, 0.9) * (1.0 - park);
-          vec3 pool = vec3(0.0);
-          float onStreet = mix((1.0 - covr) * smoothstep(0.03, 0.2, softr), 1.0, park) * built * (1.0 - water);
-          if (uLit.x * onStreet * kS > 0.004 && pxm < 0.9 * pr) {
-            vec2 pa = mat2(0.9563, 0.2924, -0.2924, 0.9563) * g, pb = mat2(0.6157, -0.7880, 0.7880, 0.6157) * g + 11.0;
-            vec2 ca = floor(pa / 34.0), cb = floor(pb / 29.0);
-            vec2 da = pa - (ca + 0.5) * 34.0 - (vec2(h2(ca + 1.7), h2(ca + 6.1)) - 0.5) * 7.0;
-            vec2 db = pb - (cb + 0.5) * 29.0 - (vec2(h2(cb + 2.3), h2(cb + 4.9)) - 0.5) * 6.0;
-            float ka = step(h2(ca + 9.3), probA) * pow(mix(0.25, 1.0, h2(ca + 5.5)), 1.6);
-            float kb = step(h2(cb + 3.7), probB) * pow(mix(0.35, 1.05, h2(cb + 7.9)), 1.6);
-            float ra = dot(da, da), rb = dot(db, db);
-            float qa = max(1.0 - ra / (pr * pr), 0.0), qb = max(1.0 - rb / (11.0 * 11.0), 0.0);
-            vec3 cA = mix(vec3(1.0, 0.78, 0.52), vec3(1.0, 0.88, 0.70), h2(ca + 0.3)), cB = mix(vec3(1.0, 0.80, 0.56), vec3(0.92, 0.92, 0.95), step(0.82, h2(cb + 0.9)));
-            vec3 sumL = cA * ka * (exp(-ra / (pc * pc)) * 0.9 + qa * qa * qa * 0.42) + cB * kb * (exp(-rb / (pc * pc)) * 0.9 + qb * qb * qb * 0.42);
-            pool = sumL / (1.0 + 0.45 * sumL);
-          }
-          // far: the pools' mean (a lamp's light over its cell: pi (0.9 rc^2 + 0.42 r^2 / 4) at a mean strength of about 0.5)
-          vec3 poolM = vec3(1.0, 0.82, 0.60) * (probA * (0.9 * pc * pc + 0.105 * pr * pr) / (34.0 * 34.0) + probB * (0.9 * pc * pc + 0.105 * 121.0) / (29.0 * 29.0)) * 0.5 * 3.14;
-          pool = mix(pool, poolM, smoothstep(0.25 * pr, 0.9 * pr, pxm));
-          vec3 poolL = pool * onStreet * (1.0 + 0.6 * major) * uLit.x * kS;
-          col += land * poolL * 1.5 * lampK + poolL * 0.35 * uWet * lampK;   // wet: the pools' sheen in their own colour
-          vec3 glowE = lampC * (street * 0.42 * mix(1.0, 0.45, nG) * kS + dens * 0.08 * kS) * mix(1.0, 0.6, uWet) + ptc * pts * 2.0 * kW;
-          // lamps along the quays: a dotted line of light on the land side of every shore
-          vec2 lq = floor(g / 24.0), fq = g - (lq + 0.5) * 24.0;
-          float qr = max(2.4, pxm * 0.8);
-          float qlamp = step(0.0, sd) * (1.0 - smoothstep(4.0, 9.0, sd)) * built * exp(-dot(fq, fq) / (qr * qr)) * (2.4 / qr) * (2.4 / qr);
-          float qmean = step(0.0, sd) * (1.0 - smoothstep(4.0, 9.0, sd)) * built * 3.14 * 5.8 / 576.0;
-          glowE += lampC * mix(qlamp, qmean, smoothstep(6.0, 20.0, pxm)) * 2.2 * kS;
-          vec2 fw2 = normalize(rd.xy), side = vec2(-fw2.y, fw2.x);
-          float refl = softAt(g + fw2 * 45.0) * 0.5 + softAt(g + fw2 * 110.0) * 0.35 + softAt(g + fw2 * 230.0) * 0.25;
-          float strk = 0.30 + 0.70 * vn2(vec2(dot(g, side) / 5.0, dot(g, fw2) / 240.0));
-          /* round 3: the hubs (signs, screens): their nearness; the wet streets mirror their colours, not only the lamps' */
-          float hubG = 0.0;
-          for (int i = 0; i < 5; i++) { vec2 dh = g - uHubs[i]; hubG = max(hubG, exp(-dot(dh, dh) / (900.0 * 900.0))); }
-          float hcol = h2(floor(g / vec2(70.0, 26.0)) + 3.1);
-          vec3 signC = hcol < 0.25 ? vec3(1.0, 0.30, 0.35) : hcol < 0.45 ? vec3(0.30, 0.80, 1.0) : hcol < 0.6 ? vec3(1.0, 0.40, 0.85) : hcol < 0.72 ? vec3(0.45, 1.0, 0.6) : lampC;
-          vec3 reflC = mix(lampC, signC, clamp(mix(0.25, 0.6, uWet) + 0.65 * hubG, 0.0, 1.0));   // prod: wet, the streets carry the signs' colours further out
-          glowE += reflC * refl * strk * 1.3 * uWet * kS;
-          /* round 3: the blocks' lit share blooms onto their streets (the soft cover), brighter round the hubs, so a far
-             view (the strong bend) reads as a lit city by its glow, not by windows too small to see */
-          float shareN = 0.5 * (uWin.x + uWin.y);
-          glowE += vec3(1.0, 0.80, 0.58) * (softr * 0.55 + wider * 0.18) * shareN * (1.0 + 1.6 * hubG) * kS * mix(1.0, 0.5, uWet) * mix(1.0, 0.5, nG);   // round 4: halved by night (the pools carry the streets' light)   // prod: wet, less warm wash (the reflections carry the light)
-          col += glowE * lampK * (1.0 - water);
-          // the water: blue-teal by day with the sun's glitter and the sky (and its clouds) in it; at night near-black,
-          // the lights of the shore drawn out toward the viewer, smooth
-          if (water > 0.002) {   // round 3 (cost): the water's work only where there is water
-          float tt = uStill > 0.5 ? 0.0 : uClock;
-          vec2 wp = g / mix(7.0, 4.0, uWet);
-          float e0 = vn2(wp + vec2(tt * 0.35, 0.0)), e1 = vn2(wp * 1.9 - vec2(0.0, tt * 0.5) + 4.0);
-          vec2 wn = vec2(vn2(wp + vec2(tt * 0.35 + 0.37, 0.0)) - e0, vn2(wp * 1.9 - vec2(0.0, tt * 0.5) + vec2(4.0, 4.37)) - e1);
-          vec3 nrm = normalize(vec3(wn * mix(0.30, 1.0, uWet) * mix(0.3, 1.0, uDay) * (1.0 - smoothstep(3.0, 30.0, pxm)), 1.0));
-          vec3 rf = reflect(rd, nrm); rf.z = abs(rf.z);
-          /* r4 c3: THE WATER mirrors the sky by the angle it is seen at (a steeper falloff than glass: pale toward the
-             horizon, its own deep blue-green looking down), darker beside the banks (the walls and trees mirrored, the
-             quay's shade), the Sun's glitter path when it is low (a band of sparks toward it, densest at its centre),
-             and by night soft streaks of the shore's lights drawn toward the eye. Re-implemented. */
-          float fr = 0.04 + 0.96 * pow(1.0 - max(dot(-rd, nrm), 0.0), 4.0);
-          float bank = smoothstep(1.0, 16.0, -sd);   // 0 at the bank, 1 out on the water
-          vec3 wbase = mix(vec3(0.045, 0.12, 0.15), vec3(0.08, 0.20, 0.24), smoothstep(-60.0, -14.0, sd)) * mix(0.62, 1.0, bank);
-          float shW = sh;   // round 3 (cost): the land's own shadow term at the same point (was marched twice)
-          vec3 wcol = wbase * (uAmb * 0.75 + uSunCol * uSunK * max(uSun.z, 0.0) * 0.7 * shW) + skyOf(rf) * fr * mix(0.55, 1.0, bank);
-          float lowW = 1.0 - smoothstep(0.06, 0.4, uSun.z);
-          float spec = pow(max(dot(rf, uSun), 0.0), mix(260.0, 90.0, lowW)) * uGlitter * shW;
-          float spark = step(0.86, h2(floor(g / 2.5) + floor(tt * 4.0) * 1.37));
-          wcol += uSunCol * spec * (1.5 + 5.0 * spark) * (1.0 - smoothstep(4.0, 40.0, pxm) * 0.6);
-          // the glitter path: from the flat mirror's angle to the Sun, a widening band of sparks (wider than the ripples alone give)
-          vec3 rfF = reflect(rd, vec3(0.0, 0.0, 1.0));
-          float path = pow(max(dot(rfF, uSun), 0.0), mix(400.0, 26.0, lowW));
-          float spk = step(1.0 - 0.55 * path, h2(floor(g / max(2.0, pxm)) + floor(tt * 5.0) * 1.37));
-          wcol += uSunCol * uGlitter * shW * lowW * (path * 0.45 + spk * 1.6 * mix(1.0, 0.5, smoothstep(3.0, 30.0, pxm))) * bank;
-          float shore = softAt(g + fw2 * 160.0) + softAt(g + fw2 * 380.0) * 0.6 + softAt(g + fw2 * 800.0) * 0.4;
-          // r4 c3: the night's streaks kept as round 4 had them (stronger ones read as bars over the bay in the visitor's view)
-          float strkW = 0.70 + 0.30 * vn2(vec2(dot(g, side) / 14.0, dot(g, fw2) / 400.0 + tt * 0.05));
-          float qrefl = exp(-max(-sd, 0.0) / 60.0);   // the quay lamps' light along the shore
-          wcol += lampC * (shore * 0.20 + qrefl * 0.10) * strkW * kW * lampK;
-          // round 3: a gentle moving shimmer, broad enough to read at any distance
-          float shim = vn2(g / 60.0 + vec2(tt * 0.12, -tt * 0.07)) * vn2(g / 23.0 - vec2(tt * 0.21, 0.0));
-          wcol *= 0.93 + 0.16 * shim;
-          col = mix(col, wcol, water);
-          }
-          col = mix(col, fogCol(t), fogOf(t));
-          // toward the curved horizon the haze thickens into the limb's colour; the far land never shows an edge
-          float hz = 1.0 - smoothstep(0.0, 0.42, graze);
-          col = mix(col, mix(fogCol(t), uLimb * 0.9, 0.35), hz * hz * 0.9);
-        } else {
-          col = sky;
-          alpha = mix(1.0 - 0.92 * smoothstep(0.01, 0.20, max(rd.z - uDipZ, 0.0) + 0.05), 1.0, max(max(uDay, uOver), smoothstep(0.06, 0.34, uTwi)));   // round 3: the blue hour keeps its whole sky (the stars only come through once it is dark)   // the stars through a clear night sky
-          veil = gCloudCol * gCloudCv * uCloudA * (1.0 - alpha) * 0.55;   // round 2: where the night sky lets the stars through, a cloud adds its faint light instead of blotting them
-        }
-        /* THE RIM: an atmospheric limb along the curved horizon: a thin bright line and the haze thickening toward it,
-           coloured by the time; above it at night the stars */
-        float rimLine = exp(-hmin / ${LIMB_M.line.toFixed(1)}), rimGlow = exp(-hmin / ${LIMB_M.glow.toFixed(1)});
-        float limbK = (uBendK > 0.0 ? 1.0 : 0.35) * mix(0.55, 1.0, uDay) * (1.0 - 0.5 * uOver);
-        vec3 limbC = uLimb * (rimLine * 1.1 + rimGlow * 0.38) * limbK;
-        if (!onGround) { col += limbC; alpha = max(alpha, min(1.0, (rimGlow * 0.6 + rimLine) * limbK)); }
-        else col += limbC * (1.0 - smoothstep(0.0, 0.08, graze)) * 0.6;
-        if (uDiveBall > 0.0) col = mix(col, diveBall(col, q), uDiveBall);   // T7 points2
-        m *= dm;
-        gl_FragColor = vec4((col * alpha + veil) * m, m * alpha);
-      }`,
-    depthWrite: false, depthTest: false, ...premul,
+    vertexShader: FULL, fragmentShader: FRAG + `const vec4 BEACH = vec4(${[...BEACH.u, ...BEACH.v].map(v => v.toFixed(1)).join(', ')});\n` + RELIT_GROUND, blending: THREE.NoBlending, depthWrite: false, depthTest: true,
   }));
-  groundMesh.frustumCulled = false; groundMesh.renderOrder = 5.40;
-  groundMesh.onBeforeRender = renderer => renderer.clearDepth();
+  groundMesh.frustumCulled = false; groundMesh.renderOrder = 5.425;
   root.add(groundMesh);
 
-  // ---- streets (amber; the motorways brighter), the palace's moat line, the rail lines (faint ice: colour is the trains')
-  const rib = { A: [], B: [], S: [], C: [] };
-  const warm = hexRGB(PRINT.gold), ice = hexRGB(PRINT.cream);   // the print: gold threads by night (the day's pale paper is the shader's)
-  ribbonArrays(layerRuns('motorway'), 14, [0.9, 9], warm, 0.36, rib);   // stage 3: the motorways at the roads' weight
-  ribbonArrays(layerRuns('trunk'), 1, [0.7, 7], warm, 0.30, rib);
-  ribbonArrays(layerRuns('primary'), 1, [0.6, 6], warm, 0.20, rib);
-  // T7: no moat line: the moats are the ground's true water now
-  ribbonArrays(layerRuns('lines'), 10, [0.6, 5], ice.map((v, i) => (v + warm[i]) / 2), 0.07, rib);   // stage 3: the rail lines warm-neutral, under the roads (a near one through the bay had read as the brightest stroke)
+  // ---- the main roads and the rail lines: ribbons a few pixels wide; near the eye cut to the lens
+  const rib = { A: [], B: [], S: [], D: [] };
+  const toLens = runs => (base.lens ? runs.map(r => r.flatMap((p, i) => { if (!i) return [p]; const q = r[i - 1], n = cutsFor([cam.pos], q[0], q[1], 0, p[0], p[1], 0); return Array.from({ length: n }, (_, k) => { const u = (k + 1) / n; return p.map((v, d) => (d < q.length ? q[d] + (v - q[d]) * u : v)); }); })) : runs);
+  const overBridge = r => (isBridgeRun(r) ? cutRun(r, 40).map(p => (onBridge(...p) ? [...p, deckAt(...p) * VEX + 2] : p)) : r);   // the expressway goes up on to the bridge's deck
+  const offDeck = p => !(Math.hypot(p[0] + 1225, p[1] + 2380) < 40 || Math.hypot(p[0] + 95, p[1] + 2790) < 20);   // the Yurikamome's two points beside the bridge: its own track is the bridge's lower deck
+  ribbonArrays(toLens(layerRuns('motorway').map(overBridge)), 14, [0.9, 9], 0.15, rib);
+  ribbonArrays(toLens(layerRuns('trunk')), 1, [0.7, 7], 0.14, rib);
+  ribbonArrays(toLens(layerRuns('primary')), 1, [0.6, 6], 0.11, rib);
+  ribbonArrays(toLens(layerRuns('lines').map(r => r.filter(offDeck)).filter(r => r.length > 1)), 10, [0.6, 5], 0.07, rib);
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(rib.A, 3));
   rg.setAttribute('aB', new THREE.Float32BufferAttribute(rib.B, 3));
   rg.setAttribute('aS', new THREE.Float32BufferAttribute(rib.S, 4));
-  rg.setAttribute('aC', new THREE.Float32BufferAttribute(rib.C, 4));
+  rg.setAttribute('aD', new THREE.Float32BufferAttribute(rib.D, 2));
   const ribbonMesh = new THREE.Mesh(rg, new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: GLSL + /* glsl */`
-      attribute vec3 aB; attribute vec4 aS, aC; varying vec4 vC; varying float vT, vEdge, vHalf, vAl, vW;
+      attribute vec3 aB; attribute vec4 aS; attribute vec2 aD; varying float vK, vT, vEdge, vHalf, vAl, vW, vTo, vNear, vPx;
       void main(){
         vec3 ca = camOf(position), cb = camOf(aB);
-        if (ca.z < ${NEAR.toFixed(1)} || cb.z < ${NEAR.toFixed(1)}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        if (ca.z < NEAR_M || cb.z < NEAR_M) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         vec2 da = devOf(ca), db = devOf(cb), dir = db - da;
         float L = length(dir); dir = L > 1e-4 ? dir / L : vec2(1.0, 0.0);
         vec3 c = mix(ca, cb, aS.x); vec2 dv = mix(da, db, aS.x);
-        /* the world width, never under the line's own css px nor over 2 css px: near the camera a road stays a line of
-           light, its weight the same as the far ones' (stage 3: a near motorway had become the picture's widest stroke) */
-        float worldPx = aS.w * uFocal * uLens.z / c.z, wTrue = max(worldPx, aS.z * uDpr);
+        float worldPx = aS.w * 2.5 * lensScale(c) * uLens.z, wTrue = max(worldPx, aS.z * uDpr);
         /* stage 3: never under LINE_FLOOR css px wide (a thinner line shimmered as the camera turned): the excess
            width is taken out in its light, so the line fades rather than narrows; the edge anti-aliased below */
-        float wpx = clamp(wTrue, ${LINE_FLOOR.toFixed(2)} * uDpr, 2.0 * uDpr);
+        vNear = (1.0 - smoothstep(1300.0, 2300.0, c.z)) * step(5.5, aS.w) * (1.0 - step(20.0, position.z)); vPx = lensScale(c) * uLens.z;   // near the eye a main road lies there as wide as it is
+        float wpx = clamp(wTrue, ${LINE_FLOOR.toFixed(2)} * uDpr, mix(7.0, 60.0, vNear) * uDpr);
         float hw = 0.5 * wpx + 0.75 * uDpr;
         dv += vec2(-dir.y, dir.x) * aS.y * hw;
-        vAl = aS.x * length(aB.xy - position.xy) + dot(position.xy, vec2(0.37, 0.61)); vW = aS.w;
-        vC = aC; vT = c.z; vEdge = aS.y * hw; vHalf = 0.5 * wpx;   // the distance from the line's middle in device px, and its half width
-        vC.a *= min(1.0, wTrue / wpx);                             // a line thinner than the floor fades instead
-        vC.a *= limbCut(mix(position, aB, aS.x)) * uLineK;         // round 2: none past the bent horizon (T7 dive: the lines come as the view comes down)
+        vAl = aD.x + aS.x * length(aB.xy - position.xy); vW = aS.w; vK = aD.y;
+        vT = length(c); vEdge = aS.y * hw; vHalf = 0.5 * wpx;   // the distance from the line's middle in device px, and its half width
+        vK *= min(1.0, wTrue / wpx);                             // a line thinner than the floor fades instead
+        /* far out a road that runs across the view lies edge on, a tenth as wide as it is long to the eye: its light goes down with
+           it, or the plain's roads add up to one white line along the horizon */
+        vec2 rw = normalize(aB.xy - position.xy + 1e-4); vec3 pm = mix(position, aB, aS.x) + vec3(-rw.y, rw.x, 0.0) * aS.w * 2.5;
+        vTo = dot(rw, normalize(uCamPos.xy - pm.xy));   // how far the way along the run comes toward the eye (1), across the view (0), away (-1)
+        vK *= mix(0.10, 1.0, smoothstep(0.05, 0.9, abs(dot(devOf(camOf(pm)) - mix(da, db, aS.x), vec2(-dir.y, dir.x))) / (aS.z * uDpr)));
+        vK *= max(mix(0.0, 1.0, smoothstep(260.0, 1100.0, c.z)) + step(20.0, position.z), vNear * 0.8);   // up close a road is the ground's own street (the bridge keeps its own)
+        vK *= mix(1.0, smoothstep(0.004, 0.02, occAt(pm.xy).z), smoothstep(5000.0, 6500.0, c.z));   // none on the bare plain past the wards' blocks (as the trains)
+        vK *= limbCut(mix(position, aB, aS.x)) * uLineK;         // round 2: none past the bent horizon (T7 dive: the lines come as the view comes down)
         gl_Position = clipOfDev(dv, c.z - 2.0);
       }`,
-    fragmentShader: FRAG + /* glsl */`
-      varying vec4 vC; varying float vT, vEdge, vHalf, vAl, vW;
-      void main(){
-        float m = ringK() * uFade * drawK(${v2(DRAW.streets)});
-        float e = 1.0 - smoothstep(vHalf - 0.5 * uDpr, vHalf + 0.5 * uDpr, abs(vEdge));   // a one-pixel anti-aliased edge
-        /* T7: at night the lamps' light along the road (additive, by the lamps' share); by day the asphalt itself, a
-           darker line laid over the paving (the main roads readable), lit by the one light */
-        float base = vC.a * e * (1.0 - fogOf(vT) * 0.9) * m;
-        /* round 2: at night the roads are lamps: a dotted warm line (a lamp each 28 m), their mean where the dots are
-           under a pixel; the expressways (the widest) brighter */
-        float al = vAl / 28.0, fa = fwidth(al);
-        /* round 4 c2: not a runway: each lamp a little off its place and of its own strength (a few out), a small
-           core over a continuous dim glow along the road; their strength follows the darkness (uLit.x) from half */
-        float li = floor(al), lc = li + 0.5 + (h2(vec2(li, vW + 1.3)) - 0.5) * 0.45;
-        float kl = step(0.12, h2(vec2(li, vW + 7.7))) * pow(mix(0.35, 1.0, h2(vec2(li, vW + 3.1))), 1.4);
-        float dl = al - lc, sl = sqrt(0.0144 + fa * fa);
-        float dots = mix(kl * exp(-dl * dl / (sl * sl)) * (0.12 / sl) * 1.9 + 0.42, 0.72, smoothstep(0.25, 0.7, fa));
-        float kN = base * uWin.w * mix(0.5, 1.0, uLit.x) * dots * (vW > 8.0 ? 2.0 : 1.45), kD = min(1.0, base * 2.4) * (1.0 - uWin.w * 0.6);
-        if (kN + kD < 0.002) discard;
-        vec3 asph = vec3(0.40, 0.395, 0.39) * (uAmb * 0.62 + uSunCol * uSunK * max(uSun.z, 0.0) * 1.05);
-        asph = mix(asph, fogCol(vT), fogOf(vT));
-        gl_FragColor = vec4(vC.rgb * kN + asph * kD, kD);
-      }`,
+    fragmentShader: FRAG + RELIT_ROAD,
     depthWrite: false, depthTest: true, ...premul,
   }));
   ribbonMesh.frustumCulled = false; ribbonMesh.renderOrder = 5.43;
@@ -1592,27 +1363,28 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         vB = vec4(aAux.x * ${PACK.u.toFixed(3)}, aAux.y * ${PACK.g.toFixed(3)}, (aAux.z + 32768.0) / 65536.0, dot(vN, vN) < 0.25 ? 1.0 : 0.0);
         vU = vec3(FAM[int(aUse.x + 0.5) & 15], 0.0, aUse.z * 2.0);   // z: the block's top (m above its ground)
         vU.y = aUse.y > 0.5 ? 2.4 + 0.25 * aUse.y : 0.0;          // the storey height (m), 0 when not given
-        vT = c.z; vP = pw;
+        vT = length(c); vP = pw;
         gl_Position = clipOfDev(devOf(c), c.z);
       }`,
-    fragmentShader: FRAG + CITY_GLSL + L2_DITHER + /* glsl */`
+    fragmentShader: FRAG + CITY_GLSL + RELIT_CITY + L2_DITHER + /* glsl */`
       varying vec4 vB; varying vec2 vN; varying float vT; varying vec3 vP; varying vec3 vU; varying float vHid;
       /* round 4 c2: the blocks call the shared building light (CITY_GLSL): their wall coordinate is baked (vB.x) */
       void main(){
-        float m = ringK() * uFade;
-        if (m < 0.004) discard;
         if (vHid > 0.5 && l2Dither() < uL2Fade) discard;   // r4 l2: the swap: each pixel this block's or its model's, never both
         if (limbCut(vP) < 0.5) discard;   // round 2: the planet's curve hides what lies past the horizon
         float h = vP.z / ${VEX.toFixed(3)} - vB.y;
         vec3 n3 = vB.w > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(vN, 0.0);
         vec3 col, emit;
         cityShade(vP, n3, h, vB.z, vU.x, vU.z, vU.y, vB.x, col, emit);
-        col += emit * drawK(${v2(DRAW.windows)}) * uLit.y;   // by day the lights barely show; from the golden hour on the first ones do (round 4 c2: by the Sun's height)
-        col = mix(col, fogCol(vT), fogOf(vT));
-        gl_FragColor = vec4(col * m, m);
+        gl_FragColor = vec4(throughAir(relitSurface(vP, n3, h, vB.z, vU.z, col, emit), vP, vT), 1.0);
       }`,
-    depthWrite: true, depthTest: true, ...premul,
+    ...opaque,
   });
+  /* the buildings' depth first, with almost nothing in the fragment, so each pixel's wall is lit once and not once for every
+     wall behind it. Pushed a hair away, so the lit pass always finds itself in front. */
+  const depthTwin = (mat, frag) => new THREE.ShaderMaterial({ uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: FRAG + L2_DITHER + frag, colorWrite: false, ...opaque, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  const bPre = depthTwin(bMat, 'varying vec3 vP; varying float vHid; void main(){ if ((vHid > 0.5 && l2Dither() < uL2Fade) || limbCut(vP) < 0.5) discard; gl_FragColor = vec4(0.0); }');
+  const twin = (mesh, mat) => { const t = new THREE.Mesh(mesh.geometry, mat); t.frustumCulled = false; t.renderOrder = 5.405; mesh.add(t); };
   /* T7: the red aviation lights on the roofs over AVIATION_M, blinking slowly by night (points) */
   const avP = []; let avCount = 0;
   const avGeo = new THREE.BufferGeometry();
@@ -1623,17 +1395,17 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       void main(){
         vec3 c = camOf(position);
         float blink = uStill > 0.5 ? 1.0 : smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(uClock * 2.4 + aPh * 6.2832));
-        vA = blink * (1.0 - uDay) * (1.0 - fogOf(c.z) * 0.85) * drawK(${v2(DRAW.windows)}) * limbCut(position);
-        gl_PointSize = (c.z > ${NEAR.toFixed(1)} && vA > 0.01) ? uDpr * clamp(12000.0 / c.z, 1.3, 2.6) : 0.0;
+        vA = blink * (1.0 - uDay) * (1.0 - fogOf(length(c)) * 0.85) * drawK(${v2(DRAW.windows)}) * limbCut(position);
+        gl_PointSize = (c.z > NEAR_M && vA > 0.01) ? uDpr * clamp(12000.0 / c.z, 1.3, 2.6) * lensSwell(c) * RING_K : 0.0; vA *= mix(0.45, 1.0, (RING_K - 0.65) / 0.35);   // a small ring has as many towers: smaller and dimmer, or the skyline turns red
         gl_Position = clipOfDev(devOf(c), c.z * 0.995);
       }`,
     fragmentShader: FRAG + /* glsl */`
       varying float vA;
       void main(){
         vec2 p = gl_PointCoord * 2.0 - 1.0; float r2 = dot(p, p);
-        float k = (exp(-r2 * 6.0) + 0.25 * exp(-r2 * 1.8)) * vA * ringK() * uFade;
+        float k = (exp(-r2 * 6.0) + 0.25 * exp(-r2 * 1.8)) * vA;
         if (k < 0.003) discard;
-        gl_FragColor = vec4(vec3(1.5, 0.14, 0.08) * k * 0.8, 0.0);
+        gl_FragColor = vec4(vec3(1.0, 0.03, 0.015) * k * 3.2, 0.0);
       }`,
     depthWrite: false, depthTest: true, ...additive,
   });
@@ -1677,79 +1449,58 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     addAviation(BA.aviation);
     g.setIndex(new THREE.BufferAttribute(BA.I, 1));
     const mesh = new THREE.Mesh(g, bMat);
-    mesh.frustumCulled = false; mesh.renderOrder = 5.41;
+    mesh.frustumCulled = false; mesh.renderOrder = 5.41; twin(mesh, bPre);
     if (key === 'b' && prime) prime(mesh).then(() => { root.add(mesh); lateDrawn(); });   // T7 points: on the GPU a frame before it is drawn
     else { root.add(mesh); if (key === 'b') lateDrawn(); }   // T3
     const s = BA.stats;
-    Object.assign(parts[key], { state: 'landed', buildings: s.buildings, outView: s.outView, small: s.small, backWalls: s.backWalls, towers: s.towers, vertices: BA.P.length / 3, triangles: BA.I.length / 3, bytes: BA.P.byteLength + BA.X.byteLength + BA.I.byteLength });
+    Object.assign(parts[key], { state: 'landed', buildings: s.buildings, outView: s.outView, small: s.small, backWalls: s.backWalls, towers: s.towers, cut: s.cut, vertices: BA.P.length / 3, triangles: BA.I.length / 3, bytes: BA.P.byteLength + BA.X.byteLength + BA.I.byteLength });
   };
-  const cams = reachCams(base), size = phone ? CULL.phone : CULL.desk;
+  const opening = base === OPENING, cams = opening ? reachCams(base, ...CULL.walk, REACH) : reachCams(base), size = opening ? (phone ? CULL.phoneLens : CULL.deskLens) : phone ? CULL.phone : CULL.desk;
   for (const c of cams) { c.bk = U.uBendK.value; c.fo = base.target; }   // round 2: the cull sees the bent ground
-  addPart(await buildingArrays(THREE, A, () => true, timing, cams, size), 'a');
+  /* what no eye here can see is not built (tokyo-seen.mjs): the blocks that pass the view's own cull, walked outward from the
+     eye. More than half of them stand wholly behind something nearer. The tall ones first; the low ones, when they come, are
+     walked with the tall ones among them. */
+  const isTower = (d, b) => d.peak[b] > d.height[b] * TOWER.ratio && d.peak[b] > TOWER.min, topsOf = d => Float32Array.from({ length: d.n }, (_, b) => (isTower(d, b) ? d.peak[b] : d.height[b]));
+  const eyes = cams.slice(0, 5).map(c => c.pos), fall = (x, y) => ((x - base.target[0]) ** 2 + (y - base.target[1]) ** 2) * U.uBendK.value + ((x - cam.pos[0]) ** 2 + (y - cam.pos[1]) ** 2) / (2 * R_EARTH);
+  async function inSight(d, keep, among = []) {
+    const tops = topsOf(d), can = new Uint8Array(d.n), w = { ms: 0 };
+    for (let b = 0, t0 = performance.now(); b < d.n; b++) { if ((b & 255) === 255 && performance.now() - t0 > budgetOf(timing)) { await yieldTo(timing); t0 = performance.now(); } if (keep(b) && buildingSeen(d, b, tops[b], cams, size) === 1) can[b] = 1; }
+    const mine = blocksOf(d, tops, b => can[b] === 1); if (!base.lens) return { can, part: mine };
+    const seen = (await runSteps(seenSteps(eyes, [...among, mine], { vex: VEX, fall }), w)).at(-1); (timing.seenMs || (timing.seenMs = [])).push(Math.round(w.ms));
+    return { can: seen, part: mine };
+  }
+  const sightA = await inSight(A, b => !patched.drop.has(b)); mark('sightA');
+  addPart(await buildingArrays(THREE, A, b => sightA.can[b] === 1, timing, cams, size, true), 'a');
   mark('buildA');
 
-  // ---- the landmarks: Tokyo Tower (warm orange-red) and the Skytree (pale ice), lit, with their decks and beacons
-  const LP = [], LF = [], LK = [];
-  for (const [i, t] of LANDMARKS.entries()) {
-    const [x, y] = ground(t.lon, t.lat);
-    const pr = taperedPrism(t.sides, t.r0, t.r1, 0, t.h * VEX, 24, i === 0 ? 0.45 : 0.8);
-    for (let k = 0; k < pr.P.length; k += 3) LP.push(pr.P[k] + x, pr.P[k + 1] + y, pr.P[k + 2]);
-    LF.push(...pr.F); for (let k = 0; k < pr.F.length; k++) LK.push(i);
+  // ---- the landmarks by hand, and the trees near the eye
+  const kit = makeKit();
+  tokyoTower(kit); await pause();
+  skytree(kit, { violet: Math.floor((Date.now() / 3600000 + 9) / 24) % 2 === 1 }); rainbowBridge(kit);   // the Skytree's two dresses take turns, a day each
+  fujiTV(kit); await pause();
+  const roofs = opening ? await runSteps(rooftops(kit, A, b => sightA.can[b] === 1 && !isTower(A, b), cam.pos, phone ? { least: 2.4e-3 } : {}), { ms: 0 }) : 0;   // what stands on the roofs near the eye
+  const groundAt = (name, x, y, out) => { const n = GR.header[name].n, u = Math.floor((x - gBox[0]) / (gBox[2] - gBox[0]) * n), v = Math.floor((gBox[3] - y) / (gBox[3] - gBox[1]) * n); return u < 0 || v < 0 || u >= n || v >= n ? out : GR[name][v * n + u]; };
+  const shoreAt = (x, y, out = 0) => (groundAt('water', x, y, out) - 128) * 0.5;   // metres to the shore, under 0 on the water
+  if (!phone) crossings(kit, (x, y) => shoreAt(x, y, 255), cam.pos);
+  const kitCounts = kit.counts(); await pause();
+  for (const m of kitMeshes(kit, { THREE, U, premul, FRAG, GLSL, VEX })) root.add(m);
+  let trees = 0;
+  if (cam.pos[2] < 1500) {
+    const e = cam.pos, k = Math.min(1, 520 / Math.hypot(base.target[0] - e[0], base.target[1] - e[1])), spot = [e[0] + (base.target[0] - e[0]) * k, e[1] + (base.target[1] - e[1]) * k, 640];
+    const near = [];   // the blocks round the spot: no tree stands in one
+    for (let b = 0; b < A.n; b++) { const v0 = A.vertStart[A.ringStart[b]], v1 = A.vertStart[A.ringStart[b] + 1]; if (Math.hypot(A.xy[2 * v0] - spot[0], A.xy[2 * v0 + 1] - spot[1]) < 1750) near.push([v0, v1]); }
+    const inside = (x, y) => near.some(([v0, v1]) => { let on = false; for (let v = v0, w = v1 - 1; v < v1; w = v++) { const ay = A.xy[2 * v + 1], by = A.xy[2 * w + 1]; if ((ay > y) !== (by > y) && x < ((A.xy[2 * w] - A.xy[2 * v]) * (y - ay)) / (by - ay) + A.xy[2 * v]) on = !on; } return on; });
+    const list = treeSpots({ parkAt: (x, y) => (onBeach(x, y, shoreAt(x, y)) ? 0 : groundAt('park', x, y, 0) / 255), landAt: shoreAt, builtAt: inside }, spot);
+    list.push(...roadTrees([...layerRuns('motorway'), ...layerRuns('trunk'), ...layerRuns('primary')], [spot[0], spot[1], phone ? 700 : 1500], (x, y) => shoreAt(x, y) > 6 && !inside(x, y)));
+    trees = list.length / 5; if (trees) root.add(treeMesh(list, { THREE, U, premul, FRAG, GLSL, VEX }));
   }
-  const lg = new THREE.BufferGeometry();
-  lg.setAttribute('position', new THREE.Float32BufferAttribute(LP, 3));
-  lg.setAttribute('aF', new THREE.Float32BufferAttribute(LF, 1));
-  lg.setAttribute('aK', new THREE.Float32BufferAttribute(LK, 1));
-  const lmMesh = new THREE.Mesh(lg, new THREE.ShaderMaterial({
-    uniforms: U,
-    vertexShader: GLSL + /* glsl */`
-      attribute float aF, aK; varying float vF, vK, vT;
-      void main(){ vec3 c = camOf(position); vF = aF; vK = aK; vT = c.z; gl_Position = clipOfDev(devOf(c), c.z); }`,
-    fragmentShader: FRAG + /* glsl */`
-      varying float vF, vK, vT;
-      void main(){
-        float m = ringK() * uFade * drawK(${v2(DRAW.windows)});
-        if (m < 0.004) discard;
-        /* T7: by day painted and lit by the one light (Tokyo Tower in International Orange with its white bands above
-           the main deck; the Skytree its pale steel); by night the tower's warm orange Landmark Light with white decks,
-           the Skytree's pale blue; red beacons at the tips */
-        vec3 col;
-        float blink = uStill > 0.5 ? 1.0 : 0.25 + 0.75 * step(0.5, fract(uClock * 0.5));
-        float nt = 1.0 - uDay;
-        vec3 lightD = uAmb * 0.75 + uSunCol * uSunK * 0.75;
-        if (vK < 0.5) {
-          float hz = vF * ${LANDMARKS[0].h.toFixed(1)};
-          float lattice = 0.70 + 0.30 * step(0.5, fract(hz / 9.0));
-          float band = step(150.0, hz) * step(0.5, fract((hz - 150.0) / 15.0));
-          vec3 paint = mix(vec3(0.90, 0.27, 0.12), vec3(0.93, 0.92, 0.90), band) * lattice;
-          vec3 lit = vec3(1.75, 0.78, 0.30) * lattice * (0.8 + 0.2 * vF);
-          lit = mix(lit, vec3(1.7, 1.6, 1.45), step(abs(hz - 150.0), 6.0) + step(abs(hz - 250.0), 4.0));
-          col = paint * lightD * (1.0 - nt) + lit * nt;
-          col = mix(col, vec3(1.8, 0.25, 0.12) * blink, step(0.965, vF) * nt);
-        } else {
-          float hz = vF * ${LANDMARKS[1].h.toFixed(1)};
-          vec3 paint = vec3(0.84, 0.88, 0.91) * (0.8 + 0.2 * step(0.5, fract(hz / 12.0)));
-          vec3 lit = vec3(0.55, 0.85, 1.25) * (0.6 + 0.4 * vF);
-          lit = mix(lit, vec3(1.7, 1.85, 1.95), step(abs(hz - 350.0), 9.0) + step(abs(hz - 450.0), 6.0));
-          col = paint * lightD * (1.0 - nt) + lit * nt;
-          col = mix(col, vec3(1.8, 0.25, 0.12) * blink, step(0.975, vF) * nt);
-        }
-        col = mix(col, fogCol(vT), fogOf(vT) * 0.55);
-        gl_FragColor = vec4(col * m, m);
-      }`,
-    depthWrite: true, depthTest: true, ...premul,
-  }));
-  lmMesh.frustumCulled = false; lmMesh.renderOrder = 5.42;
-  root.add(lmMesh);
 
-
-  /* ---- ROUND 3: what moves (tokyo-movers.mjs), all of it placed in the vertex shader from baked paths and one clock;
-     under reduced motion (uStill) every train stands at a station, every car where it was put; paused, the clock stops.
-     TRAINS, BOATS, THE PLANE: one instanced strip of NC_MAX + 1 quads a mover (a car each; a boat's second quad is its
-     wake), the cars' ends found on the path NC_MAX car lengths back from the head. */
-  const sdAt = (x, y) => { const u = (x - gBox[0]) / (gBox[2] - gBox[0]), v = (gBox[3] - y) / (gBox[3] - gBox[1]), n = GR.header.water.n; if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; return (GR.water[Math.floor(v * n) * n + Math.floor(u * n)] - 128) * 0.5; };
+  /* ---- what moves (tokyo-movers.mjs), all of it placed in the vertex shader from baked paths and one clock; under reduced
+     motion (uStill) every train stands at a station, every car where it was put; paused, the clock stops.
+     TRAINS: one instanced strip of NC_MAX quads a set, its cars' ends found on the path back from its head. Sized for the
+     opening view: far off a set is drawn with half as many cars, each long enough to see, and half as long again. */
   const M3 = await (async () => {
-    const it = buildMovers3({ phone, sdAt });
+    const it = buildMovers3({ phone });
     let t0 = performance.now(), r = it.next();
     while (!r.done) { if (performance.now() - t0 > budgetOf(timing)) { await yieldTo(timing); t0 = performance.now(); } r = it.next(); }
     return r.value;
@@ -1758,20 +1509,17 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   Object.assign(path3, { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   path3.needsUpdate = true;
   const strip = new THREE.InstancedBufferGeometry();
-  { const v = []; for (let j = 0; j <= NC_MAX; j++) for (const [e, s] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) v.push(j, e, s); strip.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); }
+  { const v = []; for (let j = 0; j < NC_MAX; j++) for (const [e, q] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) v.push(j, e, q); strip.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); }
   const ib3 = new THREE.InstancedInterleavedBuffer(M3.inst, INST_FLOATS);
-  strip.setAttribute('aI0', new THREE.InterleavedBufferAttribute(ib3, 4, 0));
-  strip.setAttribute('aI1', new THREE.InterleavedBufferAttribute(ib3, 4, 4));
-  strip.setAttribute('aI2', new THREE.InterleavedBufferAttribute(ib3, 4, 8));
-  strip.setAttribute('aI3', new THREE.InterleavedBufferAttribute(ib3, 4, 12));
+  ['aI0', 'aI1', 'aI2', 'aI3'].forEach((k, i) => strip.setAttribute(k, new THREE.InterleavedBufferAttribute(ib3, 4, 4 * i)));
   strip.instanceCount = M3.inst.length / INST_FLOATS;
   const LIGHT_OF = /* glsl */`vec3 lightOf(){ return uAmb * 0.75 + uSunCol * uSunK * (max(uSun.z, 0.0) * 0.9 + 0.25); }`;
   const trainMesh = new THREE.Mesh(strip, new THREE.ShaderMaterial({
     uniforms: { ...U, uPath3: { value: path3 } },
     vertexShader: GLSL + /* glsl */`
-      attribute vec4 aI0, aI1, aI2, aI3;   // [row, way, phase, still phase] [period, loop, cars, a car's share of the run] [rgb, kind] [width m, z, hash, colourful]
+      attribute vec4 aI0, aI1, aI2, aI3;   // [row, way, phase, still phase] [period, loop, cars, a car's share of the run] [rgb, 1 a colour of its own, 2 the Shinkansen] [width m, z (999: the path's own), least half width css px, hash]
       uniform sampler2D uPath3;
-      varying vec4 vK, vI; varying vec3 vBody; varying float vA, vT, vH;
+      varying vec4 vK, vI; varying vec3 vBody, vP; varying float vA, vT;
       const float N = 1024.0, ROWS = ${Math.max(1, M3.texRows).toFixed(1)};
       vec4 texel(float i, float row){ return texture2D(uPath3, vec2((i + 0.5) / N, (row + 0.5) / ROWS)); }
       vec4 pathAt(float row, float s){ float x = clamp(s, 0.0, 1.0) * (N - 1.0), i = floor(x); return mix(texel(i, row), texel(min(i + 1.0, N - 1.0), row), x - i); }
@@ -1779,139 +1527,117 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         if (i + 1.0 >= N) b.x += a.x > b.x + 0.5 ? 1.0 : 0.0;
         return mix(a, b, x - i); }
       void main(){
-        float j = position.x, e = position.y, side = position.z;
-        float cars = aI1.z, kind = aI2.w;
-        bool boat = abs(kind - 1.0) < 0.5, plane = kind > 1.5, wake = boat && j > 0.5;
-        if (j > cars - 0.5 && !(wake && j < 1.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        float j = position.x, e = position.y, side = position.z, cars = ceil(aI1.z * 0.5);
+        if (j > cars - 0.5) return;
         float row = aI0.x, sg = aI0.y > 0.5 ? -1.0 : 1.0, loopL = aI1.y;
-        float u = uStill > 0.5 ? aI0.w : fract(aI0.z + sg * uClock / aI1.x);
-        vec4 tm = timeAt(2.0 * row + 1.0, u);
-        float a = tm.y;
-        float k0 = wake ? 1.0 : j, k1 = wake ? 7.0 : j + (plane || boat ? 1.0 : 0.9);   // a 10 % gap between cars
-        float sa = tm.x - sg * k0 * aI1.w, sb = tm.x - sg * k1 * aI1.w;
+        vec4 tm = timeAt(2.0 * row + 1.0, uStill > 0.5 ? aI0.w : fract(aI0.z + sg * uClock / aI1.x));
+        float a = tm.y * drawK(${v2(DRAW.movers)}) * uLineK; if (a < 0.003) return;
+        vec3 H = pathAt(2.0 * row, loopL > 0.5 ? fract(tm.x) : clamp(tm.x, 0.0, 1.0)).xyz;
+        float share = aI1.w * aI1.z / cars * mix(1.0, 1.55, smoothstep(2600.0, 4200.0, length(camOf(H))));
+        float sa = tm.x - sg * j * share, sb = tm.x - sg * (j + 0.78) * share;   // a gap between cars
         sa = loopL > 0.5 ? fract(sa) : clamp(sa, 0.0, 1.0); sb = loopL > 0.5 ? fract(sb) : clamp(sb, 0.0, 1.0);
         vec3 A = pathAt(2.0 * row, sa).xyz, B = pathAt(2.0 * row, sb).xyz;
-        if (plane) { A.z *= ${VEX.toFixed(2)}; B.z *= ${VEX.toFixed(2)}; } else { A.z = aI3.y; B.z = aI3.y; }
-        a *= drawK(${v2(DRAW.movers)}) * limbCut(A) * uLineK;
+        if (aI3.y < 900.0) { A.z = aI3.y; B.z = aI3.y; }
+        a *= limbCut(A);
         vec3 ca = camOf(A), cb = camOf(B);
-        if (a < 0.003 || ca.z < 120.0 || cb.z < 120.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        a *= mix(1.0, smoothstep(0.004, 0.02, occAt(A.xy).z), smoothstep(5000.0, 6500.0, length(ca)));   // far off only where there is a city to run through: on the bare plain past the wards' blocks a set was a coloured bar
+        if (a < 0.003 || ca.z < 120.0 || cb.z < 120.0) return;
         vec2 da = devOf(ca), db = devOf(cb), dd = db - da; float L = length(dd);
-        vec2 dir = L > 1e-3 ? dd / L : vec2(1.0, 0.0);
-        if (plane && L < 1e-3) dir = normalize(devOf(camOf(pathAt(2.0 * row, clamp(tm.x - 0.01, 0.0, 1.0)).xyz * vec3(1.0, 1.0, ${VEX.toFixed(2)}))) - da + vec2(1e-4, 0.0));
-        float hw = max(aI3.x * 0.5 * uFocal * uLens.z / ca.z, (plane ? 1.2 : boat ? 1.1 : 1.35) * uDpr * clamp(uLens.z / (280.0 * uDpr), 0.6, 1.0));   // never under 2.7 css px across: a train reads as a train at the ring's size
-        if (wake) hw *= mix(1.0, 3.5, e);
-        float Lmin = plane ? 2.0 * hw : (boat && !wake) ? 1.8 * hw : 0.0;
-        if (L < Lmin) { db = da + dir * Lmin; L = Lmin; }
-        vec2 nrm = vec2(-dir.y, dir.x);
-        float pad = 0.75 * uDpr;
+        vec2 dir = L > 1e-3 ? dd / L : vec2(1.0, 0.0), nrm = vec2(-dir.y, dir.x);
+        float hw = max(aI3.x * 0.5 * lensScale(ca) * uLens.z, aI3.z * uDpr * RING_K * mix(1.0, lensSwell(ca), 0.5)), pad = 0.75 * uDpr;
         vec2 dv = mix(da - dir * pad, db + dir * pad, e) + nrm * side * (hw + pad);
         vK = vec4(mix(-pad, L + pad, e), side * (hw + pad), hw, L);
-        vI = vec4(j, cars, kind, aI3.w); vBody = aI2.rgb; vH = aI3.z;
-        float z = mix(ca.z, cb.z, e);
-        vT = z; vA = a * (1.0 - fogOf(z) * 0.8);
-        gl_Position = clipOfDev(dv, z * 0.985 - 60.0);   // tested against a depth pulled forward: only near blocks hide a train
+        vI = vec4(j, cars, aI2.w, 0.0); vBody = aI2.rgb;
+        vec3 c = mix(ca, cb, e);
+        vT = length(c); vP = mix(A, B, e); vA = a * mix(1.0 - 0.9 * smoothstep(6000.0, 10500.0, vT), 1.0, uWin.w);   // by day a set ten kilometres off is not to be seen: drawn at its least width it would be a coloured line on the horizon
+        gl_Position = clipOfDev(dv, c.z * 0.985 - 60.0);   // tested against a depth pulled forward: only near blocks hide a train
       }`,
     fragmentShader: FRAG + LIGHT_OF + /* glsl */`
-      varying vec4 vK, vI; varying vec3 vBody; varying float vA, vT, vH;
+      varying vec4 vK, vI; varying vec3 vBody, vP; varying float vA, vT;
       void main(){
-        float m = ringK() * uFade;
         float hw = vK.z, L = vK.w;
         float edge = clamp((hw + 0.5 * uDpr - abs(vK.y)) / uDpr, 0.0, 1.0);
         float ends = clamp(min(vK.x, L - vK.x) / uDpr + 0.5, 0.0, 1.0);
-        float cov = edge * ends * vA * m;
+        float cov = edge * ends * vA;
         if (cov < 0.003) discard;
-        float n = uWin.w, kind = vI.z, x = clamp(vK.x / max(L, 1e-3), 0.0, 1.0);   // x: 0 at this car's front, 1 at its back
-        vec3 lightC = lightOf(), dayC, emit = vec3(0.0); float al = 1.0;
-        if (kind < 0.5) {
-          vec3 body = vBody;
-          float acr = abs(vK.y) / max(hw, 1e-3);
-          if (vI.w > 1.5) body = mix(body, vec3(0.12, 0.30, 0.72), mix(0.18, step(0.3, acr) * step(acr, 0.62), smoothstep(1.5, 3.0, hw / uDpr)));   // the Shinkansen's blue band
-          dayC = body * lightC * mix(1.0, 0.5, smoothstep(0.5, 1.0, acr));   // a darker edge: the body reads against pale paving
-          // by night: the windows lit along each car (their mean when a car is under 8 px), a white head, a red tail
-          float wn = clamp(L / (8.0 * uDpr), 0.0, 1.0);
-          float win = mix(0.78, step(0.22, fract(x * 7.0)) * step(acr, 0.7), wn);
-          vec3 wc = mix(vec3(1.0, 0.90, 0.74), body, vI.w > 0.5 && vI.w < 1.5 ? 0.32 : 0.06);
-          emit = wc * win * 1.3;
-          float head = (1.0 - step(0.5, vI.x)) * (1.0 - smoothstep(0.0, max(0.14, 2.0 * uDpr / max(L, 1e-3)), x));
-          float tail = step(vI.y - 1.5, vI.x) * smoothstep(1.0 - max(0.12, 1.6 * uDpr / max(L, 1e-3)), 1.0, x);
-          emit = mix(emit, vec3(2.4, 2.3, 2.1), head); emit = mix(emit, vec3(1.9, 0.12, 0.08), tail);
-        } else if (kind < 1.5) {
-          if (vI.x > 0.5) {   // the wake: foam fading behind the boat, softest at its sides
-            float f = (1.0 - x) * (1.0 - x) * (1.0 - smoothstep(0.15, 1.0, abs(vK.y) / max(hw, 1e-3)));
-            dayC = vec3(0.95, 0.97, 1.0) * lightC; al = f * 0.6; emit = vec3(0.9, 0.85, 0.75) * f * 0.14;
-          } else { dayC = vBody * lightC; emit = mix(vec3(1.4, 1.15, 0.85), vec3(2.0), step(x, 0.3)) * 0.9; }
-        } else {
-          // the plane: a pale fleck by day; by night its white strobe and red beacon
-          dayC = vec3(0.92, 0.93, 0.95) * lightC;
-          float strobe = uStill > 0.5 ? 1.0 : step(0.86, fract(uClock * 0.9 + vH));
-          float beacon = uStill > 0.5 ? 1.0 : 0.35 + 0.65 * step(0.5, fract(uClock * 0.6 + vH));
-          emit = vec3(1.9, 0.18, 0.1) * beacon * 0.8 + vec3(2.6) * strobe;
-        }
-        dayC = mix(dayC, fogCol(vT), fogOf(vT));
-        float dk = 1.0 - n;   // premultiplied: the body over the city by day, its light added by night (alpha 0 adds)
-        gl_FragColor = vec4((dayC * dk * al + emit * n) * cov, dk * al * cov);
+        float n = uWin.w, x = clamp(vK.x / max(L, 1e-3), 0.0, 1.0), acr = abs(vK.y) / max(hw, 1e-3);   // x: 0 at this car's front, 1 at its back
+        /* by day a body with a band along it (the Shinkansen's blue on white, a line's own colour on steel): from afar the two run together */
+        bool jr = vI.z > 1.5; float near = smoothstep(1.5, 3.0, hw / uDpr);
+        vec3 body = jr ? mix(vBody, vec3(0.12, 0.30, 0.72), mix(0.18, step(0.3, acr) * step(acr, 0.62), near)) : vI.z > 0.5 ? mix(vec3(0.76, 0.78, 0.81), vBody, mix(0.55, step(acr, 0.55), near)) : vBody;
+        vec3 dayC = body * lightOf() * mix(1.0, 0.5, smoothstep(0.5, 1.0, acr));   // a darker edge: the body reads against pale paving
+        // by night: the windows lit along each car (their mean when a car is under 8 px), a white head, a red tail
+        float win = mix(0.78, step(0.22, fract(x * 7.0)) * step(acr, 0.7), clamp(L / (8.0 * uDpr), 0.0, 1.0));
+        vec3 emit = mix(vec3(1.0, 0.90, 0.74), vBody, vI.z > 0.5 && vI.z < 1.5 ? 0.32 : 0.06) * win * 1.9;
+        float head = (1.0 - step(0.5, vI.x)) * (1.0 - smoothstep(0.0, max(0.14, 2.0 * uDpr / max(L, 1e-3)), x));
+        float tail = step(vI.y - 1.5, vI.x) * smoothstep(1.0 - max(0.12, 1.6 * uDpr / max(L, 1e-3)), 1.0, x);
+        emit = mix(emit, vec3(5.2, 5.0, 4.6), head); emit = mix(emit, vec3(4.6, 0.22, 0.12), tail);
+        gl_FragColor = vec4((throughAir(lin(dayC), vP, vT) * (1.0 - n) + asLight(emit) * n * 1.8 * (1.0 - 0.6 * airK(vT, vP.z))) * cov, (1.0 - n) * cov);   // premultiplied: the body over the city by day, its light added by night (alpha 0 adds)
       }`,
     depthWrite: false, depthTest: true, side: THREE.DoubleSide, ...premul,
   }));
   trainMesh.frustumCulled = false; trainMesh.renderOrder = 5.44;
 
-  /* CARS: a point each, on the roads' straight pieces (tokyo-movers.mjs buildCars3), only the pieces a reachable
-     camera sees. By day small dots in the usual car colours; from dusk their lamps: white toward the eye, red going
-     away, so the two ways of a road read as two streams; their number by the hour (uTraffic). */
-  const camCull = makeCamera(base), pcc = [0, 0, 0];
-  const carData = buildCars3({ phone, keep: (x, y) => { const ex = x - base.target[0], ey = y - base.target[1]; project(camCull, x, y, -(ex * ex + ey * ey) * U.uBendK.value, pcc); return pcc[2] > NEAR && pcc[2] < 30000 && Math.hypot(pcc[0], pcc[1]) < 1.15; } });
+  /* CARS: a short stroke each along its road, on the roads' straight pieces (tokyo-movers.mjs buildCars3), only the pieces a
+     reachable camera sees. By day a car's own paint; from dusk its lamps trail behind it: white toward the eye, red going
+     away, so the two ways of a road read as two streams; their number by the hour (uTraffic). On the Rainbow Bridge they
+     drive on its deck. Their pace: the level's time-lapse far off, eased to a stream one can follow near the eye. */
+  const pcc = [0, 0, 0], eyeXY = cam.pos;
+  const pace = (x, y) => { const t = Math.min(1, Math.max(0, (Math.hypot(x - eyeXY[0], y - eyeXY[1]) - 2600) / 3600)); return NEAR_LAPSE + (TIME_K3 - NEAR_LAPSE) * t * t * (3 - 2 * t); };
+  const carData = buildCars3({
+    phone, pace, lift: (name, pts) => name === 'motorway' && isBridgeRun(pts), onLift: onBridge,
+    keep: (x, y) => cams.some(c => { project(c, x, y, -((x - c.fo[0]) ** 2 + (y - c.fo[1]) ** 2) * c.bk, pcc); return pcc[2] > NEAR && pcc[2] < 30000 && Math.hypot(pcc[0], pcc[1]) < 1.04; }),
+  });
   const cg = new THREE.BufferGeometry();
   const cb3 = new THREE.InterleavedBuffer(carData, CAR_FLOATS);
   cg.setAttribute('position', new THREE.InterleavedBufferAttribute(cb3, 3, 0));   // (unused by the shader; three wants a position)
-  cg.setAttribute('aSeg', new THREE.InterleavedBufferAttribute(cb3, 4, 0));
-  cg.setAttribute('aCar', new THREE.InterleavedBufferAttribute(cb3, 4, 4));
-  cg.setAttribute('aCar2', new THREE.InterleavedBufferAttribute(cb3, 4, 8));
+  ['aSeg', 'aCar', 'aCar2'].forEach((k, i) => cg.setAttribute(k, new THREE.InterleavedBufferAttribute(cb3, 4, 4 * i)));
   const carMesh = new THREE.Points(cg, new THREE.ShaderMaterial({
     uniforms: U,
-    vertexShader: GLSL + LIGHT_OF + /* glsl */`
-      attribute vec4 aSeg, aCar, aCar2;   // [a, b] [speed, phase, z, hash] [kind, length]
-      varying vec3 vC, vLamp; varying float vA, vN;
+    vertexShader: GLSL + LIGHT_OF + BRIDGE_GLSL + /* glsl */`
+      attribute vec4 aSeg, aCar, aCar2;   // [a, b] [speed, phase, z, hash] [kind, length, 1 on the bridge]
+      varying vec3 vC, vLamp; varying float vA, vN; varying vec2 vDir;
       void main(){
-        float u = uStill > 0.5 ? aCar.y : fract(aCar.y + uClock * aCar.x);
-        float kind = aCar2.x, Ls = aCar2.y;
-        float on = step(aCar.w, uTraffic * (kind < 0.5 ? 1.0 : kind < 1.5 ? 0.8 : 0.62));
-        vec3 P = vec3(mix(aSeg.xy, aSeg.zw, u), aCar.z);
-        float a = on * smoothstep(0.0, 30.0, min(u, 1.0 - u) * Ls) * drawK(${v2(DRAW.movers)});
-        if (a > 0.01) a *= limbCut(P) * uLineK;
-        vec3 c = camOf(P);
-        if (a < 0.01 || c.z < 120.0) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-        float away = step(0.0, dot(aSeg.zw - aSeg.xy, uCamF.xy));
-        float h = fract(aCar.w * 7.13);
+        gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        float kind = aCar2.x, Ls = aCar2.y, u = uStill > 0.5 ? aCar.y : fract(aCar.y + uClock * aCar.x);
+        if (aCar.w > uTraffic * (kind < 0.5 ? 1.0 : kind < 1.5 ? 0.8 : 0.62)) return;
+        vec2 along = normalize(aSeg.zw - aSeg.xy); vec3 P = vec3(mix(aSeg.xy, aSeg.zw, u), aCar.z); if (aCar2.z > 0.5) P.z = bridgeZ(P.xy);
+        P.xy += vec2(-along.y, along.x) * (kind < 0.5 ? 17.0 : 12.0) * smoothstep(2600.0, 4600.0, length(camOf(P)));   // far off the two ways of a road lie a pixel apart: drawn wider, white and red stay two streams
+        float a = smoothstep(0.0, 30.0, min(u, 1.0 - u) * Ls) * drawK(${v2(DRAW.movers)}) * uLineK; if (a < 0.01) return;
+        a *= limbCut(P); vec3 c = camOf(P); a *= mix(1.0, smoothstep(0.004, 0.02, occAt(P.xy).z), smoothstep(5000.0, 6500.0, length(c))); if (a < 0.01 || c.z < 120.0) return;
+        float h = fract(aCar.w * 7.13), T = length(c), away = step(0.0, dot(along, uCamF.xy));
         vec3 paint = h < 0.30 ? vec3(0.93) : h < 0.52 ? vec3(0.70, 0.72, 0.74) : h < 0.70 ? vec3(0.10, 0.10, 0.11) : h < 0.80 ? vec3(0.45) : h < 0.87 ? vec3(0.78, 0.12, 0.10) : h < 0.94 ? vec3(0.15, 0.27, 0.60) : vec3(0.95, 0.75, 0.15);
         vC = paint * lightOf(); vN = uWin.w;
         vLamp = away > 0.5 ? vec3(1.7, 0.10, 0.05) : vec3(1.9, 1.9, 2.0) * (kind < 0.5 ? 1.0 : 0.85);
-        float k = clamp(7000.0 / c.z, 0.6, 1.4);
-        gl_PointSize = uDpr * ((2.2 + 0.3 * vN) * k + 1.0) * clamp(uLens.z / (280.0 * uDpr), 0.5, 1.0);   // smaller in a smaller ring (the phone)
-        vA = a * (1.0 - fogOf(c.z) * 0.85);
-        gl_Position = clipOfDev(devOf(c), c.z - 15.0);
+        vA = a * (1.0 - fogOf(T) * 0.85) * mix(1.0 - smoothstep(4500.0, 9000.0, T), 0.6, vN);
+        vec2 at = devOf(c), dd = devOf(camOf(P + vec3(along * 16.0, 0.0))) - at; vDir = length(dd) > 1e-3 ? normalize(dd) : vec2(1.0, 0.0);
+        gl_PointSize = uDpr * mix(4.6, 7.0, vN) * clamp(5200.0 / T, 0.72, 1.25) * RING_K * mix(1.0, lensSwell(c), 0.5);
+        gl_Position = clipOfDev(at, c.z - 15.0);
       }`,
     fragmentShader: FRAG + /* glsl */`
-      varying vec3 vC, vLamp; varying float vA, vN;
+      varying vec3 vC, vLamp; varying float vA, vN; varying vec2 vDir;
       void main(){
-        float r = length(gl_PointCoord - 0.5) * 2.0;
-        float dot0 = 1.0 - smoothstep(0.45, 0.85, r), glow = exp(-r * r * 4.5);
-        float cov = vA * ringK() * uFade;
-        if (cov < 0.003) discard;
-        vec3 dayC = mix(vC * 0.35, vC, 1.0 - smoothstep(0.25, 0.6, r));   // a darker rim: a pale car still reads on pale paving
-        gl_FragColor = vec4((dayC * dot0 * (1.0 - vN) + vLamp * glow * vN) * cov, dot0 * (1.0 - vN) * cov);
+        vec2 q = (gl_PointCoord - 0.5) * vec2(2.0, -2.0); float al = dot(q, vDir), ac = abs(dot(q, vec2(-vDir.y, vDir.x))), l = length(vec2(max(abs(al) - 0.38, 0.0), ac));
+        float body = 1.0 - smoothstep(0.20, 0.34, l), rim = 1.0 - smoothstep(0.30, 0.46, l);   // a darker rim: a pale car still reads on pale paving
+        float lamp = exp(-ac * ac * 30.0) * smoothstep(-0.98, 0.30, al) * (1.0 - smoothstep(0.42, 0.72, al));
+        if (max(rim * (1.0 - vN), lamp * vN) * vA < 0.003) discard;
+        gl_FragColor = vec4((mix(lin(vC) * 0.22, lin(vC), body) * rim * (1.0 - vN) + asLight(vLamp) * lamp * vN * 1.15) * vA, rim * (1.0 - vN) * vA);
       }`,
     depthWrite: false, depthTest: true, ...premul,
   }));
   carMesh.frustumCulled = false; carMesh.renderOrder = 5.435;
-  root.add(carMesh);
-  root.add(trainMesh);
+  root.add(carMesh); root.add(trainMesh);
+  await pause();
+  const boats = createBoats({ THREE, U, premul, FRAG, GLSL, VEX, phone }), sky = createSky({ THREE, U, premul, additive, FRAG, GLSL, phone });
+  for (const m of [...boats.meshes, ...sky.meshes]) root.add(m);
+  /* THE RAIN, the only one there is (the owner, 24 December 2026: "Yes, one rain"): fine and straight, light enough that the bridge and the city stay readable.
+     uRain (setRain): its drops come one by one and go one by one. The wet streets and the low sky are the weather's own light (uWet, uOver). */
   const rainMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: U,
-    vertexShader: /* glsl */`uniform vec4 uLens; uniform vec2 uRes; void main(){ gl_Position = vec4((uLens.xy + position.xy * (uLens.z + 3.0)) / uRes * 2.0 - 1.0, 0.0, 1.0); }`,
+    vertexShader: FULL.replace('1.0, 1.0); }', '-0.98, 1.0); }'),   // in front of everything but the ring's rim
     fragmentShader: FRAG + /* glsl */`
+      uniform float uRain;
       void main(){
-        float m = ringK() * uFade * uWet;
-        if (m < 0.004) discard;
         vec2 q = (gl_FragCoord.xy - uLens.xy) / uDpr;
         float tt = uStill > 0.5 ? 0.0 : uClock;
         float r = 0.0;
@@ -1920,17 +1646,17 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
           vec2 p = vec2(q.x * sc + q.y * 0.10 * sc, q.y * sc + tt * sp);
           float col = floor(p.x / 3.0), fx = fract(p.x / 3.0);
           float y = p.y / 46.0 + h2(vec2(col, float(k))) * 9.0, fy = fract(y);
-          float on = step(0.72, h2(vec2(col, floor(y) + float(k) * 7.0)));
+          float on = step(1.0 - 0.20 * uRain, h2(vec2(col, floor(y) + float(k) * 7.0)));
           r += on * (1.0 - smoothstep(0.0, 0.22, abs(fx - 0.5))) * smoothstep(0.0, 0.25, fy) * (1.0 - smoothstep(0.55, 1.0, fy)) * (k == 0 ? 0.5 : 0.3);
         }
         vec3 rc = mix(uHor * 0.9, vec3(0.85, 0.9, 1.0), 0.5) * mix(0.5, 1.0, uDay) + vec3(0.12, 0.11, 0.10) * uWin.w * 0.6;   // round 3: a neutral mist (it had warmed the whole night deck)
-        float mist = 0.10 * smoothstep(-0.2, 0.4, (gl_FragCoord.y - uLens.y) / uLens.z);
-        gl_FragColor = vec4(rc * (r * 0.22 + mist) * m, mist * m * 0.6);
+        float mist = 0.05 * smoothstep(-0.2, 0.4, (gl_FragCoord.y - uLens.y) / uLens.z) * uRain;
+        gl_FragColor = vec4(lin(rc) * (r * mix(0.62, 0.26, uDay) + mist * 0.8), mist * 0.6);   // against the night a drop needs more light to be seen at all
       }`,
-    depthWrite: false, depthTest: false, ...premul,
+    depthWrite: false, depthTest: true, ...premul,
   }));
   rainMesh.frustumCulled = false; rainMesh.renderOrder = 5.46;
-  rainMesh.visible = false;   // inspection T15: drawn only when wet (dry, it covered the ring to discard every pixel); set in update
+  rainMesh.visible = false;   // drawn only while it rains (setRain): dry, it covered the ring to discard every pixel
   root.add(rainMesh);
   mark('scene');
 
@@ -1942,7 +1668,9 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const sceneRoot = document.getElementById('scene-root');
   (sceneRoot?.parentNode || document.body).insertBefore(labelsRoot, sceneRoot ? sceneRoot.nextSibling : null);
   const mk = (tag, css) => { const e = document.createElement(tag); Object.assign(e.style, { position: 'absolute', left: '0', top: '0', opacity: '0', visibility: 'hidden', willChange: 'transform, opacity', pointerEvents: 'none', ...css }); labelsRoot.appendChild(e); return e; };
-  const names = C.names.filter(n => n.name !== 'HANEDA');
+  /* a name needs its place: only where the wards' blocks stand (Shibuya's are not among them: its name had pointed at bare ground) */
+  const blocksBy = (x, y, r = 450) => { let k = 0; for (let b = 0; b < A.n; b++) { const v = 2 * A.vertStart[A.ringStart[b]]; if (Math.abs(A.xy[v] - x) < r && Math.abs(A.xy[v + 1] - y) < r) k++; } return k; };
+  const names = C.names.filter(n => n.name !== 'HANEDA' && blocksBy(n.x, n.y) > 40);
   const labels = names.map(n => {
     const lead = mk('span', { width: '1px', height: '1px', background: '#dff6ff', transformOrigin: '0 50%' });
     const el = mk('div', {
@@ -1960,7 +1688,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   /* stage 3: placed again on every frame the camera has turned (a handful of names: cheap), so they glide with the
      city instead of stepping every 250 ms; when the camera is still the key holds and nothing is written */
   function placeLabels() {
-    const L = globe.layout, k = U.uFade.value * labelK * (dive ? dive.labels : 1);   // T7 dive: the names come with the landing
+    const L = globe.layout, k = fadeK * labelK * (dive ? dive.labels : 1);   // T7 dive: the names come with the landing
     if (k < 0.01) { for (const l of labels) if (l.op !== '0') { l.op = '0'; l.el.style.opacity = '0'; l.el.style.visibility = 'hidden'; l.lead.style.opacity = '0'; l.lead.style.visibility = 'hidden'; l.shown = false; } placedKey = ''; return; }
     const key = `${L.cx.toFixed(1)},${L.cy.toFixed(1)},${L.r.toFixed(1)},${cam.F[0].toFixed(6)},${cam.F[1].toFixed(6)},${cam.F[2].toFixed(6)}`;
     if (key !== placedKey) {
@@ -2012,13 +1740,13 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     parts.b.state = 'loading';
     try {
       const Bd = await loadCityAsync(URL_B, { slice: () => budgetOf(timing), pause: () => yieldTo(timing) });
-      timing.fetchB = Bd.fetchMs;
+      timing.fetchB = Bd.fetchMs; Bd.ground.fill(0);
       while (dive) await new Promise(r => setTimeout(r, 150));   // T7 points: never mid-dive (the cover's upload cost a first dive 92 ms)
       await fillCover(Bd);   // T7 dive: their cover during a dive too (seen from high above their roofs are drawn flat from it)
       await waitQuiet();     // T7 dive: built once the dive has landed (built during it they cost frames of 60 to 90 ms)
       await makeOcc(Bd, true);   // round 4 c2: the openness with the low buildings in it
       const keep = b => { const v = Bd.vertStart[Bd.ringStart[b]]; return keepLow(Bd.xy[2 * v], Bd.xy[2 * v + 1], camBase, LOW.far); };
-      const BA = await buildingArrays(THREE, Bd, keep, timing, cams, size);
+      const BA = await buildingArrays(THREE, Bd, (can => b => can[b] === 1)((await inSight(Bd, keep, base.lens ? [sightA.part] : [])).can), timing, cams, size, true);
       await waitQuiet();   // inspection T5: asked again before its upload and priming (the build ran slices since)
       parts.b.primedQuiet = quiet();
       addPart(BA, 'b');
@@ -2049,10 +1777,10 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         float zt = a.z + l.z;
         vec3 pw = vec3(a.xy + l.xy, position.z < 3.5 ? 0.0 : zt * ${VEX.toFixed(3)});
         vec3 c = camOf(pw);
-        vG = a.zw; vT = c.z; vP = pw; vL = vec3(l.xy, zt);
+        vG = a.zw; vT = length(c); vP = pw; vL = vec3(l.xy, zt);
         gl_Position = clipOfDev(devOf(c), c.z);
       }`,
-    fragmentShader: FRAG + CITY_GLSL + L2_DITHER + /* glsl */`
+    fragmentShader: FRAG + CITY_GLSL + RELIT_CITY + L2_DITHER + /* glsl */`
       flat in vec4 vD; flat in vec2 vG;
       varying vec3 vP, vL; varying float vT;
       void main(){
@@ -2061,20 +1789,17 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         vec3 nE = cross(dFdx(dE), dFdy(dE));
         vec3 n = normalize(cross(dFdx(vL), dFdy(vL)) + vec3(0.0, 0.0, 1e-9));
         if (dot(nE, dE) > 0.0) n = -n;
-        float m = ringK() * uFade;
-        if (m < 0.004) discard;
         if (l2Dither() >= uL2Fade) discard;   // the swap (see the blocks)
         if (limbCut(vP) < 0.5) discard;
         float h = vP.z / ${VEX.toFixed(3)} - vG.x;
         vec3 col, emit;
         gEave = vG.y;   // r4 c3: the model's main roof (rooftop structures over it; its crown under it)
         cityShade(vP, n, h, vD.x, vD.y, vD.w, vD.z, cityWallU(vP, n), col, emit);
-        col += emit * drawK(${v2(DRAW.windows)}) * uLit.y;
-        col = mix(col, fogCol(vT), fogOf(vT));
-        gl_FragColor = vec4(col * m, m);
+        gl_FragColor = vec4(throughAir(relitSurface(vP, n, h, vD.x, vD.w, col, emit), vP, vT), 1.0);
       }`,
-    depthWrite: true, depthTest: true, ...premul,
+    ...opaque,
   });
+  const l2Pre = depthTwin(l2Mat, 'varying vec3 vP; void main(){ if (l2Dither() >= uL2Fade || limbCut(vP) < 0.5) discard; gl_FragColor = vec4(0.0); }');
   if (lod2) {   // an empty stand-in, so the level's compile at landing (next.mjs compileAsync) builds this program too
     const g0 = new THREE.BufferGeometry();
     g0.setAttribute('position', new THREE.BufferAttribute(new Int16Array(3), 3));
@@ -2093,6 +1818,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       let t0 = performance.now();
       const L = await decodeLod2Async(raw, { welded: true, slice: () => Math.min(L2.slice, budgetOf(timing)), pause: async () => { const dt = performance.now() - t0; sl.maxSlice = Math.max(sl.maxSlice, dt); sl.slices++; await yieldTo(timing); t0 = performance.now(); } });
       sl.maxSlice = Math.max(sl.maxSlice, performance.now() - t0);
+      { const q = L.header.q; for (let b = 0; b < L.n; b++) { const g = L.ground[b], gq = Math.round(g / q); for (let v = L.posStart[b]; v < L.posStart[b + 1]; v++) L.W[3 * v + 2] -= gq; L.top[b] -= g; L.ground[b] = 0; } }   // on the plain, as the blocks
       raw = null; l2S.rawHeld = false;   // T12: the decode's views die with L at the end of this function
       l2S.decodeMs = Math.round(performance.now() - tm0); l2S.decodeMaxStep = +sl.maxSlice.toFixed(1); l2S.decodeSlices = sl.slices;
       l2S.state = 'building';
@@ -2110,7 +1836,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         g.setAttribute('aBi', new THREE.BufferAttribute(ch.Bi, 1));
         g.setIndex(new THREE.BufferAttribute(ch.I, 1));
         const mesh = new THREE.Mesh(g, l2Mat);
-        mesh.frustumCulled = false; mesh.renderOrder = 5.41;
+        mesh.frustumCulled = false; mesh.renderOrder = 5.41; twin(mesh, l2Pre);
         l2Meshes.push(mesh);
         bytes += ch.P.byteLength + ch.Bi.byteLength + ch.I.byteLength;
       }
@@ -2122,7 +1848,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       hideBlocks(0); hideBlocks(1);
       l2S.blockHideBytes = (parts.a.vertices || 0) + (parts.b.vertices || 0);
       for (const m of l2Meshes) root.add(m);
-      l2Fade = still || U.uFade.value < 0.002 ? 1 : 0;
+      U.uL2Fade.value = l2Fade = still || fadeK < 0.002 ? 1 : 0;   // (both: it had run on while the chunks were primed, and for a moment the swap read as over)
       l2S.state = 'ready'; l2S.readyMs = Math.round(performance.now() - l2T0);
       lateDrawn();   // T3
     } catch (e) {
@@ -2133,6 +1859,17 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   };
 
   // ---- per frame
+  /* THE HAND on the ring (a drag, the arrow keys, a double click): it turns the eye where it stands, within REACH. While it holds,
+     the direction it took hold of stays under it, whatever the lens does there. */
+  const turn = { yaw: 0, pitch: 0 }, want = { yaw: 0, pitch: 0 }, sYaw = spring(0), sPitch = spring(0), aim = [0, 0], held = { on: false, d: [0, 0, 1], q: [0, 0] };
+  const reach = base === OPENING ? REACH : { yaw: [0, 0], pitch: [0, 0] }, TURN_W = 7;
+  const clampTo = ([a, b], v) => Math.min(b, Math.max(a, v));
+  /** The turn that brings direction d to the place q of the ring, from the follow's own yaw and pitch now. */
+  function turnFor(d, qx, qy) {
+    aimAt(d, cam.f, cam.k, qx, qy, aim);
+    want.yaw = clampTo(reach.yaw, ((aim[0] - base.heading - lastYaw + 540) % 360) - 180); want.pitch = clampTo(reach.pitch, aim[1] - base.tilt - lastPitch);
+  }
+  let lastYaw = 0, lastPitch = 0;
   const setCam = () => { U.uCamPos.value.fromArray(cam.pos); U.uCamF.value.fromArray(cam.F); U.uCamR.value.fromArray(cam.R); U.uCamU.value.fromArray(cam.U); };
   setCam();
   let clock = 0, nightK = 1, drawT = still ? 1e4 : 0, drawing = false, drawn = still, draws = 0;
@@ -2156,40 +1893,42 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     if (sunOk) sunLocal(s, sunV);
     else { sunV[0] = 0; sunV[1] = 0; sunV[2] = globe.tokyoIsNight() ? -0.5 : 0.5; }
     U.uSun.value.set(sunV[0], sunV[1], sunV[2]);
-    lightState(sunV, hour, look.weather, LS);
+    relitLook(lightState(sunV, hour, look.weather, LS));
     U.uSunCol.value.fromArray(LS.sunCol); U.uZen.value.fromArray(LS.zen); U.uMid.value.fromArray(LS.mid); U.uHor.value.fromArray(LS.hor); U.uAmb.value.fromArray(LS.amb);
-    U.uSunSide.value.fromArray(LS.sunside); U.uHaze.value.fromArray(LS.haze); U.uLimb.value.fromArray(LS.limb); U.uCloudLit.value.fromArray(LS.cloudLit);
+    U.uSunSide.value.fromArray(LS.sunside); U.uLimb.value.fromArray(LS.limb); U.uCloudLit.value.fromArray(LS.cloudLit);
     U.uCloud.value = LS.cloud; U.uCloudH.value = LS.cloudH; U.uCloudA.value = LS.cloudA;
     U.uWin.value.set(LS.win[0], LS.win[1], LS.win[2], LS.lamps);
     U.uLit.value.set(LS.pools, LS.winVis, 0, 0);
     U.uSunK.value = LS.sunK; U.uDay.value = LS.day; U.uTwi.value = LS.twi; U.uHazeK.value = LS.hazeK; U.uWet.value = LS.wet;
-    rainMesh.visible = LS.wet > 0;
     U.uGlitter.value = LS.glitter; U.uOver.value = LS.over; U.uCityGlow.value = LS.cityGlow; U.uTraffic.value = LS.traffic;
     nightK = LS.dark;
-    U.uNight.value = nightK;
   }
   /** T6: what reads the light while the update rests (the dive's first frame asks diveTones before the update runs)
       gets it as of now, as when the update ran every frame. */
   const freshLight = () => { if (idle || !LS.amb) applyLight(); };
+  /** Where the horizon stands in the ring straight ahead (ring radii from the middle, y up); far over the ring while the view looks down on the city (the fall). */
+  const skyAt = [0, 0, 0];
+  function horizonY() {
+    const { F, U: up } = cam, l = Math.hypot(F[0], F[1]) || 1, z = U.uDipZ.value, c = Math.sqrt(Math.max(0, 1 - z * z)), x = F[0] / l * c, y = F[1] / l * c, ahead = x * F[0] + y * F[1] + z * F[2];
+    return ahead < 0.1 ? 9 : toRing(cam.f, cam.k || 0, 0, x * up[0] + y * up[1] + z * up[2], ahead, skyAt)[1];
+  }
   const sample = { s: 0, a: 1, dwell: false };
   const stats = {
-    lines: TOKYO_LINES.length, trains: 0, cars: 0, towers: LANDMARKS.length, bridges: 0, ships: 0, riverLights: 0, primary: C.stats.primary,
-    segments: { flat: 0, lift: 0 }, landmarks: LANDMARKS.map(l => l.name), timing, parts,
+    lines: TOKYO_LINES.length, trains: M3.stats.trains, cars: carData.length / CAR_FLOATS, landmarks: LANDMARKS, primary: C.stats.primary, kit: { ...kitCounts, roofs }, trees, patched: patched.out, timing, parts,
   };
-  stats.trains = M3.stats.trains; stats.boats = M3.stats.boats; stats.ships = M3.stats.boats; stats.planes = M3.stats.planes; stats.cars = carData.length / CAR_FLOATS;
   timing.firstMs = Math.round(Object.values(timing.steps).reduce((s, v) => s + v, 0));
   if (!phone) loadB();
   if (l2RawP) loadL2();   // r4 l2: after the level lands, beside the low buildings (both in slices)
   return {
     mesh: root, stats, camera: base, labelsRoot, parts: () => parts,
-    setFade(a) { U.uFade.value = a; root.visible = a > 0.002; },
-    fade: () => U.uFade.value,
+    setFade(a) { fadeK = a; root.visible = a > 0.002; if (!root.visible) this.letGo(true); },
+    fade: () => fadeK,
     setScale() {}, scale: () => 1,
     update(dt) {
       /* the draw-in's, the swap's and the names' timers run as before at every level (a few numbers) */
-      const shown = U.uFade.value > 0.002;
-      const held = typeof holdDraw === 'function' && holdDraw();
-      if (!drawn && !drawing && !held && U.uFade.value > 0.05) { drawing = true; draws++; }
+      const shown = fadeK > 0.002;
+      const waits = typeof holdDraw === 'function' && holdDraw();
+      if (!drawn && !drawing && !waits && fadeK > 0.05) { drawing = true; draws++; }
       if (drawing) { drawT += dt; if (drawT >= DRAW_S) { drawing = false; drawn = true; drawT = 1e4; } }
       U.uDraw.value = drawT;
       /* r4 l2: the swap's dissolve, L2.fade seconds once the models are in (at once when unseen or under reduced
@@ -2211,61 +1950,73 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       idle = false; worked++;
       const fk = dive ? dive.follow : 1;
       const yaw = follow ? follow.outYaw * FOLLOW_K[0] * fk : 0, pitch = follow ? -follow.outPitch * FOLLOW_K[1] * fk : 0;
-      makeCamera(dive || base, yaw, pitch, cam); setCam();
-      U.uFocal.value = cam.f;
+      lastYaw = yaw; lastPitch = pitch;
+      if (held.on) { turnFor(held.d, held.q[0], held.q[1]); springSet(sYaw, want.yaw); springSet(sPitch, want.pitch); }
+      else if (still || !dt) { springSet(sYaw, want.yaw); springSet(sPitch, want.pitch); }
+      else { springStep(sYaw, want.yaw, TURN_W, dt); springLand(sYaw, want.yaw, 1e-3, TURN_W); springStep(sPitch, want.pitch, TURN_W, dt); springLand(sPitch, want.pitch, 1e-3, TURN_W); }
+      turn.yaw = sYaw.x * fk; turn.pitch = sPitch.x * fk;   // the fall and the climb take it away with the follow
+      makeCamera(dive || base, yaw, pitch, cam, turn); setCam();
+      U.uFocal.value = cam.f; U.uLensK.value = cam.k;
       if (dive) U.uFocus.value.set(dive.target[0], dive.target[1]); else U.uFocus.value.set(base.target[0], base.target[1]);
       U.uBendK.value = dive ? dive.bendK : bendK0;
       if (!still && shown) { clock += dt; U.uClock.value = clock; }
       applyLight();
       U.uDipZ.value = horizonDipZ(cam.pos, cam.F, U.uFocus.value, U.uBendK.value);
+      boats.update({ cam, clock, still }); sky.update({ cam, clock, still, dt: !still && shown ? dt : 0 });
       placeLabels();
     },
     finish() {
       drawing = false; drawn = true; drawT = 1e4; U.uDraw.value = drawT; labelK = 1;
       if (l2Meshes.length) { l2Fade = 1; U.uL2Fade.value = 1; }   // T3: the models' swap too
     },
-    /** T7 points: the city's ground as the dive sees it from high above (display rgb, about the ground shader's mean
-        over the wards' edge: the flat roofs and the plain under the one light, the night's glow, the rain's darkening,
-        the thin haze under the eye), for the Japan map to take on round the city's rim: { land, sea }. */
+    /** T7 points: the city's ground as the dive sees it from high above (tokyo-relight.mjs relitTones), for the Japan map to take on
+        round the city's rim, with the ball's air and the Sun: { land, sea, air, sun }. */
     diveTones() {
       freshLight();
       if (!LS.amb) return null;
-      const sz = Math.max(sunV[2], 0), sk = LS.sunK, day = LS.day, dq = Math.min(1, Math.max(0, (day - 0.05) / 0.45)), dk = 1 - dq * dq * (3 - 2 * dq);
-      const share = 0.5 * (LS.win[0] + LS.win[1]) * LS.lamps;
-      const fogK = Math.min(0.95, (1 - Math.exp(-1800 / ((24000 + 8000 * day) / LS.hazeK))) * 0.9);
-      const land = [0, 1, 2].map(i => {
-        const lit = LS.amb[i] * 0.62 * 0.78 + LS.sunCol[i] * sk * (sz * 1.05 + 0.10) * 0.82;
-        let c = [0.79, 0.765, 0.725][i] * lit;   // measured against the dive's own rim (noon, 21:00, rain)
-        c = c * (1 - dk) + [0.095, 0.09, 0.10][i] * dk;
-        c += [1.0, 0.80, 0.58][i] * share * 0.06 * (1 - day);
-        c *= 1 - 0.25 * LS.wet;
-        return c * (1 - fogK) + LS.haze[i] * 0.9 * fogK;
-      });
-      const sea = [0, 1, 2].map(i => {
-        let c = [0.06, 0.16, 0.20][i] * (LS.amb[i] * 0.75 + LS.sunCol[i] * sk * sz * 0.7) + LS.zen[i] * 0.06;
-        c += [1.0, 0.80, 0.56][i] * share * 0.02 * (1 - day);
-        return c * (1 - fogK) + LS.haze[i] * 0.9 * fogK;
-      });
+      const { land, sea } = relitTones(LS, sunV[2]), day = LS.day;
       // T7 points2: the ball's air (the rim's colour, as diveBall in the ground shader takes it) and the sun over Tokyo
       const airK = (0.55 + 0.45 * day) * (1 - 0.5 * LS.over);
       return { land, sea, air: LS.limb.map(v => v * airK), sun: [sunV[0], sunV[1], sunV[2], day] };
     },
     /** T7, the dive from the Japan level (next.mjs): null is the level's own view; else a camera ({ tilt, heading, dist,
-        target, focal }: tokyo.mjs makeCamera) with its bend (bendK, about target), the disc the city keeps while the map
+        target, half, lens }: tokyo.mjs makeCamera, its focal fitted here) with its bend (bendK, about target), the disc the city keeps while the map
         is round it (mask: centre x, y and the ground distances r0..r1 over which it goes), the haze's path cap (fogT, m),
         the flat roofs' share (roofK), the follow's share and the names' share. Applied on the next update. */
     setDive(d) {
-      dive = d;
+      dive = d ? { ...d, focal: fitLens(d.half, d.lens) } : null;
       if (d) { U.uDiveMask.value.set(d.mask[0], d.mask[1], d.mask[2], d.mask[3]); U.uFogT.value = d.fogT; U.uRoofK.value = d.roofK; U.uLineK.value = d.lineK ?? 1; U.uDiveBall.value = d.ball ?? 0; }
       else { U.uDiveMask.value.set(0, 0, 1e9, 2e9); U.uFogT.value = 1e9; U.uRoofK.value = 0; U.uLineK.value = 1; U.uDiveBall.value = 0; }
     },
-    dive: () => (dive ? { tilt: +dive.tilt.toFixed(2), heading: +dive.heading.toFixed(2), dist: Math.round(dive.dist), focal: +dive.focal.toFixed(3), bendR: Math.round(1 / (2 * dive.bendK + 1 / R_EARTH)), mask: dive.mask.map(v => Math.round(v)), roofK: +dive.roofK.toFixed(3) } : null),
+    dive: () => (dive ? { lens: +(dive.lens ?? 0).toFixed(3), tilt: +dive.tilt.toFixed(2), heading: +dive.heading.toFixed(2), dist: Math.round(dive.dist), focal: +dive.focal.toFixed(3), bendR: Math.round(1 / (2 * dive.bendK + 1 / R_EARTH)), mask: dive.mask.map(v => Math.round(v)), roofK: +dive.roofK.toFixed(3) } : null),
     /** T7 dive: the default camera (the dive lands on it exactly) and the ground's centre (where the dive aims). */
-    diveBase: () => ({ tilt: base.tilt, heading: base.heading, dist: base.dist, target: base.target.slice(), focal: base.focal, bendK: bendK0, centre: [(gBox[0] + gBox[2]) / 2, (gBox[1] + gBox[3]) / 2], half: Math.min(gBox[2] - gBox[0], gBox[3] - gBox[1]) / 2 }),
+    diveBase: () => ({ tilt: base.tilt, heading: base.heading, dist: base.dist, target: base.target.slice(), half: base.half ?? Math.atan(1 / base.focal) * 180 / Math.PI, lens: base.lens || 0, bendK: bendK0, centre: [(gBox[0] + gBox[2]) / 2, (gBox[1] + gBox[3]) / 2] }),
+    /** THE HAND. q: places in the ring (ring radii, y up). grab: it takes hold of what stands at q; drag: that is now to stand at q;
+        push: as if a hand had moved what is in the middle by (dx, dy), eased (the arrow keys); look: the place at q comes to the
+        middle, eased (a double click); letGo: the hand is off, and the view goes on to where it last was, also when no frame was drawn since (home: back to its rest, at once). Each answers
+        whether the view can turn at all. */
+    grab(qx, qy) { held.on = true; held.q[0] = qx; held.q[1] = qy; rayOf(cam, qx, qy, held.d); return reach.yaw[1] > 0; },
+    drag(qx, qy) { if (!held.on) return this.grab(qx, qy); held.q[0] = qx; held.q[1] = qy; return true; },
+    push(dx, dy) { const c = makeCamera(base, lastYaw, lastPitch, undefined, want); turnFor([c.F[0], c.F[1], c.F[2]], dx, dy); return reach.yaw[1] > 0; },
+    look(qx, qy) { turnFor(rayOf(cam, qx, qy), 0, 0); return reach.yaw[1] > 0; },
+    letGo(home = false) { if (held.on && !home) turnFor(held.d, held.q[0], held.q[1]); held.on = false; if (home) { want.yaw = want.pitch = turn.yaw = turn.pitch = 0; springSet(sYaw, 0); springSet(sPitch, 0); } },
+    turned: () => ({ yaw: +turn.yaw.toFixed(3), pitch: +turn.pitch.toFixed(3), held: held.on }),
+    /** The ground at a place in the ring: { lat, lon }, or null where it shows the sky. */
+    pick(qx, qy) {
+      const d = rayOf(cam, qx, qy), t = bentHit(cam.pos, d, U.uFocus.value, U.uBendK.value);
+      return Number.isFinite(t) ? { lat: ORIGIN.lat + (cam.pos[1] + d[1] * t) / MY, lon: ORIGIN.lon + (cam.pos[0] + d[0] * t) / MX } : null;
+    },
+    /** A word for what the level draws while its clock stands: the light, what has landed, its state. */
+    stamp: () => `${lightRuns}.${late}.${U.uL2Fade.value.toFixed(2)}.${drawn}`,
+    /** The speed governor's step for a slow machine: no shadows (a tenth of a frame by day; a phone never has them). */
+    setPlain(v) { U.uShadow.value = v || phone ? 0 : 1; },
+    /** The film's: the grade for this hour and weather with the horizon's height in the ring (its smoke lies under it), the view in pixels, and whether it rains. */
+    grade: () => (freshLight(), Object.assign(relitGrade(LS), { horizon: horizonY() })), raining: () => LS.wet > 0 || U.uRain.value > 0,
+    /** How hard it rains, 0..1 (next.mjs: with a beginning and an end, and only while Tokyo is what the ring holds). */
+    setRain(k) { U.uRain.value = k; rainMesh.visible = k > 0.002; },
+    viewKey() { const r = U.uLens.value.z * cam.f, k = r / 1800; return [...cam.F.map(v => v * r), ...cam.U.map(v => v * r), ...cam.pos.map(v => v * k), cam.f * 500, cam.k * 500]; },
     /** Round 3: the time control: a Tokyo hour (null: now) and the weather; applied on the next update. */
     setLook({ time = null, weather = look.weather } = {}) { look.time = time; look.weather = weather; },
-    /** T7 points2: how much of the room's rain the level's weather lets fall inside the ring (none clear, thin under cloud, all in rain). */
-    rainShare: () => (look.weather === 'rain' ? 1 : look.weather === 'cloud' ? 0.3 : 0),
     progress: () => (drawn ? 1 : Math.min(1, drawT / DRAW_S)),
     drawing: () => drawing, draws: () => draws, clock: () => U.uClock.value,
     /** The first n trains' places (their heads, metres along their runs) as the shader puts them, for tests; cars: the
@@ -2273,7 +2024,6 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     trains(n = 6) {
       const out = [], I = M3.inst;
       for (let o = 0; o < I.length && out.length < n; o += INST_FLOATS) {
-        if (I[o + 11] !== MOVER3.train) continue;
         const row = M3.rows[I[o]], dir = I[o + 1], ph = I[o + 2], su = I[o + 3];
         const u = U.uStill.value > 0.5 ? su : (((ph + (dir > 0.5 ? -1 : 1) * U.uClock.value / row.period) % 1) + 1) % 1;
         trainAt(row.tt, u * row.period, sample);
@@ -2282,9 +2032,9 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       return out;
     },
     /** What moves: how many of each, the time-lapse, the share of the cars' pool driving now. */
-    movers: () => ({ trains: M3.stats.trains, boats: M3.stats.boats, planes: M3.stats.planes, cars: stats.cars, lines: M3.stats.lines, timeK: TIME_K3, traffic: +U.uTraffic.value.toFixed(3), moving: !still && U.uClock.value > 0 }),
+    movers: () => ({ trains: M3.stats.trains, ...boats.counts, ...sky.counts, cars: stats.cars, lines: M3.stats.lines, timeK: TIME_K3, traffic: +U.uTraffic.value.toFixed(3), moving: !still && U.uClock.value > 0 }),
     /** The light state as last applied (tokyo-light.mjs): the Sun's height, day/dark, overcast, wet, lamps. */
-    light: () => (freshLight(), { el: +(LS.el ?? 0).toFixed(2), day: +(LS.day ?? 0).toFixed(3), dark: +(LS.dark ?? 0).toFixed(3), twi: +(LS.twi ?? 0).toFixed(3), over: LS.over ?? 0, wet: LS.wet ?? 0, lamps: +(LS.lamps ?? 0).toFixed(3), rainMesh: rainMesh.visible, win: (LS.win || []).map(v => +v.toFixed(3)), bendK: U.uBendK.value, updates: worked, runs: lightRuns }),
+    light: () => (freshLight(), { el: +(LS.el ?? 0).toFixed(2), day: +(LS.day ?? 0).toFixed(3), dark: +(LS.dark ?? 0).toFixed(3), twi: +(LS.twi ?? 0).toFixed(3), over: LS.over ?? 0, wet: LS.wet ?? 0, lamps: +(LS.lamps ?? 0).toFixed(3), rainMesh: rainMesh.visible, shadows: U.uShadow.value > 0.5, win: (LS.win || []).map(v => +v.toFixed(3)), bendK: U.uBendK.value, updates: worked, runs: lightRuns }),
     labels: () => labels.map(l => ({ name: l.name, shown: l.shown, box: l.shown ? [Math.round(l.box.x), Math.round(l.box.y), Math.round(l.box.w), Math.round(l.box.h)] : null, at: l.shown ? [+l.leader.lx.toFixed(1), +l.leader.y0.toFixed(1), +(l.leader.x1 ?? l.leader.lx).toFixed(1), +l.leader.y1.toFixed(1)] : null })),
     phone: () => phone,
     night: () => (freshLight(), +nightK.toFixed(3)),

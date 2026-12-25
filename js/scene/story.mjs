@@ -23,13 +23,14 @@
    another level or EARTH, presses Escape, or scrolls the Earth away (next.mjs calls leave() once presence.e passes
    LEAVE_E), and then the view is back at the section's own by the time the Earth returns. No timer returns it. A
    take-over at the section's own level (a drag or a turn at orbit) still lapses after IDLE_MS with no input, and the
-   view eases back to the section's own; a drag below orbit lapses for the cursor follow only (handled()).
+   view eases back to the section's own; a drag below orbit lapses for the cursor follow only (handled()). At the Tokyo
+   level the hand turns the city's own view (hand, below; tokyo3d.mjs), not the globe out of sight behind it.
 
    Copy always wins: a section's veil value (SECTIONS) lowers the middle sections' light evenly under its text
    (next.mjs, weather.mjs setLit); the hero is the approved composition and is left as it is. (The copy's veil pass,
    createVeil, went with the light trial: the chosen cyan never drew it.) */
 import { TOKYO, DALLAS, latLonToXYZ, xyzToLatLon } from './data/places.mjs?v=2';
-import { EYE_PERIOD_S } from './eye.mjs?v=9';
+import { EYE_PERIOD_S } from './eye.mjs?v=10';
 
 export const IDLE_MS = 4000;
 /** The Earth's presence (next.mjs, presence.e: 0 in its place, 1 gone) past which a held level ends. */
@@ -100,7 +101,7 @@ export const DIVE_BASE_FREE = 0.62, DIVE_RELEASE = 0.12;
 export const DIVE_HOLD = 0.27;
 export const diveStage = tau => (tau <= 0 ? 'japan' : tau >= 1 ? 'tokyo' : tau < 0.3 ? 'zoom' : tau < 0.6 ? 'handover' : 'landing');
 
-export function createStory({ globe, eye, drawSets, still = false, onArrive = () => {}, onLevel = () => {}, sections = null, dive = null }) {
+export function createStory({ globe, eye, drawSets, still = false, onArrive = () => {}, onLevel = () => {}, sections = null, dive = null, hand = null }) {
   const SECTIONS = sections || SECTIONS_TABLE;   // a caller (a unit test) may pass a table of its own
   const routeMid = (() => {
     const a = latLonToXYZ(DALLAS.lat, DALLAS.lon), b = latLonToXYZ(TOKYO.lat, TOKYO.lon);
@@ -350,13 +351,16 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
   function stepLevel(dir, at = null) {
     const i = LADDER.indexOf(T.level);
     const next = i < 0 ? 'orbit' : LADDER[Math.max(0, Math.min(LADDER.length - 1, i + dir))];
+    /* nothing lies deeper than Tokyo: there the place asked for comes to the middle of the view instead */
+    if (next === T.level && hand?.on()) { takenOver = true; armIdle(); if (at) { stats.lastPick = { lat: +at.lat.toFixed(3), lon: +at.lon.toFixed(3), why: at.why || 'pick' }; hand.look(at.x, at.y); } return Boolean(at); }
     if (next === T.level && !at) { takenOver = true; armIdle(); return false; }
     if (at) takeOver({ level: next, lat: at.lat, lon: at.lon, why: at.why || 'pick' });
     else takeOver({ level: next, ...globe.facing() });
     return true;
   }
-  /** Turn (orbit) or pan (below orbit) by a screen distance in css px. immediate: follow a finger or a mouse. */
-  function nudge(dx, dy, immediate = true) {
+  /** Turn (orbit) or pan (below orbit) by a screen distance in css px. immediate: follow a finger or a mouse, now at x, y. */
+  function nudge(dx, dy, immediate = true, x = NaN, y = NaN) {
+    if (hand?.on()) { takenOver = true; armIdle(); if (immediate) hand.drag(dx, dy, x, y); else hand.push(dx, dy); return; }
     leaveFree();
     takenOver = true; armIdle();
     if (move && immediate) move = null;   // a hand on the globe wins over a move in flight
@@ -379,7 +383,7 @@ export function createStory({ globe, eye, drawSets, still = false, onArrive = ()
     sectionView(section);
     startMove('return');
   }
-  function hold(on) { holding = on; if (on) handOn = true; if (!on && takenOver) armIdle(); }
+  function hold(on) { holding = on; if (!on) hand?.letGo(); if (on) handOn = true; if (!on && takenOver) armIdle(); }
   /** The Earth has left (next.mjs: presence.e past LEAVE_E): any take-over ends, so the Earth comes back at the section's own view. */
   function leave() { if (takenOver) release(); }
   const moving = () => Boolean(move);

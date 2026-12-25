@@ -1,4 +1,4 @@
-/* One composition for the globe and the weather, so the rain's light sits exactly on the globe.
+/* One composition for the globe and the room, so the ring and its image in the water sit exactly on the globe.
    Screen space, CSS pixels, y down. The rules are the composed hero's (prototypes/hero/layout.js),
    mapped onto the live site's hero, whose DOM this step does not change:
      desktop : centre 66% of the width, mid-height; radius min(31% of the height, 30% of the width);
@@ -42,7 +42,7 @@ export function readHeroAnchors(doc = document) {
     return r.height > 0 ? { top: r.top + scrollY, bottom: r.bottom + scrollY } : null;
   };
   /* the kicker's words, not its rule: on narrow screens the rule sits on a line of its own at the left */
-  return { kicker: box('.hero-kicker span:not(.bar)') || box('.hero-kicker'), sentence: box('.hero-sub') };
+  return { kicker: box('.hero-kicker span:not(.bar)') || box('.hero-kicker'), sentence: box('.hero-sub'), buttons: box('.hero-cta') };
 }
 
 /* Step L2: the phone stage, one formula for the stylesheet and the scene. css/site.css defines it with viewport
@@ -64,11 +64,12 @@ function stageRadius(w, svh, h = svh) {
   return Math.max(STAGE.rMin, Math.min(STAGE.rVw * w, 0.5 * w - STAGE.side, (svh - STAGE.fit) / 2, cap));
 }
 
-/** { cx, cy, r, phone, horizon, reflCap } for a w x h viewport. stage: the new layout is on (html[data-scene="next"]);
+/** { cx, cy, r, phone, horizon, reflCap, imageTop } for a w x h viewport. imageTop: on a phone, where the ring's image begins in the water (css px): just
+    under the hero's buttons, for its true image would be off the screen (weather.mjs place); null: at the ring's own foot. stage: the new layout is on (html[data-scene="next"]);
     svh: the small viewport height, which the stylesheet's svh unit is (innerHeight where there are no toolbars). */
 export function composition(w, h, anchors = null, { stage = false, svh = h } = {}) {
   if (!isPhone(w, h)) {
-    return { cx: 0.66 * w, cy: 0.5 * h, r: Math.min(0.31 * h, 0.30 * w), phone: false, horizon: 0.64, reflCap: 1 };
+    return { cx: 0.66 * w, cy: 0.5 * h, r: Math.min(0.31 * h, 0.30 * w), phone: false, horizon: 0.64, reflCap: 1, imageTop: null };
   }
   const rMax = 0.31 * w;
   let r;
@@ -81,5 +82,5 @@ export function composition(w, h, anchors = null, { stage = false, svh = h } = {
   }
   const s = anchors?.sentence;
   const horizon = s ? Math.min(0.86, Math.max(0.70, (s.bottom + 10) / h)) : 0.80;
-  return { cx: 0.5 * w, cy: (stage ? STAGE.top : TOP) + r, r, phone: true, horizon, reflCap: 1 };
+  return { cx: 0.5 * w, cy: (stage ? STAGE.top : TOP) + r, r, phone: true, horizon, reflCap: 1, imageTop: anchors?.buttons ? anchors.buttons.bottom + 12 : horizon * h + 0.4 * (h - horizon * h) };
 }

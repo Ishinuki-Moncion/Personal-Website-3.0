@@ -69,7 +69,7 @@ const CLOUD_DAWN = K([[-14, '#9a8088'], [-9, '#7a708a'], [-6, '#565578'], [-3, '
 const CLOUD_A = K([[-14, 0.75], [-6, 0.55], [-2, 0.78], [4, 0.85], [20, 0.80]]);
 /** The designed bend's radius (metres) by name; 0 = flat. The level's is BEND (the owner's pick, 2026-11-29); none
     stays for ?sceneDebug=1&bend=none (the flat comparison the tests measure against). */
-export const BENDS = { gentle: 40000, none: 0 };   // round 2: gentle 26 -> 40 km (the least bend that still reads as curved)
+export const BENDS = { gentle: 60000, none: 0 };   // 40 km until December 2026; under the fisheye, which bows the horizon itself, 60 (the owner's pick, 2026-12-24)
 export const BEND = 'gentle';
 
 /* ---- the clear sky by the sun's elevation (degrees). Dawn and dusk differ in their colours. */
@@ -147,8 +147,7 @@ export function lightState(sun, hour, weather = 'clear', out = {}) {
   out.twi = twi; out.limb = limb;
   out.cloud = cloud; out.cloudH = cloudH; out.cloudLit = cloudLit; out.cloudA = cloudA;
   out.cityGlow = over ? 1.8 : 1.0;
-  // the haze: by day a warm pale land haze (never the sea's blue), by night the city's
-  out.haze = mix(mix(hor, hex('#d9cfbf'), 0.45 * day * (1 - over * 0.6)), over ? hex('#14161b') : hex('#2a2230'), dark * (over ? 0.6 : 0.4));   // prod: an overcast night's haze dark and neutral
+  // the haze's strength (its colour is the light's own: tokyo-relight.mjs airC)
   out.hazeK = rain ? 2.2 : over ? 1.4 : 1.0;
   out.win = [keyed(WORK, hour), keyed(HOME, hour), keyed(SHOP, hour)];
   out.lamps = lamps;
@@ -160,4 +159,10 @@ export function lightState(sun, hour, weather = 'clear', out = {}) {
   out.rain = rain; out.over = over;
   out.exposure = 1;
   return out;
+}
+
+/** The time of day in words, from the Sun's height at that hour today: the time control's own word and the still's name. */
+export function phaseOf(h, date = new Date()) {
+  const el = sunElevationJST(h, date), am = h < 12;
+  return el > 8 ? 'day' : el > 0 ? (am ? 'dawn' : 'dusk') : el > -9 ? (am ? 'dawn' : 'evening') : 'night';
 }

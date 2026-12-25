@@ -1800,6 +1800,23 @@ html[data-scene="next"] .scene-levels button:focus-visible { box-shadow: var(--g
 @media (prefers-reduced-motion: reduce) { html[data-scene="next"] .scene-levels button { transition: none; } }
 html[data-scene="next"] .scene-instrument { display: none; }
 
+/* The globe's labels: Tokyo's, the visitor's clock, the eye's, the photo places'. HOW THEY LOOK IS SET HERE and nowhere else (December 2026; js/scene/overlay.mjs
+   says where each stands and whether it shows). Two lines each: a name, and what it says. The scene writes the words in small letters ("New York time",
+   "You: 07:00"); the capitals are this rule's. */
+html[data-scene="next"] [data-scene-label] { padding: 5px 9px 6px; white-space: nowrap;
+  font-family: var(--font-mono); font-size: var(--step--1); line-height: 1.35; letter-spacing: var(--track-label); text-transform: uppercase; font-variant-ligatures: none;
+  color: var(--signal-ink); background: var(--panel-bed); border: 1px solid var(--line-2); }
+html[data-scene="next"] [data-scene-label] span { display: block; }
+html[data-scene="next"] [data-scene-label][data-tone="event"] span + span { color: var(--event-ink); }
+html[data-scene="next"] [data-scene-label][data-focus] { outline: 2px solid var(--signal); outline-offset: 2px; }
+/* Tokyo's and the visitor's have no box: the letters stand on the dark sea. Their shade cannot be seen there; it is for the minutes in which the sun's
+   highlight, a cloud line or a plane passes under the words. */
+html[data-scene="next"] [data-scene-label][data-bare] { padding-left: 2px; border-color: transparent; background: none;
+  text-shadow: 0 0 2px var(--void), 0 0 3px var(--void), 0 0 5px var(--void), 0 0 8px var(--void), 0 0 8px var(--void), 0 0 12px var(--void), 0 0 16px var(--void); }
+html[data-scene="next"] [data-scene-label="you"][data-bare] { padding: 0; }
+html[data-scene="next"] [data-scene-label][data-fades] { transition: opacity .2s, visibility .2s; }
+html[data-scene="next"] [data-scene-leader] { height: 1px; background: var(--line-2); }   /* the short line from Tokyo's point to its label */
+
 /* The status line under the hero says what the eye says ("NIGHT OVER TOKYO", js/scene/next.mjs), which is
    longer than SYS//ONLINE: on narrow screens it wraps right-aligned instead of running into the centred scroll
    cue (half of whose "Scroll to explore", about 63 px, plus a gap stands right of the centre). Where it fits on
@@ -1829,6 +1846,9 @@ html[data-scene="next"] .sys-online { max-width: calc(50% - 72px); text-align: r
     --inst-top: calc(50vh - var(--inst-h) / 2);
     --inst-in: calc(var(--inst-right) + 1px + var(--inst-pad));
   }
+  /* The scroll cue stands a little left of the middle: the ring's image in the water runs down through the middle there (R1, 24 December 2026). Its words
+     (125 px) end just inside the ring's left edge, where the image, which narrows toward the ring's foot, has not begun. The hero's foot starts at the page's margin. */
+  html[data-scene="next"] .scroll-cue { left: calc(var(--stage-left) - 55px - clamp(20px, 4vw, 40px)); }
   html[data-scene="next"] .scroll-hud { display: flex; top: calc(var(--inst-top) + 1px + var(--inst-pad)); right: var(--inst-in);
     transform: none; width: var(--inst-w); gap: var(--inst-tick-gap); }
   html[data-scene="next"] .scroll-hud a { height: var(--inst-tick); }

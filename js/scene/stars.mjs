@@ -16,14 +16,18 @@
      288 first-view stars would be five on screen. The axis is the disc's centre, as for the globe.
    - Brightness and size follow V magnitude, compressed (sky-math magToSize, magToAlpha); colour follows B-V
      between the scene's cool and warm tokens (bvToColor). No twinkle, no idle motion.
+   - FEWER AND FINER (the owner's pick R5, 24 December 2026): drawn true to the sky, the few bright ones clearly bright and the many faint ones a
+     point of light; hardly any behind the hero's words and the header (setCopy), and a few faint images in the still water (setWater). How many of
+     them, and how bright: LOOK.room (look.mjs).
    - Hidden behind the disc while it is opaque (the Earth or the ring's dark body); dimmed in the ring's glare
      (a third of the disc's radius outside its edge, faint stars first); hidden below the floor's horizon.
-   - One draw call. (A Milky Way band was built and removed in the F1 review: at 4 percent it could not be
+   - One draw call, and one for the images in the water, from the same points. (A Milky Way band was built and removed in the F1 review: at 4 percent it could not be
      seen, and at 10 it still could not, yet it lifted the sky enough to fail the contrast gate on a nav link.)
    - The 288 brightest are in the first view (a static import); the rest load after the first frame (loadRest). */
 import * as THREE from 'three';
 import { decodeStarsBright } from './data/stars-bright.mjs?v=1';
 import { gmstDeg, latLonToVec, magToSize, magToAlpha, bvToColor, DEG } from './sky-math.mjs?v=1';
+import { LOOK, num } from './look.mjs?v=1';
 
 export const SKY_FOV = 62;                 // degrees, vertical (the live site's starfield lens)
 const FADE_S = 1.5;                        // the rest fades in over this long, by the clock (not by frames)
@@ -58,24 +62,25 @@ export const GLSL_SKY = /* glsl */`
   float aboveFloor(vec2 px){ return smoothstep(uHorizon - 2.0, uHorizon + 8.0, px.y); }
 `;
 
-/** sizeK: a scale on every star's drawn size (phones: 0.8, where the sky runs behind the hero's body copy). */
 /** rest: the Earth's rest pose { spin, tilt } (globe.hero()); the sky is seen as if the Earth always stood so. */
-export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, rest = { spin: 0, tilt: 0 } }) {
-  const bright = decodeStarsBright();
-  let data = bake(bright, bright.ra.length, 0);
-  const brightN = bright.ra.length;
+export function createStars({ restCount = 0, earth, camera, uReveal, rest = { spin: 0, tilt: 0 } }) {
+  const bright = decodeStarsBright(), wanted = Math.round((bright.ra.length + restCount) * LOOK.room.stars);   // the tables run from the brightest down
+  const brightN = Math.min(bright.ra.length, wanted);
+  let data = bake(bright, brightN, 0);
   const R = new THREE.Matrix3();
   const P = new THREE.Matrix4();
   const U = {
     uR: { value: R }, uP: { value: P }, uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 },
-    uDisc: { value: new THREE.Vector4(0, 0, 1, 0) }, uHorizon: { value: 0 }, uReveal, uRestA: { value: 0 }, uSizeK: { value: sizeK },
+    uDisc: { value: new THREE.Vector4(0, 0, 1, 0) }, uHorizon: { value: 0 }, uReveal, uRestA: { value: 0 },
     uMove: { value: 0 }, uVP: { value: new THREE.Vector2(0, 0) },
+    uCopy: { value: new THREE.Vector3(0, 0, 0) },   // the words' place, device px, y up: its right edge, its top, its bottom (its left is the page's)
+    uWater: { value: 0 },                          // how much of the sky the water gives back (0: none)
   };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: U,
+  const material = water => new THREE.ShaderMaterial({
+    uniforms: U, defines: water ? { WATER: 1 } : {},
     vertexShader: GLSL_SKY + /* glsl */`
       attribute vec3 aCol; attribute vec3 aAux;
-      uniform float uDpr, uRestA, uSizeK;
+      uniform float uDpr, uRestA, uWater; uniform vec3 uCopy;
       varying vec3 vCol; varying float vA, vSpike, vScale;
       void main(){
         vec3 v = uR * position;
@@ -84,14 +89,25 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
         ndc = uVP + (ndc - uVP) * (1.0 + uMove * nearOf(aAux.x));   // TRIAL: forward spreads them, back closes them in
         vec2 px = (ndc * 0.5 + 0.5) * uRes;
         vec2 dm = discMask(px);
-        float a = aAux.y * (1.0 - dm.x) * mix(0.08 + 0.35 * aAux.y * aAux.y, 1.0, dm.y) * aboveFloor(px);
+        float bright = clamp((aAux.x - 2.2) / 4.8, 0.0, 1.0);   // 0 at magnitude 5.5, 1 for Sirius
+        float a = ${num(LOOK.room.starLight)} * aAux.y * mix(0.68, 1.0, smoothstep(0.0, 0.1, bright)) * (1.0 - dm.x) * mix(0.05 + 0.40 * bright, 1.0, dm.y) * aboveFloor(px);
+        // hardly any behind the words, soft at the edges of their place; nor behind the header's line
+        a *= 1.0 - 0.94 * (1.0 - smoothstep(uCopy.x, uCopy.x + 70.0 * uDpr, px.x)) * smoothstep(uCopy.z - 40.0 * uDpr, uCopy.z, px.y) * (1.0 - smoothstep(uCopy.y, uCopy.y + 40.0 * uDpr, px.y));
+        a *= 1.0 - 0.9 * smoothstep(uRes.y - 74.0 * uDpr, uRes.y - 60.0 * uDpr, px.y);
+        #ifdef WATER
+        // its image: as far under the horizon as the star stands over it, as bright as still water gives it back at that angle; not where the ring's own
+        // image stands, nor in front of the words
+        float hz = uHorizon / uRes.y * 2.0 - 1.0, sinT = 1.0 / sqrt(1.0 + pow(1.0 / max((ndc.y - hz) * ${Math.tan(25 * DEG).toFixed(5)}, 1e-3), 2.0));
+        ndc.y = 2.0 * hz - ndc.y; px = (ndc * 0.5 + 0.5) * uRes;
+        a *= (0.02 + 0.98 * pow(1.0 - sinT, 5.0)) * 0.8 * uWater * (1.0 - discMask(px).x) * smoothstep(0.985, 1.02, length(px - uDisc.xy + vec2(0.0, 1.992 * uDisc.z)) / max(uDisc.z, 1.0)) * smoothstep(uCopy.x, uCopy.x + 160.0 * uDpr, px.x);
+        #endif
         a *= (0.35 + 0.65 * uReveal) * (aAux.z > 0.5 ? uRestA : 1.0);
         vCol = aCol; vA = a;
         /* The sprite is vScale star-diameters wide: 2.4 for a plain star (core and halo), up to 6 for the few
            brightest, whose fine spikes need the room (first magnitude and brighter: about twenty in the whole sky). */
-        vSpike = smoothstep(4.4, 6.4, aAux.x);
+        vSpike = 0.55 * smoothstep(5.0, 6.8, aAux.x);
         vScale = 2.4 + 3.6 * vSpike;
-        gl_PointSize = (c.w > 0.0 && a > 0.004) ? max(3.0, aAux.x * uSizeK * uDpr * vScale) : 0.0;   // never under 3 device px
+        gl_PointSize = (c.w > 0.0 && a > 0.004) ? max(3.0, mix(1.45, 5.2, pow(bright, 0.9)) * uDpr * vScale) : 0.0;   // never under 3 device px
         gl_Position = c.w > 0.0 ? vec4(ndc, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
@@ -120,8 +136,8 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
     g.setAttribute('aAux', new THREE.BufferAttribute(d.aux, 3));
     return g;
   };
-  const mesh = new THREE.Points(geoOf(data), mat);
-  mesh.frustumCulled = false; mesh.renderOrder = 1;
+  const points = (g, m) => { const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 1; return p; };
+  const mesh = points(geoOf(data), material(false)), water = points(mesh.geometry, material(true)); water.visible = false;   // the images in the water: the same points
   let count = brightN;
 
   // ---------------------------------------------------------------- the lens and the frame
@@ -138,6 +154,10 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
   }
   /** cx, cy, r in css px (y down); cover 0..1: how much of the disc is opaque (the Earth or the ring's body). */
   function setDisc(cx, cy, r, h, dpr, cover) { U.uDisc.value.set(cx * dpr, (h - cy) * dpr, r * dpr, cover); }
+  /** The words' place on the hero, css px of the page's height h: its right edge (Infinity: the whole width), its top and its bottom. */
+  function setCopy(right, top, bottom, h, dpr) { U.uCopy.value.set(Math.min(right, 1e5) * dpr, (h - top) * dpr, (h - bottom) * dpr); }
+  /** How much of the sky the still water gives back, 0..1 (none on a phone: no room). */
+  function setWater(k) { U.uWater.value = k; water.visible = k > 0.02; }
   /** The floor's horizon, as a share of the height from the top. */
   function setHorizon(horizon, h, dpr) { U.uHorizon.value = (1 - horizon) * h * dpr; }
 
@@ -168,14 +188,14 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
     try {
       const mod = await import('./data/stars-rest.mjs?v=1');
       const rest = mod.decodeStarsRest();
-      const n = Math.min(restCount, rest.ra.length);
+      const n = Math.min(restCount, rest.ra.length, wanted - brightN);
       const extra = bake(rest, n, 1);
       const all = {
         pos: new Float32Array((brightN + n) * 3), col: new Float32Array((brightN + n) * 3), aux: new Float32Array((brightN + n) * 3),
       };
       for (const k of ['pos', 'col', 'aux']) { all[k].set(data[k]); all[k].set(extra[k], brightN * 3); }
       const old = mesh.geometry;
-      mesh.geometry = geoOf(all); old.dispose();
+      mesh.geometry = water.geometry = geoOf(all); old.dispose();
       data = all; count = brightN + n;
       restA = reduced ? 1 : 0; U.uRestA.value = restA;
       fadeFrom = restA; fadeT0 = performance.now();
@@ -217,12 +237,13 @@ export function createStars({ restCount = 0, earth, camera, uReveal, sizeK = 1, 
       restError: (() => { e3.setFromMatrix4(m4.extractRotation(earth.matrixWorld)); let d = 0; for (let i = 0; i < 9; i++) d = Math.max(d, Math.abs(e3.elements[i] - eRest.elements[i])); return +d.toFixed(6); })(),
       fov: SKY_FOV, gmst: +gmst.toFixed(4), move: +U.uMove.value.toFixed(5), vp: [+U.uVP.value.x.toFixed(3), +U.uVP.value.y.toFixed(3)],
       frame: R.elements.map(v => +v.toFixed(6)), named, sample,
+      water: +U.uWater.value.toFixed(3), copy: U.uCopy.value.toArray().map(v => Math.round(v / L.dpr)),
       open: open.length, openBrightest: open.slice(0, 5).map(i => ({ i, ...screenOf(i), size: +data.aux[i * 3].toFixed(2) })),
     };
   }
 
   return {
-    mesh, U, resize, setDisc, setHorizon, update, loadRest, debug,
+    mesh, water, U, resize, setDisc, setHorizon, setCopy, setWater, update, loadRest, debug,
     /** TRIAL: g, the camera's forward travel as the stars see it; vx, vy, the floor's vanishing point in ndc. */
     setMove(g, vx, vy) { U.uMove.value = g; U.uVP.value.set(vx, vy); },
     get count() { return count; },

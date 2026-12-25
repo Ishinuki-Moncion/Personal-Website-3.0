@@ -4,6 +4,7 @@
    about ORIGIN (ground, BOXM, R_EARTH), the camera maths (makeCamera, project, fitFocal), the runs of the baked
    OpenStreetMap table (layerRuns), the timetable (tokyo-movers.mjs), the names' placement, and buildCitySteps: the
    ground's masks (water, glow, parks, the palace) and the names' anchors. */
+import { toRing, fromRing, fitLens } from './tokyo-lens.mjs?v=1';
 import { TOKYO_STATIONS, TOKYO_LAYERS, TOKYO_M_PER_DEG, TOKYO_BOX, decodeTokyoLayer } from './data/tokyo-map.mjs?v=1';
 
 const DEG = Math.PI / 180;
@@ -17,34 +18,49 @@ export const BOXM = (() => { const [x0, y0] = ground(TOKYO_BOX.west, TOKYO_BOX.s
 
 /* ---------------------------------------------------------------- the camera
    heading: the compass bearing it looks along; tilt: degrees from straight down; dist: metres from the target (the
-   ground point at the ring's centre) back along the view; focal: the ring's radius is atan(1 / focal) off the axis. */
+   ground point at the ring's centre) back along the view; focal and lens: what the ring shows (tokyo-lens.mjs; with no lens
+   the flat one: the ring's radius is atan(1 / focal) off the axis). */
 /* horizon: where the true horizon crosses the ring's vertical (ring radii); the focal is fitted to it (fitFocal). */
 /** How far the cursor follow turns the view (degrees of heading and of tilt for one degree of the Earth's follow). */
 export const FOLLOW_K = [1.3, 0.8];
 
-/** A camera: its position and axes (forward F, right R, up U) for a view, turned by the follow (degrees). */
-export function makeCamera(c, yaw = 0, pitch = 0, out = { pos: [0, 0, 0], F: [0, 0, 0], R: [0, 0, 0], U: [0, 0, 0], f: 1, dist: 0 }) {
-  const th = (c.heading + yaw) * DEG, al = (c.tilt + pitch) * DEG;
-  const sa = Math.sin(al), ca = Math.cos(al), st = Math.sin(th), ct = Math.cos(th);
+/** The axes (forward F, right R, up U) of an eye that looks along heading and tilt (degrees), into out. */
+export function lookAlong(heading, tilt, out) {
+  const th = heading * DEG, al = tilt * DEG, sa = Math.sin(al), ca = Math.cos(al), st = Math.sin(th), ct = Math.cos(th);
   out.F[0] = sa * st; out.F[1] = sa * ct; out.F[2] = -ca;
   out.R[0] = ct; out.R[1] = -st; out.R[2] = 0;
   // U = R x F
   out.U[0] = out.R[1] * out.F[2] - out.R[2] * out.F[1];
   out.U[1] = out.R[2] * out.F[0] - out.R[0] * out.F[2];
   out.U[2] = out.R[0] * out.F[1] - out.R[1] * out.F[0];
-  out.pos[0] = c.target[0] - out.F[0] * c.dist; out.pos[1] = c.target[1] - out.F[1] * c.dist; out.pos[2] = -out.F[2] * c.dist;
-  out.f = c.focal; out.dist = c.dist;
   return out;
+}
+/** A camera: its position, axes and lens for a view; yaw and pitch (degrees) walk the eye round the target, as the cursor's
+    follow does; turn ({ yaw, pitch }) then turns the eye where it stands, as the visitor's hand does. */
+export function makeCamera(c, yaw = 0, pitch = 0, out = { pos: [0, 0, 0], F: [0, 0, 0], R: [0, 0, 0], U: [0, 0, 0], f: 1, k: 0, dist: 0 }, turn = null) {
+  lookAlong(c.heading + yaw, c.tilt + pitch, out);
+  out.pos[0] = c.target[0] - out.F[0] * c.dist; out.pos[1] = c.target[1] - out.F[1] * c.dist; out.pos[2] = -out.F[2] * c.dist;
+  out.f = c.focal; out.k = c.lens || 0; out.dist = c.dist;
+  if (turn && (turn.yaw || turn.pitch)) lookAlong(c.heading + yaw + turn.yaw, c.tilt + pitch + turn.pitch, out);
+  return out;
+}
+/** The heading and tilt (degrees) at which an eye with lens (f, k) sees the direction d at the place q in its ring. */
+export function aimAt(d, f, k, qx, qy, out = [0, 0]) {
+  const [x, y, z] = fromRing(f, k, qx, qy), r = Math.hypot(y, z), al = Math.atan2(z, y) + Math.asin(Math.min(1, Math.max(-1, d[2] / r)));
+  out[0] = (Math.atan2(d[0], d[1]) - Math.atan2(x, z * Math.sin(al) + y * Math.cos(al))) / DEG; out[1] = al / DEG;
+  return out;
+}
+/** A view given by where the eye is and what it looks at ([lon, lat, true metres up], the second on the ground): the camera
+    makeCamera takes. half: degrees from the ring's middle to its edge; lens: tokyo-lens.mjs k; vex: the heights' exaggeration. */
+export function lookFrom({ eye, at, half, lens = 0, vex = 1, ...more }) {
+  const [ex, ey] = ground(eye[0], eye[1]), [tx, ty] = ground(at[0], at[1]), dx = tx - ex, dy = ty - ey, h = eye[2] * vex, dist = Math.hypot(dx, dy, h);
+  return { ...more, tilt: Math.acos(h / dist) / DEG, heading: (Math.atan2(dx, dy) / DEG + 360) % 360, dist, target: [tx, ty], half, lens, focal: fitLens(half, lens) };
 }
 /** A ground point (metres; z up) in the ring: [x, y] in ring radii from its centre (y up) and the depth w (metres
     along the view; <= 0 behind the eye). The ground falls away with the Earth's curve. */
 export function project(cam, x, y, z, out = [0, 0, 0]) {
   const dx = x - cam.pos[0], dy = y - cam.pos[1], dz = z - (dx * dx + dy * dy) / (2 * R_EARTH) - cam.pos[2];
-  const w = dx * cam.F[0] + dy * cam.F[1] + dz * cam.F[2];
-  out[0] = (cam.f * (dx * cam.R[0] + dy * cam.R[1] + dz * cam.R[2])) / w;
-  out[1] = (cam.f * (dx * cam.U[0] + dy * cam.U[1] + dz * cam.U[2])) / w;
-  out[2] = w;
-  return out;
+  return toRing(cam.f, cam.k || 0, dx * cam.R[0] + dy * cam.R[1] + dz * cam.R[2], dx * cam.U[0] + dy * cam.U[1] + dz * cam.U[2], dx * cam.F[0] + dy * cam.F[1] + dz * cam.F[2], out);
 }
 /** Where the true horizon crosses the ring's vertical (ring radii), straight ahead. */
 export function horizonY(cam) {
@@ -57,11 +73,6 @@ export const fitFocal = c => c.horizon / horizonY(makeCamera({ ...c, focal: 1 })
 
 /* ---------------------------------------------------------------- places */
 export const HANEDA = { lat: 35.5494, lon: 139.7798 };
-/** The towers: true height, and the height drawn (exaggerated so they read as needles). */
-export const TOWERS = [
-  { name: 'Tokyo Tower', lat: 35.6586, lon: 139.7454, h: 333, drawn: 2900, colour: '#ff5a26', top: '#ffd2a8', w: 3.2 },
-  { name: 'Skytree', lat: 35.7101, lon: 139.8107, h: 634, drawn: 3600, colour: '#cdf3ff', top: '#e6f8ff', w: 2.6 },
-];
 /** The great stations named (desktop), in order of priority; the phone names the first three. */
 export const NAMES = [
   { name: 'TOKYO', station: 'Tokyo' }, { name: 'SHINJUKU', station: 'Shinjuku' }, { name: 'SHIBUYA', station: 'Shibuya' },
@@ -71,8 +82,6 @@ export const NAMES = [
 export const PHONE_NAMES = 3;
 
 /* ---------------------------------------------------------------- the lines */
-export const ICE = '#e8f4ff';                 // the Shinkansen (no colour of their own): pale ice white
-export const WARM = '#ffe2b0';
 
 export function hexRGB(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
 
@@ -98,6 +107,28 @@ export function pointAt(pts, cum, s) {
   return [pts[lo][0] + (pts[hi][0] - pts[lo][0]) * t, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * t];
 }
 export function cumulative(pts) { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; }
+/** A smooth way through points of any size ([x, y] or [x, y, z]; Catmull-Rom, 24 steps a piece), walked by metres of ground:
+    { len, at(s, out) }. A loop closes on its first point and s wraps; an open way is held at its ends. */
+export function way(pts, loop = false) {
+  const n = pts.length, dim = pts[0].length, g = i => pts[loop ? (i + n) % n : Math.min(n - 1, Math.max(0, i))], out = [];
+  for (let i = 0; i < (loop ? n : n - 1); i++) for (let k = 0; k < 24; k++) {
+    const t = k / 24, a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
+    out.push(Array.from({ length: dim }, (_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
+  }
+  out.push(loop ? out[0] : pts[n - 1]);
+  const cum = cumulative(out), len = cum[cum.length - 1];
+  return {
+    len,
+    at(s, o = []) {
+      s = loop ? ((s % len) + len) % len : Math.min(len, Math.max(0, s));
+      let a = 0, b = cum.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= s) a = m; else b = m; }
+      const t = (s - cum[a]) / Math.max(1e-6, cum[b] - cum[a]);
+      for (let j = 0; j < dim; j++) o[j] = out[a][j] + (out[b][j] - out[a][j]) * t;
+      return o;
+    },
+  };
+}
 
 /* ---------------------------------------------------------------- the timetable
    A time-lapse, not a live feed: trains run TIME_K times faster than life, at an average LIFE_KMH between stations
@@ -348,6 +379,3 @@ export function* buildCitySteps() {
   });
   return { masks, names, stats: { primary: primaryRuns.length, quietCells: masks.quietCells } };
 }
-
-/** The haze and the horizon's light (night; the day's is warmer and greyer). */
-export const HAZE = '#5d8fb0', HAZE_DAY = '#8f8a86', GROUND = '#04070d', CITY_GLOW = '#c98a4c', WATER = '#03101a';

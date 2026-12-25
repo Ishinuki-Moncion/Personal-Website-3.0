@@ -1,57 +1,68 @@
-/* The next scene's weather, ported from docs/rebuild/prototypes/rain/ as composed in prototypes/hero/:
-   one full-screen backdrop (night sky, wet floor with the globe's reflection broken into strands, the
-   ripple field, the live floor grid, the projector pool and beam, the ring's rim and halo), then
-   ripples, splashes and streaks. Closed-form: positions are computed in the vertex shaders from a
-   seed and the clock; every frame only writes uniforms.
+/* The room round the ring: one full-screen backdrop (the night sky, the water, the projector's beam, the ring's line and halo), then the
+   rings and splashes of the rain, which are there only while it rains at Tokyo (setRain). Closed-form: positions are computed in the vertex
+   shaders from a seed and the clock; every frame only writes uniforms.
 
-   World: metres, camera at the origin looking down +z, ground plane at y = -CAM_H. Projection is a
-   pinhole with a vertical lens shift, so the horizon is a level line without tilting the verticals:
-   ndc = (x / (z·t·aspect), y / (z·t) + shift).
+   World: metres, camera at the origin looking down +z, the water at y = -CAM_H. Projection is a pinhole with a vertical lens shift, so
+   the horizon is a level line without tilting the verticals: ndc = (x / (z·t·aspect), y / (z·t) + shift).
 
-   F2 (design 14.5, the water): puddles are fewer and larger with clear edges, the drawn ripple rings are quieter,
-   and the streaks are thin and tapered and catch the disc, the ring and the beam.
-   The floor's reflection stays computed (globeRefl: the globe's rim and Tokyo's spot). A true mirror was built in
-   F2 (globe.root drawn into one target and sampled here) and cut in its review: the globe floats well above the
-   floor, so its mirror image falls almost wholly below the screen, and what remained on screen was the reflection
-   of the Earth's dark underside. It cost 0.4 to 0.7 ms a frame, nine draw calls and 3.7 KB for a darker puddle.
+   THE WATER (the owner's picks R1, R2, R6, R7, 24 December 2026): one thin sheet of still black water over a dark floor, and the ring stands on it.
+   - Each pixel of the floor sends its own ray up off the water. The ray meets the haze over the horizon, or goes back to the ring's own
+     plane and meets the ring there, upside down: its line, its halo and, where there is one, the picture of what is in it (mirror.mjs, setMirror).
+     What is far from the foot is softer, as water makes it; at a steep look little is mirrored (Fresnel), so the image fades toward the viewer.
+   - A swell too slow to notice moves the image by a few pixels. The rain's rings, the ring of light (pulse) and a press on the water (touch)
+     bend the same surface, so each of them bends what is mirrored.
+   - Under the water lies the floor, nearly black, lit by the ring's foot. The live site's grid lay on it until the mix (LOOK.room.grid).
+   - On a phone the ring hangs far above the horizon and its true image would be off the screen: it stands where the water is free, just
+     under the buttons, as the moon does in a lake (place, imageTop).
+   A first mirror was built in November and cut: the globe then floated 24 cm over the floor, so its image fell below the screen. Set a little
+   farther off and larger (FOOT) it looks the same and stands on the water.
+
+   ONE RAIN (the owner, 24 December 2026: "Yes, one rain"): it falls inside the ring, at Tokyo (tokyo3d.mjs), and nothing falls through the room. The room
+   shows it on the water alone: drops land and rings spread round the ring's foot, and the mirror breaks there and heals.
+
+   THE LOOK is the owner's pick "The mix" (24 December 2026); its values are in look.mjs. The ring's cyan is the one light in the room: nothing in the
+   ring colours the floor or the air (until then the hour in Tokyo had). What is in the ring shows in the water only as its image.
 
    The ring (decision D16, "Ring, then Earth"): uSolid is how much of the disc is the opaque dark body
    of the rain study (1 while the page arrives as the pure ring, 0 once the hologram Earth is inside).
    The backdrop paints that body itself, so in one context nothing drawn later has to cover anything. */
 import * as THREE from 'three';
-import { LOOP_GLSL, gustAt, shaderTime } from './weather-clock.mjs?v=1';   // C6: the clock's loop (no jump once an hour)
+import { LOOP_GLSL, shaderTime } from './weather-clock.mjs?v=2';   // C6: the clock's loop (no jump once an hour)
+import { LOOK, num, vec3 } from './look.mjs?v=1';
 
-const CAM_H = 1.6;                                  // camera height above the wet ground (m)
+const CAM_H = 1.6;                                  // camera height above the water (m)
 const TAN = Math.tan((50 / 2) * Math.PI / 180);     // 50 degree vertical field of view
-const Z0 = 2, Z1 = 40;                              // rain volume depth
-const FOCAL = 12;                                   // focal plane (m)
-// AWAY_GLOW and AWAY_RAIN, today's room light, are GLSL constants in COMMON (7.0 and 0.13); lightDebug reports them
-const AWAY_GLOW = 7.0, AWAY_RAIN = 0.13;
+const FOOT = 0.985;                                 // how much of the way down to the water the ring's foot stands
+export const MPAD = 1.04;                           // the mirror's picture reaches this far past the ring (ring radii; mirror.mjs)
+const AWAY_GLOW = 7.0;   // the room's own light with the Earth away, a GLSL constant in COMMON too; lightDebug reports it
 /* T2, the middle sections' light: the cyan, the owner's choice of 2026-11-28 from three trial variants. Hues from his
    photographs of Tokyo Bay at dusk (docs/rebuild/references/owner-bay/, patch averages); the strengths are the
-   scene's own, set low so the copy wins: sky/band are linear multipliers of the colour, floor how much of it the wet
-   floor mirrors, rain how much the rain and the ripple rings catch. bandW: the afterglow's height (NDC). */
+   scene's own, set low so the copy wins: sky/band are linear multipliers of the colour. bandW: the afterglow's height (NDC). The water mirrors both as they are. */
 export const LIGHTS = {
-  c: { name: 'cyan', sky: '#2f8fa8', band: '#5cc9de', skyK: 0.03, bandK: 0.18, bandW: 0.07, floorK: 1.3, rainK: 0.05, dim: 1.0 },   // dim: how far a section's veil value lowers it (next.mjs)
+  c: { name: 'cyan', sky: '#2f8fa8', band: '#5cc9de', skyK: 0.03, bandK: 0.18, bandW: 0.07, dim: 1.0 },   // dim: how far a section's veil value lowers it (next.mjs)
 };
 
 const COMMON = /* glsl */`
 precision highp float;
-uniform vec2 uRes; uniform float uTan, uAspect, uShift, uCamH;
+uniform vec2 uRes; uniform float uDpr, uTan, uAspect, uShift, uCamH;
 uniform vec3 uGlobe; uniform float uGlobeR; uniform vec2 uGlobeS; uniform float uGlobeSR;
-uniform vec2 uMirS; uniform vec3 uTokyo; uniform vec2 uTokyoS; uniform vec2 uTokyoQ; uniform float uMirTokyoX;
-uniform float uTime, uGround, uHaze, uDropK, uReflK, uSolid, uGrid, uPool, uTokyoK;
-// Step L2: the stage's strength (next.mjs), 0..1: the disc's own light on the floor and the rain follows it; the sky, the
-// rain and the floor themselves stay
+uniform vec2 uMirS, uTokyoQ; uniform vec4 uStand;
+uniform float uTime, uGround, uHaze, uReflK, uSolid, uTokyoK;
+uniform float uRainK;   // how hard it rains in the ring: 0 dry, 1 as the weather asks (setRain)
+// each drop has its own moment (own: 0..1): as it starts, the first few and then all of them, and the other way when it stops
+float falling(float own) { return smoothstep(own * 0.92, own * 0.92 + 0.08, uRainK); }
+// where on the water it lands (p: metres): round the ring's foot, 1 there and none two of its radii off
+float landing(vec2 p) { return 1.0 - smoothstep(0.9, 1.9, length(p - uStand.xz) / uStand.w); }
+// Step L2: the stage's strength (next.mjs), 0..1: the disc's own light on the floor follows it; the sky and the floor themselves stay
 uniform float uStage;
 // TRIAL, the open layout: uAway, 0..1, is how far the Earth has gone (next.mjs). With its light gone the room keeps a
-// light of its own: the haze along the whole horizon comes up, the wet floor mirrors it, and the rain catches it.
+// light of its own: the haze along the whole horizon comes up, and the water mirrors it.
 uniform float uAway;
-const float AWAY_GLOW = 7.0, AWAY_RAIN = 0.13;
-uniform vec2 uPoolC; uniform float uBeam, uBeamK, uRim, uEdge; uniform vec3 uRimMode; uniform vec3 uSunQ;
+const float AWAY_GLOW = 7.0;
+uniform vec2 uPoolC; uniform float uBeam, uBeamK, uRim; uniform vec3 uRimMode; uniform vec3 uSunQ;
 // The floor moves with the camera (next.mjs, motion): uCam = lean (m, the camera swung sideways round the globe), travel (m, the
-// ground gone by), scale (the ground seen from lower down); uCamV = the travel's speed (m/s), the same for the rain
-uniform vec3 uCam; uniform vec2 uCamV;
+// ground gone by), scale (the ground seen from lower down); uCamV = the travel's speed (m/s)
+uniform vec3 uCam; uniform float uCamV;
 // the projector cone: vertical, from the pool on the floor (radius 0.1 R) to the globe's equator (radius R)
 float coneK(vec3 p, out float fy) {
   fy = (p.y + uCamH) / max(uGlobe.y + uCamH, 0.1);
@@ -80,19 +91,17 @@ vec3 encode(vec3 c) {               // roll hot values off by the brightest chan
   c = m > 1e-6 ? c * ((1.0 - exp(-m)) / m) : c;
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
-// The ring's hot line: a Gaussian across it, sigma^2 = 0.7 device px^2. GP1 (glow.mjs): the glow's source draws it
-// wide px^2 wider with the same light, so a coarser target cannot alias it; the backdrop passes 0.
-vec3 ringCore(float dpx, float wide) { return mix(CYAN, HOT, 0.85) * exp(-dpx * dpx / (1.4 + wide)) * 3.2 * sqrt(1.4 / (1.4 + wide)); }
-// its uneven strength round the disc (u: the unit direction from the disc's centre), and F1a, the sun: the ring
-// brightens on the sun's side by at most a quarter, and is never dimmer than before anywhere
-float ringSide(vec2 u) { return 0.72 + 0.28 * dot(u, normalize(vec2(0.55, 0.83))); }
-float ringSun(vec2 u) { return 1.0 + 0.25 * max(0.0, dot(u, uSunQ.xy)) * uSunQ.z; }
+// THE RING's light round the disc (u: the unit direction from its middle): it comes from the upper left; and F1a, the sun: the ring brightens on the
+// sun's side by at most a quarter, and is never dimmer than before anywhere
+vec3 ringTint(vec2 u) { return CYAN * (0.60 + 0.55 * pow(0.5 + 0.5 * dot(u, normalize(vec2(-0.50, 0.86))), 2.0)) * (1.0 + 0.25 * max(0.0, dot(u, uSunQ.xy)) * uSunQ.z); }
+// a line of light, w css px to either side, d css px off its middle
+float fine(float d, float w) { return exp(-d * d / (w * w)); }
 // screen distance from the disc centre in disc radii
 float discDist(vec2 nd) { return length(vec2((nd.x - uGlobeS.x) * uAspect, nd.y - uGlobeS.y)) / uGlobeSR; }
 // TRIAL T2, the middle sections' light (?light=a|b|c, LIGHTS below): with the Earth away, a dusk of the owner's Tokyo Bay
-// photographs: a sky colour that thins upward and a low afterglow band at the horizon, both mirrored by the wet floor.
+// photographs: a sky colour that thins upward and a low afterglow band at the horizon, both mirrored by the water.
 // uLit is 0 with no variant chosen: every term of it is then multiplied out and the scene is today's.
-uniform float uLit, uBandW; uniform vec3 uSkyC, uBandC; uniform vec4 uLightK;   // uLightK: sky, band, floor, rain
+uniform float uLit, uBandW; uniform vec3 uSkyC, uBandC; uniform vec2 uLightK;   // uLightK: sky, band
 vec3 duskSky(float h, float x) {
   h = max(h, 0.0);
   float uneven = 0.65 + 0.7 * vnoise(vec2(x * 0.8 + 2.3, 0.5));   // the afterglow is uneven along the horizon (fixed)
@@ -103,38 +112,38 @@ vec3 duskSky(float h, float x) {
 `;
 const FRAG_OUT = 'layout(location = 0) out highp vec4 fragColor;\n';
 
-export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, still }) {
+export function createWeather({ ripples: nRipples, beam, still }) {
   const U = {
-    uRes: { value: new THREE.Vector2(1, 1) },
+    uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 },
     uTan: { value: TAN }, uAspect: { value: 1 }, uShift: { value: -0.24 }, uCamH: { value: CAM_H },
     uGlobe: { value: new THREE.Vector3(0, 0, 14) }, uGlobeR: { value: 3 },
     uGlobeS: { value: new THREE.Vector2(0.3, 0.1) }, uGlobeSR: { value: 0.56 },
     uMirS: { value: new THREE.Vector2(0.3, -1.1) },
-    uTokyo: { value: new THREE.Vector3() }, uTokyoS: { value: new THREE.Vector2() },
-    uTokyoQ: { value: new THREE.Vector2(-0.42, 0.46) }, uMirTokyoX: { value: 0 },
-    uTime: { value: 0 }, uGround: { value: 1 }, uHaze: { value: 1 }, uDropK: { value: 1 },
-    uSpeed: { value: 1.25 }, uShutter: { value: still ? 1 / 250 : 1 / 50 }, uWind: { value: 0.2 },
-    uCam: { value: new THREE.Vector3(0, 0, 1) }, uCamV: { value: new THREE.Vector2(0, 0) },
-    uZN: { value: 4.5 }, uFocal: { value: FOCAL }, uAperture: { value: 0.1 },
+    uTokyoQ: { value: new THREE.Vector2(-0.42, 0.46) },
+    uTime: { value: 0 }, uGround: { value: 1 }, uHaze: { value: 1 },
+    uCam: { value: new THREE.Vector3(0, 0, 1) }, uCamV: { value: 0 },
     uReflK: { value: 1 },
     uStage: { value: 1 }, uAway: { value: 0 },           // step L2: the stage's strength (the disc and everything of it)
-    uMaxW: { value: 1e4 },          // widest streak, device px (heavy rain: soft, wide near drops)
     uSolid: { value: 1 },           // the ring's opaque disc: 1 = pure ring (arrival), 0 = the hologram Earth inside
-    uGrid: { value: 1 }, uPool: { value: 1 }, uTokyoK: { value: 1 },
+    uTokyoK: { value: 1 },
     uPoolC: { value: new THREE.Vector2(0, 14) }, uBeam: { value: beam ? 1 : 0 }, uBeamK: { value: 1 },
     uRim: { value: 0 },             // the study's ring (hot core + falloff + halo) round the disc, strength
     uSunQ: { value: new THREE.Vector3(1, 0, 0) },   // F1a: the sun's direction on screen (x, y, unit) and how much of it lies across the view (z)
     uRimMode: { value: new THREE.Vector3(1, 1, 0) },   // x: the inner limb light, y: the amber Tokyo point, z: ring pushed out (device px)
-    uEdge: { value: 1 },            // the floor's mirrored halo falls off past the ring's sides
     // T2 (trial): the middle sections' light; uLit 0 = none chosen, today's scene exactly
     uLit: { value: 0 }, uBandW: { value: 0.05 }, uSkyC: { value: new THREE.Vector3() }, uBandC: { value: new THREE.Vector3() },
-    uLightK: { value: new THREE.Vector4(0, 0, 0, 0) },
-    uRingRain: { value: 1 },        // T7 points2: the streaks' share inside the ring (the Tokyo level's weather owns it; setRingRain)
+    uLightK: { value: new THREE.Vector2(0, 0) },
+    uRainK: { value: 1 },           // setRain
+    uWindow: { value: 0 },          // setWindow
+    uStand: { value: new THREE.Vector4(0, 0, 10, 3) },    // where the ring stands for the water: its middle and its radius (m; place)
+    uMir: { value: null }, uMirK: { value: 0 }, uMirPx: { value: 1 },   // setMirror
+    uPulse: { value: new THREE.Vector4(0, 0, 0.5, 0) },   // the ring of light: its radius (m), its strength, its width (m)
+    uTouch: { value: new THREE.Vector4(0, 0, 0, 0) },     // a press on the water: where (m), its ripple's radius (m) and strength
   };
   const meshes = [];
   const add = (geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; meshes.push(m); return m; };
 
-  // ---------------------------------------------------------------- backdrop: sky, wet ground, beam, ring
+  // ---------------------------------------------------------------- backdrop: sky, water, beam, ring
   const backdropMat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: /* glsl */`
@@ -142,19 +151,19 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
       void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: COMMON + FRAG_OUT + /* glsl */`
       in vec2 vNdc;
-      // the globe's light blurred by a rough mirror: w = rim width in disc radii
-      vec3 globeRefl(vec2 q, float w) {
-        float r = length(q);
-        float d = r - 1.0;
-        float rim = exp(-d * d / (w * w));
-        vec3 c = mix(CYAN, HOT, 0.35 * rim) * rim * 1.25;
-        float o = max(d, 0.0);
-        float side = mix(1.0, exp(-max(abs(q.x) - 1.15, 0.0) * 3.0), uEdge);
-        c += CYAN * (0.06 * exp(-o * 5.0) + 0.015 * exp(-o * 1.4)) * uHaze * side;
-        vec2 tq = vec2(uTokyoQ.x, -uTokyoQ.y);
-        float dt = length((q - tq) * vec2(1.0, 0.9));
-        c += AMBER * (exp(-dt * dt / (w * w * 0.35)) * 1.5 + exp(-dt * 7.0) * 0.18) * uTokyoK;
-        return c;
+      uniform sampler2D uMir; uniform float uMirK, uMirPx, uWindow; uniform vec4 uPulse, uTouch;
+      const float RING_HAZE = ${num(LOOK.ring.haze)}, GRID = ${num(LOOK.room.grid)};
+      // the haze round the ring, o ring radii off it: in the air, and in the water
+      float halo(float o) { return (0.080 * exp(-o * 8.0) + 0.012 * exp(-o * 2.0) + 0.0017 * exp(-o * 0.8)) * RING_HAZE * uHaze; }
+      // the faint light that stands over the horizon: h over it, x across from the ring's middle (half heights)
+      vec3 lowSky(float x, float h) { return ${vec3(LOOK.room.lowSky)} * (0.10 * exp(-h / 0.045) + 0.12 * exp(-h / 0.26) + 0.035 * exp(-h / 0.9)) * (0.35 + 0.65 * exp(-x * x / 1.6)); }
+      // a swell a hand could hardly feel: the slope of the surface, five long waves from three sides, whole cycles in LOOP_S (C6); each goes where a pixel covers it
+      vec2 swell(vec2 p, vec2 fw) {
+        vec2 s = vec2(0.0); float f = max(fw.x, fw.y);
+        p += 0.35 * vec2(sin(p.y * 0.7), sin(p.x * 0.6 + 1.0));
+        #define WAVE(dx, dy, k, a, r) { vec2 d = vec2(dx, dy); s += d * (a) * cos(dot(p, d) * (k) + 6.2831853 * fract(uTime * loopRate(r))) * exp(-f * (k) * 0.9); }
+        WAVE(0.95, 0.31, 1.3, 0.0009, 0.060) WAVE(-0.50, 0.87, 2.1, 0.0011, 0.085) WAVE(0.20, 0.98, 3.4, 0.0012, 0.120) WAVE(-0.88, 0.47, 5.2, 0.0011, 0.160) WAVE(0.60, -0.80, 8.6, 0.0009, 0.230)
+        return s * ${num(LOOK.room.swell)};
       }
       // procedural ripple normals (xz), two layers of cells, one impact per cell per ~1.1 s
       vec2 rippleField(vec2 p, float t) {
@@ -180,7 +189,8 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         vec2 q = vec2((vNdc.x - uGlobeS.x) * uAspect, vNdc.y - uGlobeS.y) / uGlobeSR;
         float pxR = uGlobeSR * uRes.y * 0.5, r = length(q), wide = uGlowPx * uGlowPx;
         vec2 u = q / max(r, 1e-4);
-        vec3 g = ringCore((r - 1.0) * pxR - uRimMode.z, wide) * ringSide(u) * uRim * ringSun(u);
+        float dpx = (r - 1.0) * pxR - uRimMode.z;   // its line drawn wide px^2 wider with the same light, so a coarser target cannot alias it
+        vec3 g = mix(ringTint(u), vec3(1.0), 0.22) * exp(-dpx * dpx / (1.4 + wide)) * sqrt(1.4 / (1.4 + wide)) * 1.6 * RING_HAZE * uRim;
         float dt = length(q - uTokyoQ) * pxR;
         g += AMBERHOT * exp(-dt * dt / (2.6 + wide)) * 4.0 * (2.6 / (2.6 + wide)) * uTokyoK * uRimMode.y;
         fragColor = vec4(g * uGlowGain, 1.0);
@@ -190,7 +200,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         vec2 n = vNdc;
         float dyH = n.y - uShift;
         float gx = abs((n.x - uGlobeS.x) * uAspect);
-        vec3 hCol = mix(vec3(0.16, 0.36, 0.5), CYAN, 0.45);
+        vec3 hCol = ${vec3(LOOK.room.haze)};
         float under = 0.3 + 1.3 * exp(-gx * 1.5 / max(uGlobeSR, 0.2));
         under = mix(under, 0.85, uAway);            // TRIAL: away, the glow runs the whole horizon, not under the globe
         float awayK = 1.0 + AWAY_GLOW * uAway;
@@ -199,90 +209,69 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
           // night sky: void (the base below), lifted a touch toward the horizon (city haze)
           col = hCol * 0.0007 * exp(-max(dyH, 0.0) * 2.5) * uHaze * awayK;
           col += hCol * (exp(-abs(dyH) * 26.0) * 0.005 + exp(-abs(dyH) * 120.0) * 0.012) * under * uHaze * uGround * awayK;
+          col += lowSky((n.x - uGlobeS.x) * uAspect, max(dyH, 0.0)) * uGround;
           if (uLit * uAway > 0.0) col += duskSky(dyH, n.x * uAspect) * uAway * uLit;   // T2: the dusk over the horizon
         } else {
-          // ---- wet ground
+          // ---- the water: one thin sheet, still and black, over a dark floor
           float z = uCamH / (-dyH * uTan);
           vec3 G = vec3(n.x * z * uTan * uAspect, -uCamH, z);
           G.x += uCam.x * (1.0 - z / max(uGlobe.z, 0.1));   // the lean: the camera swings round the globe
-          vec2 gp = G.xz;
-          vec2 fw = fwidth(gp);
-          // the ground itself: travelled over (y), and seen from lower down (a scale about the globe's foot)
+          vec2 gp = G.xz, fw = fwidth(gp);
+          // the ground itself: travelled over (y), and seen from lower down (a scale about the ring's foot)
           vec2 gq = (gp - uPoolC) * uCam.z + uPoolC + vec2(0.0, uCam.y);
-          float detail = clamp(1.4 - max(fw.x, fw.y) * 9.0, 0.0, 1.0);   // drop detail where a pixel covers too much ground
-          // F2: puddles fewer and larger, with clear edges (anti-aliased over about a pixel at any distance)
-          float pn = vnoise(gq * vec2(0.25, 0.15) + 3.1) * 0.62 + vnoise(gq * vec2(0.8, 0.4) + 7.7) * 0.38;
-          float pfw = max(fwidth(pn), 0.003);
-          float pud = smoothstep(0.575 - pfw, 0.575 + pfw, pn);
-          float rimL = max(1.0 - abs(pn - 0.575) / (pfw * 1.6), 0.0) * detail;   // the thin bright line at a puddle's edge
-          vec2 rn = rippleField(gq, uTime) * (0.6 + 0.4 * uDropK) * detail;
-          float mr = (vnoise(gq * 26.0) - 0.5) * detail + (vnoise(gq * 7.0) - 0.5) * 0.6;
-          float wob = vnoise(vec2(gq.y * 2.2, gq.x * 0.6)) - 0.5;
-          // mirrored light: a sharp mirror in the puddles, long vertical streaks on the damp ground between
-          float stretch = mix(8.0, 1.25, pud);
-          vec2 q = vec2((n.x - uMirS.x) * uAspect, -(n.y - uMirS.y)) / uGlobeSR;
-          q.x += (wob * 0.11 + mr * 0.05) * (1.0 - 0.75 * pud) + rn.x * mix(0.25, 0.5, pud);
-          q.y = q.y / stretch + rn.y * mix(0.05, 0.12, pud);
-          float w = mix(0.17, 0.045, pud);
-          vec3 refl = globeRefl(q, w);
-          float strands = mix(0.25 + 1.35 * vnoise(vec2(G.x * 6.5 + wob * 2.0, log(z) * 2.6)), 1.0, pud);
-          strands *= 0.75 + 0.5 * vnoise(vec2(G.x * 1.3, log(z) * 9.0));   // horizontal breaks
-          float cosT = uCamH / length(G);
-          float F = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
-          float refK = (0.18 + 1.05 * F) * mix(0.5, 1.15, pud) * strands * uReflK;
-          // the tarmac itself: near black, micro texture, a pool of diffuse light under the disc
-          vec3 alb = vec3(0.0011, 0.0013, 0.0017) * (1.0 + mr * 0.8) * (1.0 - 0.5 * pud);
-          vec3 toL = uGlobe - G; float dl2 = dot(toL, toL);
-          vec3 pool = CYAN * 0.075 * (uGlobeR * uGlobeR / dl2) * max(toL.y / sqrt(dl2), 0.0) * (1.0 - 0.6 * pud) * (1.0 - 0.8 * uPool) * uStage;
-          // glints: grains of wet aggregate catching the smear
-          vec2 gc = floor(gq * 55.0);
-          float glint = step(0.994, hash12(gc)) * detail * (0.5 + 0.5 * sin(6.2831853 * fract(uTime * loopRate(7.0 / 6.2831853)) + hash12(gc + 3.0) * 40.0));   // C6
-          vec3 wide = globeRefl(vec2(q.x * 0.55, q.y), 0.6);
-          col = alb + pool + refl * refK * (1.0 + 0.8 * rimL) + wide * glint * 0.8 * (1.0 - pud) * uStage;
-          // ripple crests in puddles pick up the light column
-          col += mix(CYAN, HOT, 0.3) * length(rn) * pud * 0.06 * under * uStage;
-          // the wet sheen: the whole surface mirrors the lit haze over the horizon
-          col += hCol * 0.0025 * F * under * mix(0.45, 1.0, pud) * strands * uHaze * (1.0 - 0.5 * uPool) * awayK;
-          col += hCol * glint * 0.03 * uAway * (1.0 - pud);   // TRIAL: the damp ground still glints
-          // the projector pool: a hot elliptical pool of light on the wet ground right under the globe
-          if (uPool > 0.5) {
-            vec2 pd = (gp - uPoolC) / uGlobeR + rn * 0.05 + vec2(mr, wob) * 0.04;
-            float d2 = dot(pd, pd);
-            float poolK = (1.0 - 0.35 * pud) * (0.75 + 0.5 * strands);
-            col += (CYAN * (1.25 * exp(-d2 / 0.035) + 0.30 * exp(-d2 / 0.28) + 0.05 * exp(-d2 / mix(1.6, 0.6, uEdge))) + HOT * 0.55 * exp(-d2 / 0.008)) * poolK * uStage;
+          float detail = clamp(1.4 - max(fw.x, fw.y) * 9.0, 0.0, 1.0);   // drop detail where a pixel covers too much water
+          // the slope of its surface: the swell, the rain's rings, the ring of light as it passes, a press
+          vec2 rd = gp - uPoolC, td = gp - uTouch.xy; float rr = length(rd), tr = length(td);
+          float px0 = (rr - uPulse.x) / max(uPulse.z, 1e-3), pk = exp(-px0 * px0) * uPulse.y;
+          float tx = (tr - uTouch.z) / (0.07 + 0.05 * uTouch.z), tk = exp(-tx * tx) * uTouch.w;
+          float wet = uRainK > 0.001 ? uRainK * landing(gp) : 0.0;   // the rain, where it lands
+          vec2 rain = wet > 0.001 ? rippleField(gq, uTime) * wet * detail * 0.085 : vec2(0.0);
+          vec2 sl = swell(gq, fw) + rain + rd / max(rr, 0.1) * pk * px0 * 0.020 + td / max(tr, 0.05) * tk * tx * 0.030;
+          // the eye's ray off it, and how much light a flat sheet of water gives back at that angle
+          vec3 D = normalize(vec3(n.x * uTan * uAspect - uCam.x / max(uGlobe.z, 0.1), dyH * uTan, 1.0)), N = normalize(vec3(-sl.x, 1.0, -sl.y)), R = reflect(D, N);
+          R.y = abs(R.y);
+          float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-D, N), 0.0, 1.0), 5.0);
+          // the sky it meets: the haze, as far over the horizon as this point lies under it
+          vec2 nd = vec2(R.x / (R.z * uTan * uAspect), R.y / (R.z * uTan) + uShift);
+          float h = nd.y - uShift, gm = abs((nd.x - uGlobeS.x) * uAspect);
+          float um = mix(0.3 + 1.3 * exp(-gm * 1.5 / max(uGlobeSR, 0.2)), 0.85, uAway);
+          vec3 sky = hCol * (0.0007 * exp(-h * 2.5) + (exp(-h * 26.0) * 0.005 + exp(-h * 120.0) * 0.012) * um) * uHaze * awayK + lowSky((nd.x - uGlobeS.x) * uAspect, max(h, 0.0) * 0.9);
+          if (uLit * uAway > 0.0) {   // the sections' dusk lies long on the water, in slow bands, over a darker line of far water: words lie there
+            float far = smoothstep(2.0, 16.0, z), bands = 0.45 + 1.10 * smoothstep(0.30, 0.78, vnoise(vec2(G.x * 0.30 + 0.15 * z, z * 0.62)));
+            sky += duskSky(h * mix(0.42, 0.62, far), nd.x * uAspect) * uAway * uLit * mix(1.0, bands, 0.55 * exp(-z / 40.0)) * mix(1.75, 1.0, far) * (1.0 - 0.48 * exp(dyH * 22.0));
           }
-          // the live site's neon floor grid, painted on the wet ground and broken by the ripples
-          if (uGrid > 0.5) {
-            vec2 gg = vec2(gq.x, gq.y) / 0.52 + rn * 0.22 + vec2(mr, 0.0) * 0.03;
-            vec2 fwg = fwidth(gg);
-            vec2 dl = abs(fract(gg - 0.5) - 0.5) / max(fwg, 1e-4);
+          // the ring stands on the water (uStand: its middle and its radius, m): the ray goes on to the ring's own plane and meets it there, upside down.
+          // t: how far the light has come, in ring radii; what is far is soft, and the rain's rings blur it all
+          float ahead = uStand.z - G.z, t = max(ahead, 0.0) / max(R.z, 1e-3) / uStand.w;
+          vec2 mq = ((G.xy + R.xy * t * uStand.w) - uStand.xy) / uStand.w;
+          float mr = length(mq), md = mr - 1.0, near = smoothstep(0.0, 0.12, ahead), front = smoothstep(0.0, 3.4, ahead), inside = near * (1.0 - smoothstep(0.985, 1.0, mr));
+          vec2 qi = vec2((nd.x - uGlobeS.x) * uAspect, nd.y - uGlobeS.y) / uGlobeSR, mu = mq / max(mr, 1e-4);
+          float ri = length(qi), soft = 0.0016 + 0.0062 * t + 0.05 * wet;
+          // its halo: before the ring as it stands there; behind it, in the far water, without an edge
+          vec3 air = CYAN * (halo(ri > 1.0 ? ri - 1.0 : (1.0 - ri) * 0.9) * (1.0 - front) * (1.0 - inside) * mix(0.26, 1.15, smoothstep(0.0, 0.15, -dyH)) + halo(max(md, 0.0)) * step(1.0, mr) * 1.15 * front) * uRim * uStage;
+          vec3 line = ringTint(mu) * (exp(-md * md / (soft * soft)) * 3.0 * pow(0.0016 / soft, 0.78) + exp(-abs(md) / (0.009 + 0.8 * soft)) * 0.58) * uRim * near;
+          vec3 pic = vec3(0.0);   // what is in it (mirror.mjs): five looks at the small picture, a little up and down, as water draws things long
+          if (uMirK > 0.0 && ahead > 0.0) {
+            float lod = log2(1.0 + uMirPx * (0.0004 + 0.0026 * t + 0.03 * wet)), sp = 0.002 + 0.013 * t + 0.08 * wet, ws = 0.0;
+            for (int i = -2; i <= 2; i++) {
+              vec2 p = mq + vec2(0.0, float(i) * 0.5 * sp); float w = 1.0 - 0.28 * abs(float(i));
+              pic += pow(textureLod(uMir, p / ${(2 * MPAD).toFixed(2)} + 0.5, lod).rgb, vec3(2.2)) * (1.0 - smoothstep(0.990, 1.0, length(p))) * w; ws += w;
+            }
+            pic *= uMirK / ws * near;
+          }
+          // under the water: the floor, nearly black, lit by the ring's foot; and the live site's grid on it, where the look has one
+          float d2 = dot(rd, rd) / (uGlobeR * uGlobeR);
+          vec3 floorC = ${vec3(LOOK.room.water)} + CYAN * (0.120 * exp(-d2 / 0.05) + 0.052 * exp(-d2 / 0.50) + 0.0085 * exp(-d2 / 3.0)) * ${num(LOOK.room.footLight)} * uStage;
+          if (GRID > 0.0) {
+            vec2 gg = (gq + sl * 1.6) / 0.52, fwg = fwidth(gg), dl = abs(fract(gg - 0.5) - 0.5) / max(fwg, 1e-4);
             float ln = max((1.0 - smoothstep(0.4, 1.2, dl.x)) * smoothstep(0.012, 0.05, 1.0 / max(fwg.x, 1e-4) * 0.004),
                            (1.0 - smoothstep(0.4, 1.2, dl.y)) * smoothstep(2.5, 9.0, 1.0 / max(fwg.y, 1e-4)));
-            float gk = ln * exp(-z / 22.0) * (1.0 - 0.45 * pud) * (0.8 + 0.4 * strands);
-            col += mix(CYAN, HOT, 0.15) * gk * 0.020;
+            float lamp = (0.95 * exp(-d2 / 0.9) + 0.30 * exp(-d2 / 3.2)) * uStage + 0.10 * uAway;   // gone before it reaches the words
+            floorC += ${vec3(LOOK.room.gridColor)} * ln * (lamp * 0.040 + pk * uStage * 0.13) * GRID;
           }
-          // distance fog + horizon glow; the far floor returns to the black floor
-          float fogK = 1.0 - exp(-z / 24.0);
-          vec3 fogC = hCol * 0.0035 * under * uHaze * awayK;
-          col = mix(col, fogC, fogK * 0.9);
-          col += hCol * (exp(-abs(dyH) * 26.0) * 0.005 + exp(-abs(dyH) * 120.0) * 0.012) * under * uHaze * awayK;
-          // T2: the wet floor mirrors the dusk. A point hm below the horizon shows the sky hm above it; the damp ground
-          // smears that into long vertical streaks (sharper in the puddles), the ripples bend it and the water's own
-          // swell breaks it into dashes. Drawn after the fog: the far water is where the afterglow lies brightest.
-          if (uLit * uAway > 0.0) {
-            float hm = -dyH;
-            float sB = mix(6.0, 1.5, pud);
-            float hq = max(hm + rn.y * mix(0.03, 0.08, pud) + (wob * 0.025 + mr * 0.012) * (1.0 - pud), 0.0) / sB;
-            float xq = n.x * uAspect + rn.x * 0.35 + wob * 0.18;
-            float brk = smoothstep(0.35, 0.75, vnoise(vec2(G.x * 2.2 + wob * 1.5, z * 1.6)));
-            float ln0 = vnoise(vec2(G.x * 4.5 + wob * 2.0, log(z) * 2.2));
-            float lane = mix(0.15 + 1.4 * ln0 * ln0, 1.0, 0.6 * pud);
-            float rk = (0.06 + 0.95 * F) * mix(0.55, 1.25, pud) * mix(0.2, 1.0, brk) * lane;
-            rk *= mix(0.5, 1.0, smoothstep(2.0, 10.0, z));   // the near water stays dark (bay-3), its puddles only tinted
-            rk *= 1.0 - 0.45 * exp(-hm * 30.0);               // a darker line of far water under the horizon, as in the photographs
-            col += duskSky(hq, xq) * rk * uLightK.z * uAway * uLit;
-            col += uBandC * uLightK.y * length(rn) * pud * 0.3 * uLightK.z * uAway * uLit;   // ripple crests pick up the band
-          }
+          col = floorC * (1.0 - F) + (sky * (1.0 - inside * uStage) + (air + line + pic) * uReflK) * F;
+          col += mix(CYAN, HOT, 0.35) * (pk * (0.030 + 0.085 * F) + tk * (0.020 + 0.060 * F)) * uStage;
+          if (wet > 0.001) col += mix(CYAN, HOT, 0.3) * length(rain) * wet * 0.25 * under * uStage * (0.3 + F);   // the rings' crests catch the light
         }
         // the beam body, seen from the front: evaluated on the vertical plane through the globe's centre,
         // thickest on its axis, with a faint low-frequency mist drifting upward
@@ -303,20 +292,17 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         float pxR = uGlobeSR * uRes.y * 0.5;           // pixels per disc radius
         float r = length(q);
         float cover = 1.0 - smoothstep(-0.8, 0.8, (r - 1.0) * pxR);
-        col *= 1.0 - cover * uSolid;
-        // the ring round the disc: a hot core, a falloff and a wide halo. uRimMode.x adds the study's inner limb
-        // light (the pure ring), uRimMode.y its amber Tokyo point; uRimMode.z pushes the ring just off the limb with
-        // a steeper inside edge once the Earth is inside, so it never lands on the amber limb dots (cyan over
-        // amber would add up to white)
-        float dpx = (r - 1.0) * pxR - uRimMode.z;
-        float side = ringSide(q / max(r, 1e-4));
-        vec3 rc = ringCore(dpx, 0.0);
-        rc += CYAN * (dpx > 0.0 ? exp(-dpx / 5.0) : exp(dpx / mix(0.9, 2.2, uRimMode.x))) * 0.9;
-        float out1 = max(r - 1.0, 0.0);
-        rc += CYAN * (0.10 * exp(-out1 * 8.0) + 0.016 * exp(-out1 * 2.2) + 0.002 * exp(-out1 * 0.8)) * uHaze * step(1.0, r);
-        rc += CYAN * 0.10 * pow(clamp(r, 0.0, 1.0), 14.0) * cover * uRimMode.x;
-        float sunLift = ringSun(q / max(r, 1e-4));
-        col += rc * side * uRim * sunLift;
+        col *= 1.0 - cover * max(uSolid, uWindow);
+        // THE RING round the disc (LOOK.ring): a thin exact line with a short fall, the haze, and a little outside them a second, finer edge, as a made
+        // thing has, which only catches the light at the upper left and the lower right. uRimMode.x adds the study's inner limb light (the pure ring),
+        // uRimMode.y its amber Tokyo point; uRimMode.z pushes the ring just off the limb once the Earth is inside, so it never lands on the amber limb
+        // dots (cyan over amber would add up to white)
+        float d = ((r - 1.0) * pxR - uRimMode.z) / uDpr; vec2 u = q / max(r, 1e-4); vec3 tint = ringTint(u);
+        vec3 rc = mix(tint, vec3(0.80, 0.97, 1.0), 0.50) * fine(d, ${num(LOOK.ring.line)}) * 2.6 + tint * ((d > 0.0 ? exp(-d / 1.8) : exp(d)) * 0.30 + halo(max(r - 1.0, 0.0)) * step(1.0, r));
+        rc += tint * 0.10 * RING_HAZE * pow(clamp(r, 0.0, 1.0), 14.0) * cover * uRimMode.x;
+        float glint = pow(max(dot(u, normalize(vec2(-0.52, 0.85))), 0.0), 4.0) + 0.42 * pow(max(dot(u, normalize(vec2(0.58, -0.81))), 0.0), 8.0);
+        rc += vec3(0.62, 0.90, 1.0) * (0.12 + glint) * fine(d - ${num(LOOK.ring.edge)}, 0.60) * ${num(LOOK.ring.edgeLight)};
+        col += rc * uRim;
         float dt = length(q - uTokyoQ) * pxR;
         col += (AMBERHOT * exp(-dt * dt / 2.6) * 4.0 + AMBER * (exp(-dt / 6.0) * 0.45 + exp(-dt / 30.0) * 0.035 * uHaze)) * uTokyoK * uRimMode.y;
         // the study screen-blended this layer over a canvas holding the void (or, inside the pure ring, the
@@ -355,42 +341,39 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
   const rippleSeeds = seeds(nRipples, 0x51);
   const RIPPLE_CHUNK = /* glsl */`
     in vec4 aSeed;
-    uniform float uZN;
-    // one impact per instance per cycle; position re-rolled each cycle from (seed, cycle index)
+    // one impact per instance per cycle, round the ring's foot, fewer farther off; its place re-rolled each cycle from (seed, cycle index)
     void impact(out vec2 c, out float a, out float per, out vec4 h) {
       float rate = loopRate(1.0 / (0.9 * (0.8 + 0.4 * aSeed.w)));   // C6: whole cycles in LOOP_S, the cycle's index modulo them
       per = 1.0 / rate;
       float tc = uTime * rate + aSeed.z;
       float k = mod(floor(tc), loopCount(rate)); a = fract(tc);
       h = hash42(vec2(aSeed.x * 137.0 + k * 1.37, aSeed.y * 91.0 - k * 0.71));
-      float z = uZN * pow(40.0 / uZN, pow(h.x, 1.25));
-      c = vec2((h.y * 2.0 - 1.0) * z * uTan * uAspect * 1.04, z);
-      c.y = max(c.y - uCamV.x * a * per, 0.3);   // a ring on the water goes by with the ground for as long as it lives
+      float way = h.y * 6.2831853;
+      c = uStand.xz + 1.75 * uStand.w * pow(h.x, 0.62) * vec2(cos(way), sin(way));
+      c.y = max(c.y - uCamV * a * per, 0.3);   // a ring on the water goes by with the ground for as long as it lives
     }
-    // how much of the light an impact at c catches: the mirrored column, the pool, Tokyo's strand
+    // how much of the ring's light an impact at c catches: the mirrored column and the pool; none is seen through the ring
     vec3 impactLight(vec2 c, out float vis) {
       vec3 P = vec3(c.x, -uCamH, c.y);
       vec2 sn = proj(P);
       float col = exp(-max(abs((sn.x - uMirS.x) * uAspect) / uGlobeSR - 0.8, 0.0) * 4.5);
       float dd = length(P - uGlobe) / uGlobeR;
       float pool = 1.0 / (1.0 + dd * dd * 1.5);
-      float amb = exp(-abs((sn.x - uMirTokyoX) * uAspect) / uGlobeSR * 7.0) * uTokyoK;
-      float fog = exp(-c.y / 26.0);
-      vis = uGround * (c.y > uGlobe.z ? mix(0.5 * (1.0 - uSolid), 1.0, smoothstep(0.98, 1.05, discDist(sn))) : 1.0);
-      return (mix(CYAN, HOT, 0.25) * (0.02 + (0.8 * col * uHaze + 0.25 * pool) * uStage) + AMBER * amb * 0.7
-        + uBandC * uLightK.w * 0.8 * uAway * uLit) * fog * vis;   // T2: away, a ring on the water catches the dusk
+      vis = uGround * falling(aSeed.x) * (c.y > uGlobe.z ? smoothstep(0.98, 1.05, discDist(sn)) : 1.0);
+      return mix(CYAN, HOT, 0.25) * (0.02 + (0.8 * col * uHaze + 0.25 * pool) * uStage) * exp(-c.y / 26.0) * vis;
     }
   `;
   const rippleGeo = quadGeometry(-1, 1);
   rippleGeo.setAttribute('aSeed', rippleSeeds);
   rippleGeo.instanceCount = nRipples;
-  add(rippleGeo, new THREE.ShaderMaterial({
+  const falls = [];   // what is there only while it rains
+  falls.push(add(rippleGeo, new THREE.ShaderMaterial({
     ...additive,
     vertexShader: COMMON + RIPPLE_CHUNK + /* glsl */`
       out vec2 vL; out float vRc; out float vW; out vec3 vCol; out vec2 vLd;
       void main() {
         vec2 c; float a, per; vec4 h; impact(c, a, per, h);
-        float Rm = mix(0.09, 0.24, h.z) * uDropK;
+        float Rm = mix(0.09, 0.24, h.z);
         vec3 wp = vec3(c.x + position.x * Rm, -uCamH, c.y + position.y * Rm);
         vec2 nd = proj(wp);
         gl_Position = vec4(nd * wp.z, 0.0, wp.z);   // w = depth: perspective-correct varyings, true ellipses
@@ -398,7 +381,7 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         vRc = Rm * (1.0 - pow(1.0 - a, 2.4));
         vW = 0.005 + 0.016 * a;
         float vis; vec3 L = impactLight(c, vis);
-        vCol = L * pow(1.0 - a, 1.5) * smoothstep(0.0, 0.05, a) * 0.45;   // F2: quieter (was 0.8); the rings read by bending the reflection
+        vCol = L * pow(1.0 - a, 1.5) * smoothstep(0.0, 0.05, a) * 0.34;   // F2: quieter (was 0.8; 0.45 until the finer rain of December 2026); the rings read by bending the reflection
         vLd = normalize(uGlobe.xz - c);
       }`,
     fragmentShader: COMMON + FRAG_OUT + /* glsl */`
@@ -413,12 +396,12 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         float lit = 0.25 + 1.5 * pow(max(facing, 0.0), 2.0) + 0.35 * pow(max(-facing, 0.0), 3.0);
         fragColor = vec4(encode(vCol * ring * lit), 1.0);
       }`,
-  }), 11);
+  }), 11));
 
   const splashGeo = quadGeometry(-1, 1);
   splashGeo.setAttribute('aSeed', rippleSeeds);
   splashGeo.instanceCount = nRipples;
-  add(splashGeo, new THREE.ShaderMaterial({
+  falls.push(add(splashGeo, new THREE.ShaderMaterial({
     ...additive,
     vertexShader: COMMON + RIPPLE_CHUNK + /* glsl */`
       out vec2 vL; out vec3 vCol;
@@ -426,157 +409,63 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
         vec2 c; float a, per; vec4 h; impact(c, a, per, h);
         float tt = a * per;
         vL = position.xy; vCol = vec3(0.0);
-        if (tt > 0.12 || c.y > 9.0 || uGround < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        if (tt > 0.12 || c.y > uStand.z || uGround < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float s = tt / 0.12;
-        vec3 wp = vec3(c.x + (h.w - 0.5) * 0.02 * s, -uCamH + 0.055 * sin(3.14159 * s) * (0.5 + h.z) * uDropK, c.y);
+        vec3 wp = vec3(c.x + (h.w - 0.5) * 0.02 * s, -uCamH + 0.055 * sin(3.14159 * s) * (0.5 + h.z), c.y);
         vec2 px = (proj(wp) * 0.5 + 0.5) * uRes;
         float size = (1.0 + 4.0 / c.y) * uRes.y / 900.0;
         px += position.xy * vec2(size, size * 1.8) * 1.6;
         gl_Position = vec4(px / uRes * 2.0 - 1.0, 0.0, 1.0);
         float vis; vec3 L = impactLight(c, vis);
-        vCol = (L * 2.2 + HOT * 0.06 * vis) * (1.0 - s * s);
+        vCol = (L * 2.2 + HOT * 0.06 * vis) * (1.0 - s * s) * 0.35;
       }`,
     fragmentShader: COMMON + FRAG_OUT + /* glsl */`
       in vec2 vL; in vec3 vCol;
       void main() { fragColor = vec4(encode(vCol * exp(-dot(vL, vL) * 2.6)), 1.0); }`,
-  }), 12);
-
-  // ---------------------------------------------------------------- streaks
-  const streakGeo = quadGeometry(0, 1);
-  streakGeo.setAttribute('aSeed', seeds(nStreaks, 0x7a));
-  streakGeo.instanceCount = nStreaks;
-  add(streakGeo, new THREE.ShaderMaterial({
-    ...additive,
-    vertexShader: COMMON + /* glsl */`
-      in vec4 aSeed;   // x lateral, y depth, z phase, w drop size
-      uniform float uSpeed, uShutter, uWind, uFocal, uAperture, uMaxW;
-      out vec2 vLocal; out float vLen; out float vR; out float vSoft; out vec3 vCol;
-      void main() {
-        vec4 h2 = hash42(aSeed.xy * 311.0);
-        float z = sqrt(mix(${(Z0 * Z0).toFixed(1)}, ${(Z1 * Z1).toFixed(1)}, aSeed.y));   // pdf proportional to z
-        float dmm = mix(0.8, 4.0, aSeed.w * aSeed.w) * uDropK;                              // drop diameter, mm
-        float vt = (9.65 - 10.3 * exp(-0.6 * dmm)) * uSpeed;                                 // terminal velocity, m/s
-        float halfH = z * uTan;
-        float yTop = (1.0 - uShift) * halfH + 0.7;
-        float yScr = (-1.0 - uShift) * halfH - 0.4;
-        float yBot = mix(yScr, max(-uCamH, yScr), uGround);
-        float L = yTop - yBot;
-        float fallen = L * fract(aSeed.z + uTime * loopRate(vt / L));   // C6: whole falls in LOOP_S
-        float age = fallen / vt;
-        float shear = 1.0 + 5.0 / z;
-        float vx = uWind * 2.6 * shear * (0.85 + 0.3 * h2.x);
-        float W = z * uTan * uAspect * 1.12 + 0.6;
-        float x = mod(aSeed.x * 2.0 * W + vx * age, 2.0 * W) - W;
-        vec3 head = vec3(x, yTop - fallen, z);
-        vec3 tail = head - vec3(vx, -vt, -uCamV.y) * uShutter * 1.35;
-        vec2 nh = proj(head), nt = proj(tail);
-        vec2 ph = (nh * 0.5 + 0.5) * uRes, pt = (nt * 0.5 + 0.5) * uRes;
-        // depth of field: circle of confusion grows with |1/z - 1/f|; far side kept tighter
-        float ppm = uRes.y / (2.0 * halfH);
-        float dPx = dmm * 0.001 * ppm;
-        float coc = uAperture * abs(1.0 / z - 1.0 / uFocal) * uRes.y * (z > uFocal ? 0.2 : 1.0);
-        coc *= h2.z < 0.14 ? 1.0 : 0.22;   // F2: a few soft near drops stay; the rest are thin streaks
-        float w = min(min(sqrt(dPx * dPx + coc * coc), uRes.y * 0.05), uMaxW);
-        float energy = 1.0;
-        if (w < 1.0) { energy = w; w = 1.0; }                        // sub-pixel: keep 1 px, dim instead
-        energy *= pow(max(dPx, 1.0) / w, 0.85);                       // spread the same light over the blur
-        energy *= 1.0 + 1.6 * smoothstep(7.0, 2.0, z);                // near drops are bigger in the frame
-        // light caught from the globe: world falloff + forward scatter for drops in front of the rim
-        float dC = max(length(head - uGlobe) - uGlobeR, 0.0) / uGlobeR;
-        float sd = discDist(nh);
-        float front = step(z, uGlobe.z);
-        float catchC = 1.25 * exp(-dC * 2.6) + 0.045 / (1.0 + dC * dC * 4.0);   // rain far from the light is barely there (keeps the name clear)
-        catchC += front * (1.4 * exp(-abs(sd - 1.0) * 3.2) + 0.30 * exp(-max(sd - 1.0, 0.0) * 1.2));
-        catchC += front * (1.0 - uSolid) * (0.55 * (1.0 - smoothstep(0.8, 1.0, sd)) + 0.9 * exp(-abs(sd - 1.0) * 9.0));   // F2: backlit by the Earth and the ring
-        catchC *= (0.6 + 0.4 * uHaze) * uStage;   // L2: the disc's light on the rain goes with the disc
-        catchC += AWAY_RAIN * uAway;              // TRIAL: away, the rain catches the room's own light
-        float fyB; float inBeam = uBeam * uStage * coneK(head, fyB);
-        catchC += inBeam * (1.5 + 1.2 * (1.0 - clamp(fyB, 0.0, 1.0)));   // rain you only see where the projector shines
-        float dT = length(head - uTokyo) / uGlobeR;
-        float sdT = length(vec2((nh.x - uTokyoS.x) * uAspect, nh.y - uTokyoS.y)) / uGlobeSR;
-        float catchA = (1.1 * exp(-dT * 5.0) + front * 0.9 * exp(-sdT * 5.0)) * uTokyoK;
-        vec3 col = mix(CYAN, HOT, smoothstep(0.9, 2.6, catchC)) * catchC + AMBER * catchA + vec3(0.30, 0.42, 0.52) * 0.012;
-        col += uBandC * uLightK.w * uAway * uLit;   // T2: away, the rain catches the dusk
-        float occl = front > 0.5 ? 1.0 : mix(0.45 * (1.0 - uSolid), 1.0, smoothstep(0.97, 1.04, sd));   // the ring's body hides drops behind it; the hologram dims them
-        float far = mix(1.0, 0.35, smoothstep(14.0, 40.0, z));
-        vCol = col * occl * far * energy * (0.55 + 0.9 * h2.y) * 0.17;
-        vec2 seg = ph - pt; float len = length(seg);
-        vec2 dir = len > 1e-4 ? seg / len : vec2(0.0, 1.0);
-        vec2 perp = vec2(-dir.y, dir.x);
-        float r = 0.5 * w + 1.0;
-        float al = position.x;
-        vec2 p = mix(pt, ph, al) + dir * (al * 2.0 - 1.0) * r + perp * position.y * r;
-        vLocal = vec2(al * len + (al * 2.0 - 1.0) * r, position.y * r);
-        vLen = len; vR = 0.5 * w; vSoft = 0.35 + 0.42 * w;
-        gl_Position = vec4(p / uRes * 2.0 - 1.0, 0.0, 1.0);
-      }`,
-    fragmentShader: COMMON + FRAG_OUT + /* glsl */`
-      in vec2 vLocal; in float vLen; in float vR; in float vSoft; in vec3 vCol;
-      uniform float uRingRain;
-      void main() {
-        /* T7 points2: inside the ring the level's own weather decides (uRingRain: 1 the room's rain as ever, 0 none);
-           outside it, and at 1, the room's rain is unchanged */
-        float ringK = 1.0;
-        if (uRingRain < 0.999) ringK = mix(uRingRain, 1.0, smoothstep(0.985, 1.03, discDist(gl_FragCoord.xy / uRes * 2.0 - 1.0)));
-        if (ringK < 0.002) discard;
-        float a = clamp(vLocal.x, 0.0, vLen);
-        float d = length(vec2(vLocal.x - a, vLocal.y));
-        // F2: thin streaks taper from a bright head (the end nearest the drop) to a fading tail; the soft near drops stay round
-        float t = a / max(vLen, 1e-3);
-        float thin = 1.0 - smoothstep(2.0, 5.0, vR);
-        float rr = vR * mix(1.0, 0.45 + 0.55 * t, thin);
-        float cov = 1.0 - smoothstep(rr - vSoft, rr + 0.5, d);        // capsule: soft-edged bokeh when wide
-        float rimB = 1.0 + 0.25 * smoothstep(vR * 0.35, vR, d) * smoothstep(3.0, 8.0, vR);   // bokeh edge, lens-like
-        fragColor = vec4(encode(vCol * cov * rimB * mix(1.0, 0.12 + 1.5 * t * t, thin)) * ringK, 1.0);
-      }`,
-  }), 13);
+  }), 12));
 
   // ---------------------------------------------------------------- layout (the globe's disc and the horizon)
   const geo = { w: 1, h: 1, aspect: 1, shift: 0, sx: 0, sy: 0, sr: 0.5, R: 3, portrait: false };
-  /** w, h css px; dpr; disc { cx, cy, r } css px; horizon 0..1 from the top; reflK the reflection cap. */
-  function place({ w, h, dpr, disc, horizon, reflCap = 1 }) {
-    U.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr));
+  /** w, h css px; dpr; disc { cx, cy, r } css px; horizon 0..1 from the top; reflK the reflection cap; imageTop: how far down the page (css px)
+      the ring's image begins in the water where it does not begin at the ring's own foot (a phone; null: at its foot, as light does it). */
+  function place({ w, h, dpr, disc, horizon, reflCap = 1, imageTop = null }) {
+    U.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr)); U.uDpr.value = dpr;
     const aspect = w / h, portrait = h > w;
     U.uAspect.value = aspect;
     const shift = 1 - 2 * horizon;
     U.uShift.value = shift;
     const sx = 2 * disc.cx / w - 1, sy = 1 - 2 * disc.cy / h, sr = 2 * disc.r / h;
-    // the globe floats over its projector pool: the ground point under its centre sits 40% (30% portrait)
-    // down the ground band, and the globe never sinks into the floor
+    // the ring stands on the water, or, where it hangs over the horizon, above the point 40% (30% portrait) down the floor's band
     const yPool = shift + (-1 - shift) * (portrait ? 0.30 : 0.40);
     let zG = CAM_H / (TAN * Math.max(0.02, shift - yPool));
     const under = shift + sr - sy;
-    if (under > 0) zG = Math.min(zG, (CAM_H * 0.85) / (TAN * under));
+    if (under > 0) zG = Math.min(zG, (CAM_H * FOOT) / (TAN * under));
     const C = U.uGlobe.value.set(sx * zG * TAN * aspect, (sy - shift) * zG * TAN, zG);
     const R = sr * zG * TAN;
     U.uGlobeR.value = R;
     U.uGlobeS.value.set(sx, sy);
     U.uGlobeSR.value = sr;
     U.uPoolC.value.set(C.x, C.z);
+    if (imageTop == null) U.uStand.value.set(C.x, C.y, C.z, R);
+    else {   // the same ring, set so that its foot meets the water at imageTop (never in the page's last tenth)
+      const foot = 1 - 2 * Math.min(0.90, imageTop / h), z = (CAM_H * FOOT) / (TAN * Math.max(0.05, shift - foot));
+      U.uStand.value.set(sx * z * TAN * aspect, (foot + sr - shift) * z * TAN, z, sr * z * TAN);
+    }
     const mz = C.z, my = -2 * CAM_H - C.y;   // the globe mirrored in the floor
     U.uMirS.value.set(C.x / (mz * TAN * aspect), my / (mz * TAN) + shift);
     Object.assign(geo, { w, h, aspect, shift, sx, sy, sr, R, portrait });
-    U.uZN.value = CAM_H / (TAN * (1 + shift));
-    U.uAperture.value = portrait ? 0.075 : 0.1;
     base.refl = (portrait ? 0.6 : 1) * reflCap;
     base.beam = portrait ? 0.45 : 1;
     U.uReflK.value = base.refl * U.uStage.value;
     U.uBeamK.value = base.beam * U.uStage.value;   // phones: the beam passes behind the type, keep the column quiet there
-    placeTokyo();
-  }
-  function placeTokyo() {
-    const q = U.uTokyoQ.value, C = U.uGlobe.value, R = geo.R;
-    const T = U.uTokyo.value.set(C.x + R * q.x, C.y + R * q.y, C.z - R * Math.sqrt(Math.max(0, 1 - q.x * q.x - q.y * q.y)));
-    U.uTokyoS.value.set(T.x / (T.z * TAN * geo.aspect), T.y / (T.z * TAN) + geo.shift);
-    U.uMirTokyoX.value = geo.sx + q.x * geo.sr / geo.aspect;
   }
   /** Tokyo's place on the disc (disc radii, y up) and how much its light counts (0..1). */
-  function setTokyo(qx, qy, k) { U.uTokyoQ.value.set(qx, qy); U.uTokyoK.value = k; placeTokyo(); }
+  function setTokyo(qx, qy, k) { U.uTokyoQ.value.set(qx, qy); U.uTokyoK.value = k; }
   /** solid: the ring's dark body 0..1; rim: ring strength; outPx: the ring pushed off the limb (device px). */
   /** F1a: the sun in world space (y up, x right on screen): the ring lifts on its side. */
   function setSun(x, y) { const l = Math.hypot(x, y); U.uSunQ.value.set(l > 1e-6 ? x / l : 1, l > 1e-6 ? y / l : 0, Math.min(1, l)); }
   /** Step L2: the stage's strength, 0..1 (next.mjs): the disc's reflection on the floor, its pool, its beam and its light
-      on the rain and the ripples follow it. The ring, its body and Tokyo's point come in through setRing and setTokyo. */
+      on the rain's rings follow it. The ring, its body and Tokyo's point come in through setRing and setTokyo. */
   const base = { refl: 1, beam: 1 };
   function setStage(k) {
     if (U.uStage.value === k) return;
@@ -595,35 +484,64 @@ export function createWeather({ streaks: nStreaks, ripples: nRipples, beam, stil
     const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };   // sRGB hex to the linear working space
     U.uSkyC.value.set(...(L ? lin(L.sky) : [0, 0, 0]));
     U.uBandC.value.set(...(L ? lin(L.band) : [0, 0, 0]));
-    U.uLightK.value.set(L?.skyK ?? 0, L?.bandK ?? 0, L?.floorK ?? 0, L?.rainK ?? 0);
+    U.uLightK.value.set(L?.skyK ?? 0, L?.bandK ?? 0);
     U.uBandW.value = L?.bandW ?? 0.05;
   }
   function lightDebug() {
     const L = lightKey ? LIGHTS[lightKey] : null;
     return { variant: lightKey, lit: U.uLit.value, away: +U.uAway.value.toFixed(4), sky: L?.sky ?? null, band: L?.band ?? null,
-      k: U.uLightK.value.toArray().map(v => +v.toFixed(4)), bandW: U.uBandW.value, glow: AWAY_GLOW, rain: AWAY_RAIN };
+      k: U.uLightK.value.toArray().map(v => +v.toFixed(4)), bandW: U.uBandW.value, glow: AWAY_GLOW };
   }
-  /** GV4, the speed governor's last saving: this share of the streaks, the ripples and the splashes. Their seeds are
+  /** GV4, the speed governor's last saving: this share of the rain's rings and splashes. Their seeds are
       random, so the first share of each is an even thinning of the whole. */
   function setDensity(k) {
     const s = Math.max(0.1, Math.min(1, k));
-    streakGeo.instanceCount = Math.max(1, Math.round(nStreaks * s));
     rippleGeo.instanceCount = splashGeo.instanceCount = Math.max(1, Math.round(nRipples * s));
   }
   function setRing(solid, rim, outPx) { U.uSolid.value = solid; U.uRim.value = rim; U.uRimMode.value.set(solid, solid, outPx); }
-  /** T7 points2: the room's rain inside the ring, 0..1 (next.mjs: the Tokyo level's weather owns it there). */
-  function setRingRain(k) { U.uRingRain.value = Math.max(0, Math.min(1, k)); }
+  /** How hard it rains in the ring, 0..1 (next.mjs: at Tokyo, when the weather is rain): the rings and the splashes round its foot, and the ripples that
+      break its mirror there. On the way up the drops come one by one (falling). Dry, none of them is drawn. */
+  function setRain(k) { U.uRainK.value = Math.max(0, Math.min(1, k)); for (const m of falls) m.visible = U.uRainK.value > 0.002; }
+  /** The picture of what is in the ring (mirror.mjs: a square, the disc filling it to 1 / MPAD), px a side, k its share; null: the water mirrors the
+      ring's line and halo alone. */
+  function setMirror(tex, px = 1, k = 0) { U.uMir.value = tex; U.uMirPx.value = px; U.uMirK.value = tex ? k : 0; }
+  /** How far the ring is a window onto Tokyo, 0..1: the room behind it does not show through its night sky. */
+  function setWindow(k) { U.uWindow.value = k; }
 
-  // ---------------------------------------------------------------- clock: the wind leans, with slow gusts
+  // ---------------------------------------------------------------- what happens on the water, once: a ring of light, a press
+  const PULSE_S = 1.7, TOUCH_S = 1.5;   // how long each runs
+  let pulseT = -1, touchT = -1, pulses = 0, touches = 0;
+  /** Something has changed (the arrival, the level, the hour, the weather): one ring of light runs out over the water from the ring's foot. One that has
+      only just begun is let run. */
+  function pulse() { if (still || (pulseT >= 0 && pulseT < 0.35)) return; pulseT = 0; pulses++; }
+  /** A press at a point of the page (0..1 from the left and from the top): where it falls on the water, one small ripple. True when it did. */
+  function touch(x, y) {
+    const d = 1 - 2 * y - U.uShift.value; if (still || d > -0.03) return false;   // the sky, or too far out to see
+    const z = CAM_H / (-d * TAN); U.uTouch.value.set((2 * x - 1) * z * TAN * geo.aspect + U.uCam.value.x * (1 - z / U.uGlobe.value.z), z, 0, 0); touchT = 0; touches++; return true;
+  }
+  function runWater(dt) {
+    if (pulseT >= 0) {
+      pulseT += dt / PULSE_S; if (pulseT >= 1) pulseT = -1;
+      const t = Math.max(pulseT, 0), out = 1 - Math.pow(1 - t, 1.8);
+      U.uPulse.value.set(U.uGlobeR.value * 0.25 + out * 8.5, pulseT < 0 ? 0 : Math.sin(Math.PI * Math.min(1, t * 6) / 2) * Math.pow(1 - t, 1.5), 0.16 + 0.55 * out, 0);
+    }
+    if (touchT >= 0) {
+      touchT += dt / TOUCH_S; if (touchT >= 1) touchT = -1;
+      const t = Math.max(touchT, 0); U.uTouch.value.z = 0.05 + 2.2 * (1 - Math.pow(1 - t, 1.6)); U.uTouch.value.w = touchT < 0 ? 0 : Math.pow(1 - t, 1.7);
+    }
+  }
+  const waterDebug = () => ({ pulse: +pulseT.toFixed(3), pulses, touch: +touchT.toFixed(3), touches, mirror: +U.uMirK.value.toFixed(3), mirrorPx: U.uMir.value ? U.uMirPx.value : 0, window: +U.uWindow.value.toFixed(3),
+    stand: U.uStand.value.toArray().map(v => +v.toFixed(3)), ring: [...U.uGlobe.value.toArray(), U.uGlobeR.value].map(v => +v.toFixed(3)), camH: CAM_H });
+
+  // ---------------------------------------------------------------- clock
   /* C6 (weather-clock.mjs): `time` is never wrapped (a float64); the shaders get it reduced to their loop */
-  let time = still ? 9.35 : 0, windNow = 0.2;
+  let time = still ? 9.35 : 0;
   function update(dt) {
-    if (still) { U.uTime.value = time; U.uWind.value = 0.2; return; }
+    if (still) { U.uTime.value = time; return; }
     time += dt;
-    const gust = gustAt(time);
-    U.uWind.value = windNow + gust * (0.5 + 0.8 * Math.abs(windNow));
     U.uTime.value = shaderTime(time);
+    runWater(dt);
   }
 
-  return { meshes, U, streaks: nStreaks, ripples: nRipples, setDensity, drawn: () => ({ streaks: streakGeo.instanceCount, ripples: rippleGeo.instanceCount }), place, setTokyo, setRing, setRingRain, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
+  return { meshes, U, ripples: nRipples, setDensity, drawn: () => rippleGeo.instanceCount, place, setTokyo, setRing, setMirror, setWindow, pulse, touch, waterDebug, setRain, rain: () => U.uRainK.value, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
 }
