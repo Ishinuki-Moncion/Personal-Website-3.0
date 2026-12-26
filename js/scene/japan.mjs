@@ -966,7 +966,7 @@ export function driftSeeds(n = DRIFT_MAX) {
 /** The still frame's clock for the drifters (reduced motion): a moment when the fireflies are lit. */
 export const DRIFT_STILL_T = 37.0;
 
-/* The names (data/japan-map.mjs LABELS, then NEAR_LABELS): DOM text in the page's mono face, out of the accessibility
+/* The names (data/japan-map.mjs LABELS, then NEAR_LABELS): DOM text in the page's plain face, out of the accessibility
    tree as the scene's other labels are, placed each frame beside their point (the side the data names, else the other
    side, else hidden: never touching each other or the ring). They come up over LABEL_IN s once the draw-in is done and
    fade with the level. The neighbours' names are fainter, placed after the six (they give way), never on a phone. On a
@@ -1491,12 +1491,12 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     const dot = L.side === 'seal' ? null : mk('span', { width: L.near ? '2px' : '3px', height: L.near ? '2px' : '3px', borderRadius: '50%', background: CREAM });
     const lead = L.side === 'seal' ? null : mk('span', { width: '1px', height: '1px', background: CREAM, transformOrigin: '0 50%' });
     const el = mk('div', {
-      whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: L.near ? '9px' : '10px', lineHeight: '1', letterSpacing: 'var(--track-label)',
-      textTransform: 'uppercase', fontVariantLigatures: 'none', color: CREAM,
+      whiteSpace: 'nowrap', fontFamily: 'var(--font-display)', fontSize: 'var(--label-map)', lineHeight: '1', letterSpacing: '0.01em',
+      fontVariantLigatures: 'none', color: CREAM,
     });
     el.dataset.mapLabel = L.name.toLowerCase();
     if (L.near) el.dataset.mapNear = '1';
-    el.textContent = L.name;
+    el.textContent = L.name.toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());   // the table keeps its keys in capitals; a word is plain (the owner's type)
     const o = [0, 0, 0]; xyz(L.lat, L.lon, o);
     return { ...L, near: !!L.near, el, dot, lead, obj: new THREE.Vector3(o[0], o[1], o[2]), w: 0, h: 0, shown: false, want: false, at: { x: 0, y: 0 }, box: { x: 0, y: 0, w: 0, h: 0 }, line: null, tx: '', dtx: '', ltx: '', op: '',
       // E10: the places tried, the leader and the numbers last written (placeLabels allocates nothing a frame)
@@ -1509,6 +1509,9 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
   /* inspection E9: every name measured in one pass of reads, no style written between them (one layout, where each
      name's visible-read-hidden had forced eleven); a hidden name is laid out, so its size reads as shown. Unmeasured
      (0: not laid out yet) it is read again on the next placing. */
+  /* The names are for the visitor who comes to Japan: bound for Japan they fade in, for one who leaves or only passes (setBound, next.mjs) they are not there. And each by itself fades where it
+     used to be cut, when it finds or loses its place on the ring. NAME_S seconds; at once where no time runs (paused, reduced motion). */
+  const NAME_S = 0.15; let bound = true, boundK = 1, frameS = 0;
   let measured = false;
   const measureLabels = () => {
     let all = true;
@@ -1516,7 +1519,9 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     measured = all;
   };
   function placeLabels() {
-    const k = U.uFade.value * labelK * U.uInk.value;   // T7 dive: the names go with the marks
+    const ease = (v, to) => (still || !frameS ? to : v + Math.max(-frameS / NAME_S, Math.min(frameS / NAME_S, to - v)));
+    boundK = ease(boundK, bound ? 1 : 0);
+    const k = U.uFade.value * labelK * U.uInk.value * boundK;   // T7 dive: the names go with the marks
     const L = globe.layout, uk = U.uK.value;
     phone = L.r < 160;
     placed.length = 0;
@@ -1553,10 +1558,11 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       l.line = l.side === 'seal' ? null : leaderLine(l, sp.x, sp.y, uk, l.box, l.lineBox);
     }
     for (const l of labels) {
-      const show = l.want;
-      l.shown = show;
+      l.k = ease(l.k ?? 0, l.want ? 1 : 0);
+      const show = l.k > 0;
+      l.shown = l.want;
       const base = l.side === 'seal' ? LABEL_K_TOKYO : (l.near ? LABEL_K_NEAR : LABEL_K);
-      const opK = show ? base * k : 0;
+      const opK = base * k * l.k;
       if (opK !== l.opK) {   // E10: the opacity's string only when its number changes
         l.opK = opK;
         const op = show ? String(+opK.toFixed(3)) : '0';
@@ -1564,7 +1570,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
           l.op = op; const vis = show ? 'visible' : 'hidden';
           l.el.style.opacity = op; l.el.style.visibility = vis;
           if (l.dot) { l.dot.style.opacity = op; l.dot.style.visibility = vis; }
-          if (l.lead) { l.lead.style.opacity = show ? String(+(base * k * LEADER_K).toFixed(3)) : '0'; l.lead.style.visibility = show && l.line ? 'visible' : 'hidden'; }
+          if (l.lead) { l.lead.style.opacity = show ? String(+(base * k * l.k * LEADER_K).toFixed(3)) : '0'; l.lead.style.visibility = show && l.line ? 'visible' : 'hidden'; }
         }
       }
       if (!show) continue;
@@ -1663,7 +1669,10 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
     },
     dive: () => (P.uDive.value.x > 0.5 ? { h: P.uDive.value.y, ink: +U.uInk.value.toFixed(3) } : null),
     /** Per frame, after the globe has posed the Earth. The draw-in starts the first time the map shows, once. */
-    update(dt) {
+    /** Whether the visitor is on the way to Japan or there: only then are its names shown. */
+    setBound(on) { bound = on; },
+    update(dt, pace = 1) {
+      frameS = dt;
       const ew = globe.earth.matrixWorld;
       mesh.matrix.copy(ew); mesh.matrixWorld.copy(ew);
       if (washMesh) washMesh.matrixWorld.copy(ew);
@@ -1671,7 +1680,7 @@ export function createJapanMap({ THREE, globe, GLSL, still = false, built = buil
       P.uClipToWorld.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
       P.uObjRot.value.setFromMatrix4(ew).transpose();
       if (!drawn && !drawing && U.uFade.value > 0.05) { drawing = true; draws++; }
-      if (drawing) { clock += dt; if (clock >= total) { drawing = false; drawn = true; clock = 1e4; } }
+      if (drawing) { clock += dt * pace; if (clock >= total) { drawing = false; drawn = true; clock = 1e4; } }
       setClock(clock);
       if (plate && plateT < 1) { plateT += dt / PLATE_IN; P.uPlateOn.value = plateK(); }
       if (drawn && !still) { after += dt; labelK = Math.min(1, labelK + dt / LABEL_IN); }

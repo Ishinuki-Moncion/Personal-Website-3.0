@@ -18,7 +18,7 @@
 #work .row-now .row-text { grid-area: 2 / 3 / span 2; padding-top: 0.5em; }
 #work .row-now .row-desc { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; }
 .row-proof { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 14px; }
-.row-proof a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.02em; color: var(--signal-hot); transition: color var(--t-fast); }   /* the lighter cyan: this section's horizon is lit */
+.row-proof a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: var(--label); color: var(--signal-hot); transition: color var(--t-fast); }   /* the lighter cyan: this section's horizon is lit */
 .row-proof a:hover, .row-proof a:focus-visible { color: var(--fg); text-shadow: var(--glow-signal); }
 #work .heading-edu { margin: clamp(44px, 5vw, 72px) 0 18px; font-size: clamp(24px, 2.6vw, 38px); }
 #work .edu .row { padding-block: 16px; }

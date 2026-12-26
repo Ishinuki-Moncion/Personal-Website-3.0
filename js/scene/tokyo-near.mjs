@@ -6,7 +6,7 @@
  * - ROWS OF TREES along the main roads.
  * Public sizes, shapes by eye; no data beyond what the level loads. Drawn with tokyo-kit.mjs. Pure: no three.js, no DOM
  * (tests/unit/tokyo-near.test.mjs). */
-import { LIGHT, ring, rect } from './tokyo-kit.mjs?v=1';
+import { LIGHT, ring, rect } from './tokyo-kit.mjs?v=2';
 
 export const FUJI_AT = [139.77477, 35.6270];
 /** Which tower the sphere hangs beside: 'east' or 'west'. Not confirmed: no source says it outright, only that the view from it is open to the west and the north.

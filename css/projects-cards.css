@@ -7,6 +7,11 @@
    ============================================================ */
 .pc-lead { max-width: 40rem; margin: 0 0 clamp(28px, 4vw, 44px); font-size: var(--step-1); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
 
+/* the Japanese page only: one short label under that text, that the case pages are in English (tools/build-locale.mjs
+   CASES_LANGUAGE_LABEL is its switch) */
+.pc-lead:has(+ .pc-lang) { margin-bottom: 14px; }
+.pc-lang { margin: 0 0 clamp(20px, 3vw, 32px); font-size: 0.9375rem; line-height: 1.5; color: var(--text-2); }
+
 .pc-list { list-style: none; margin: 0; padding: 0; --pc-top: 76px; --pc-bar: 56px; --pc-step: 40px; }
 /* each card pins one bar lower than the one before: the earlier cards' title bars stay visible above, a stack */
 .pc-card { position: sticky; top: calc(var(--pc-top) + var(--i) * var(--pc-step)); margin-bottom: 28px; }
@@ -27,9 +32,10 @@
   transition: border-color var(--t-fast), background-color var(--t-fast);
 }
 .pc-bar a:hover, .pc-bar a:focus-visible { border-bottom-color: var(--line-3); background-color: var(--signal-wash); }
-.pc-idx, .pc-kind, .pc-count { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase; }
+.pc-kind { font-size: var(--label); }
+.pc-idx, .pc-count { font-family: var(--font-mono); font-size: var(--reading); }
 .pc-idx { color: var(--cyan); }
-.pc-title { font-weight: var(--wght-light); font-size: 30px; line-height: 1.05; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-title { font-weight: var(--wght-light); font-size: 30px; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-kind { color: var(--text-3); }
 .pc-count { display: none; color: var(--text-3); }
 /* 2026-12-23: the whole card leads to its case study (a click on a picture did nothing): the title's link is stretched
@@ -45,18 +51,10 @@
 .pc-card[data-covered]:has(:focus-visible) article { filter: none; transform: none; }
 
 .pc-body { display: grid; grid-template-columns: min(62%, calc((var(--h) - 102px) * 1.6)) minmax(0, 1fr); gap: 32px; padding: 22px; min-height: 0; }
-/* the picture: a fixed 16:10 box, cover-fit, in a hairline frame with corner ticks */
+/* the picture: a fixed 16:10 box, cover-fit, in a hairline frame */
 .pc-pic { position: relative; margin: 0; aspect-ratio: 16 / 10; align-self: start; max-height: 100%; border: 1px solid var(--line-2); background: var(--ink-2); overflow: hidden; }
 .pc-pic picture, .pc-pic img { display: block; width: 100%; height: 100%; }
 .pc-pic img { object-fit: cover; }
-.pc-pic::after {
-  content: ""; position: absolute; inset: 6px; pointer-events: none;
-  --t: linear-gradient(var(--cyan-dim), var(--cyan-dim));
-  background: var(--t) top left / 14px 1px no-repeat, var(--t) top left / 1px 14px no-repeat,
-              var(--t) top right / 14px 1px no-repeat, var(--t) top right / 1px 14px no-repeat,
-              var(--t) bottom left / 14px 1px no-repeat, var(--t) bottom left / 1px 14px no-repeat,
-              var(--t) bottom right / 14px 1px no-repeat, var(--t) bottom right / 1px 14px no-repeat;
-}
 /* the two tool cards' pictures (2026-12-23), drawn in type and light and sized by the picture box (cqw) */
 .pc-night, .pc-gate { container-type: inline-size; }
 .pc-night > div, .pc-gate > div { height: 100%; }
@@ -66,11 +64,11 @@
 .pc-night > div::before { content: ""; position: absolute; left: 4cqw; right: 4cqw; top: 8cqw; height: 74cqw; border: 1px solid var(--line-3); border-radius: 50%; -webkit-mask: linear-gradient(#000 12%, transparent 34%); mask: linear-gradient(#000 12%, transparent 34%); }
 .pc-night > div::after { content: ""; position: absolute; left: 50%; top: 8cqw; width: 2.4cqw; height: 2.4cqw; margin: -1.2cqw 0 0 -1.2cqw; border-radius: 50%; background: var(--signal-hot); box-shadow: var(--glow-signal); }
 .pc-night ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 0.85fr 1.2fr 1.3fr; gap: 3.6cqw; align-content: end; }
-.pc-night b { display: block; font-family: var(--font-mono); font-weight: 400; font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-2); }
+.pc-night b { display: block; font-weight: 400; font-size: max(var(--label-xs), 1.9cqw); color: var(--text-2); }
 .pc-night li:first-child b { color: var(--event-ink); }
 .pc-night li:last-child b { color: var(--signal); }
 .pc-night span { display: block; margin-top: 1.4cqw; font-weight: var(--wght-light); font-size: 3.05cqw; line-height: 1.28; color: var(--text-1); text-wrap: pretty; }
-.pc-night p, .pc-gate p { position: relative; margin: 0; padding-top: 2.4cqw; border-top: 1px solid var(--line-2); font-family: var(--font-mono); font-size: max(12px, 1.6cqw); letter-spacing: 0.04em; color: var(--text-2); }
+.pc-night p, .pc-gate p { position: relative; margin: 0; padding-top: 2.4cqw; border-top: 1px solid var(--line-2); font-size: max(var(--label-xs), 1.9cqw); color: var(--text-2); }
 /* the gate: an ad with its measures, and the numbers beside it */
 .pc-gate > div { display: grid; grid-template-columns: 56cqw minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 2.4cqw 5cqw; padding: 5cqw;
   background: linear-gradient(var(--graticule) 1px, transparent 1px) 0 0 / 100% 4cqw, linear-gradient(90deg, var(--graticule) 1px, transparent 1px) 0 0 / 4cqw 100%, var(--void-2); }
@@ -81,7 +79,7 @@
 .pc-ad-h { top: 0; bottom: 0; right: -4cqw; width: 3cqw; padding-left: 0.4cqw; display: grid; place-items: center; border-left: 1px solid var(--signal); }
 .pc-ad-b { left: 6%; top: 74.6%; width: 79.4%; height: 18%; border: 1px dashed var(--event); }
 .pc-gate dl { margin: 0; align-self: center; display: grid; gap: 2cqw; }
-.pc-gate dt { font-family: var(--font-mono); font-size: max(12px, 1.45cqw); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+.pc-gate dt { font-size: max(var(--label-xs), 1.9cqw); color: var(--text-2); }
 .pc-gate dd { margin: 0.3cqw 0 0; font-weight: var(--wght-light); font-size: 3.5cqw; line-height: 1.05; color: var(--text-1); }
 .pc-gate dl div:last-child dd { color: var(--event-ink); }
 .pc-gate p { grid-column: 1 / -1; padding-top: 2cqw; }
@@ -92,25 +90,24 @@
   .pc-night > div::before, .pc-night > div::after { display: none; }
   .pc-night ol { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .pc-night li { display: grid; grid-template-columns: 6.4em minmax(0, 1fr); align-items: baseline; }
-  .pc-night b { letter-spacing: 0.04em; }
   .pc-night span { margin: 0; font-size: 15px; }
   .pc-night p, .pc-gate p { padding-top: 8px; }
-  .pc-gate > div { height: auto; padding: 16px 16px 12px; gap: 12px 16px; }
+  .pc-gate > div { grid-template-columns: 52cqw minmax(0, 1fr); height: auto; padding: 16px 16px 12px; gap: 12px 22px; }   /* the ad's height, 250, stood against the words beside it */
   .pc-gate dl { gap: 5px; }
-  .pc-gate dt { font-family: var(--font-display); letter-spacing: 0; text-transform: none; }
+  .pc-gate dt { font-size: 12px; }
   .pc-gate dd { font-size: 15px; }
 }
 /* a case without a picture: its contents, set large */
 .pc-toc { margin: 0; padding: 24px 28px; list-style: none; counter-reset: pc; display: grid; align-content: center; gap: 14px; height: 100%; background: var(--void-2); }
 .pc-toc li { counter-increment: pc; font-weight: var(--wght-light); font-size: 26px; line-height: 1.2; color: var(--fg); }
-.pc-toc li::before { content: counter(pc, decimal-leading-zero) "  "; font-family: var(--font-mono); font-size: var(--step--1); color: var(--cyan); }
-.pc-note { position: absolute; left: 28px; bottom: 16px; font-family: var(--font-mono); font-size: var(--step--1); color: var(--text-3); }
+.pc-toc li::before { content: counter(pc, decimal-leading-zero); font-family: var(--font-mono); font-size: var(--reading); color: var(--cyan); margin-right: 14px; }
+.pc-note { position: absolute; left: 28px; bottom: 16px; font-size: var(--label-s); color: var(--text-3); }
 
 .pc-text { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .pc-sum { font-size: 22px; line-height: 1.4; color: var(--fg); text-wrap: pretty; }
-.pc-facts { display: grid; gap: 8px; font-family: var(--font-mono); font-size: var(--step--1); }
-.pc-facts div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; }
-.pc-facts dt { color: var(--text-3); text-transform: uppercase; letter-spacing: var(--track-label); }
+.pc-facts { display: grid; gap: 7px; font-size: var(--label); line-height: 1.4; }
+.pc-facts div { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 10px; }
+.pc-facts dt { color: var(--text-3); }
 .pc-facts dd { color: var(--text-2); }
 /* the ad portfolio's door (css/site.css .door), compact inside the Open-Web card: one column, no lock, the two ways on side by side */
 .pc-text .door { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; margin: 0; }
@@ -121,7 +118,7 @@
 /* side by side where the column has room, under each other where it has not: on one fixed line they stood out of the card
    from 840 to 1160 px and the whole page scrolled sideways (2026-12-23) */
 .pc-text .door-actions { justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-right: 0; }
-.pc-more { margin-top: auto; align-self: start; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan); border-bottom: 1px solid var(--line-3); }
+.pc-more { margin-top: auto; align-self: start; font-size: var(--label); color: var(--cyan); border-bottom: 1px solid var(--line-3); }
 
 /* a small laptop, or a tablet held sideways: the text column is narrow and the card's height is fixed, so the gaps step
    down and the card with the ad portfolio leaves its facts to the case page (its text ran past the card, 2026-12-23) */
@@ -153,7 +150,7 @@
   .pc-sum { font-size: 17px; line-height: 1.45; }
   .pc-text { gap: 10px; }
   .pc-facts { display: none; }
-  .pc-more { min-height: 44px; display: inline-flex; align-items: center; }
+  .pc-more { min-height: 44px; display: inline-flex; align-items: center; border-bottom: 0; text-decoration: underline 1px var(--line-3); text-underline-offset: 6px; }   /* the line under the words, not at the foot of the 44px */
   .pc-text .door-actions { flex-direction: column; align-items: flex-start; }   /* the two ways on, stacked: one line is too narrow */
   .pc-text .door-in { padding-inline: 0; }
 }

@@ -24,6 +24,7 @@ export const LOOK = {
   },
   tokyo: {
     sun: [4, 14],                         // the film's light is whole while the Sun stands under the first height (degrees), and gone over the second
+    morning: [10, 0],                     // before noon it leaves earlier: whole until the Sun is the first height under the horizon, gone at the second, so dawn is cool and clear where dusk is amber
     lamp: [2.05, 0.76, 0.15],             // a dim lamp: deep amber
     lampBright: [1.42, 0.98, 0.56],       // a bright one: paler
     ownColours: 0.58,                     // how much of the city's own colours is left in what is lit

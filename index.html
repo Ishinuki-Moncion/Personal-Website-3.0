@@ -39,9 +39,9 @@
 <script id="scene-switch">
 document.documentElement.dataset.scene = 'next';
 </script>
-<link rel="stylesheet" href="css/site.css?v=3.59" />
-<link rel="stylesheet" href="css/projects-cards.css?v=2" />
-<link rel="stylesheet" href="css/reorder.css?v=3" />
+<link rel="stylesheet" href="css/site.css?v=3.60" />
+<link rel="stylesheet" href="css/projects-cards.css?v=3" />
+<link rel="stylesheet" href="css/reorder.css?v=4" />
 <noscript>
   <style>
     /* No-JS truth: kill the boot screen and reveal everything the engine would */
@@ -234,7 +234,6 @@ document.documentElement.dataset.scene = 'next';
   <div class="scene-glass"></div>
   <canvas class="scene-droplets"></canvas>
 </div>
-<div class="frame-hud" aria-hidden="true"><span class="tl"></span><span class="tr"></span><span class="bl"></span><span class="br"></span></div>
 <div class="state-flash" aria-hidden="true"></div>
 
 
@@ -251,7 +250,7 @@ document.documentElement.dataset.scene = 'next';
 <nav class="nav" aria-label="Primary navigation">
   <a class="brand" href="#home" data-cursor="home">
     <span class="dia" aria-hidden="true">◆</span>
-    <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+    <span class="name" translate="no">Ishinuki Daikie</span>
   </a>
   <div class="nav-right">
     <!-- About joined the desktop nav on 2026-11-29 (audit 2.14). 2026-12-23, the owner's picks: the nav names the page's
@@ -268,7 +267,7 @@ document.documentElement.dataset.scene = 'next';
     </div>
     <div class="nav-meta">
       <span class="clock" data-clock aria-hidden="true">JST --:--:--</span>
-      <span>TOKYO // <span lang="ja">東京</span></span>
+      <span>Tokyo <span lang="ja">東京</span></span>
     </div>
     <!-- S1 (audit 2.2): the language control is a link between the two real pages, / and /ja/. The Japanese page's
          copy of it (target, label, text) is written by tools/build-locale.mjs (languageLinks); js/app.js only adds
@@ -287,8 +286,8 @@ document.documentElement.dataset.scene = 'next';
 <div class="mobile-menu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Site navigation" aria-hidden="true" inert>
   <div class="mm-grid"></div>
   <div class="mm-head">
-    <span class="mm-tag" translate="no">Daikie.Work // NAV_INDEX</span>
-    <button class="mm-close" aria-label="Close menu" data-cursor="close">CLOSE ✕</button>
+    <span class="mm-tag" translate="no">Daikie.Work</span>
+    <button class="mm-close" aria-label="Close menu" data-cursor="close">Close ✕</button>
   </div>
   <nav class="mm-links" aria-label="Mobile navigation">
     <a href="#home" data-mm><span class="mm-idx">00</span><span class="mm-label">Home</span><span class="mm-ja" lang="ja">ホーム</span></a>
@@ -302,7 +301,7 @@ document.documentElement.dataset.scene = 'next';
     <a class="hud-btn mm-lang" href="ja/" hreflang="ja" lang="en" data-lang-to="ja" data-lang-switch aria-label="EN / 日本 — Switch to Japanese" data-cursor="toggle">EN / 日本</a>
     <button class="hud-btn mm-deck deck-open" type="button" lang="en" aria-controls="deck" aria-expanded="false" data-cursor="tweak">Control deck</button>
     <span class="clock" data-clock aria-hidden="true">JST --:--:--</span>
-    <span class="mm-coord" translate="no">35.6762° N, 139.6503° E — TOKYO // <span lang="ja">東京</span></span>
+    <span class="mm-coord" translate="no">35.6762° N, 139.6503° E — Tokyo <span lang="ja">東京</span></span>
   </div>
 </div>
 
@@ -337,14 +336,14 @@ document.documentElement.dataset.scene = 'next';
     </div>
     <div class="hero-foot">
       <div class="scroll-cue" aria-hidden="true"><span class="track"></span><span data-en="Scroll to explore" data-ja="スクロール">Scroll to explore</span></div>
-      <div class="sys-online" translate="no" aria-hidden="true">● SYS//ONLINE</div>
+      <div class="sys-online" translate="no" aria-hidden="true">Online</div>
     </div>
   </section>
 
   <!-- ============ PROJECTS ============ -->
   <section class="projects" id="projects" aria-labelledby="projects-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 01 ]</span><span class="txt" data-en="Projects / Case studies" data-ja="制作 / 事例">Projects / Case studies</span><span class="rule"></span></div>
+      <div class="sec-label"><span class="idx">01</span><span class="txt" data-en="Projects" data-ja="制作 / 事例">Projects</span><span class="rule"></span></div>
       <h2 class="heading-xl" id="projects-title" data-reveal data-en="Case Studies" data-ja="制作事例">Case Studies</h2>
       <!-- The case studies as stacking cards (2026-12-18), in order of strength: content/case-studies.mjs holds the
            order and each card's data, tools/build-cards.mjs writes the list below. The title bar is each card's link
@@ -402,7 +401,7 @@ document.documentElement.dataset.scene = 'next';
                 <div class="door" id="private-work" lang="en" role="group" aria-labelledby="private-work-title">
                   <span class="door-lock" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" focusable="false"><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="4.5" y="9" width="11" height="8" fill="none" stroke="currentColor" stroke-width="1.25"/><rect x="9.4" y="11.5" width="1.2" height="3" fill="currentColor"/></svg></span>
                   <div class="door-copy">
-                    <p class="door-label">PRIVATE</p>
+                    <p class="door-label">Private</p>
                     <h4 class="door-title" id="private-work-title">Ad portfolio</h4>
                     <p class="door-text">Live ad creatives, shown by invitation. Ask for access.</p>
                   </div>
@@ -465,7 +464,7 @@ document.documentElement.dataset.scene = 'next';
   <!-- ============ WORK ============ -->
   <section class="work" id="work" aria-labelledby="work-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 02 ]</span><span class="txt" data-en="Work / Experience" data-ja="職務経歴">Work / Experience</span><span class="rule"></span></div>
+      <div class="sec-label"><span class="idx">02</span><span class="txt" data-en="Experience" data-ja="職務経歴">Experience</span><span class="rule"></span></div>
       <h2 class="heading-xl" id="work-title" data-reveal data-en="Work" data-ja="経歴">Work</h2>
       <!-- 2026-12-23, the owner's pick: the job he has now stands large, and every job says in one sentence what he did,
            with the case studies that show it. THE JAPANESE SENTENCES ARE THE ONES THE PAGE HAD
@@ -473,7 +472,7 @@ document.documentElement.dataset.scene = 'next';
       <div data-stagger>
         <article class="row row-now" data-reveal data-cursor="">
           <div class="work-grid">
-            <div class="row-meta"><span class="row-date" data-en="Mar 2025 — Present" data-ja="2025年3月 — 現在">Mar 2025 — Present</span><span class="live-tag"><span class="dot"></span>LIVE</span></div>
+            <div class="row-meta"><span class="row-date" data-en="Mar 2025 — Present" data-ja="2025年3月 — 現在">Mar 2025 — Present</span><span class="live-tag"><span class="dot"></span>Live</span></div>
             <h3 class="row-title" data-en="Technical Producer" data-ja="テクニカルプロデューサー">Technical Producer</h3>
             <div class="row-sub" data-en="SeenThis Japan — Tokyo, Japan" data-ja="SeenThis Japan — 東京, 日本">SeenThis Japan — Tokyo, Japan</div>
             <div class="row-text">
@@ -530,26 +529,26 @@ document.documentElement.dataset.scene = 'next';
   <!-- ============ GALLERY ============ -->
   <section class="gallery" id="gallery" aria-labelledby="gallery-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 03 ]</span><span class="txt" data-en="Gallery / Photography" data-ja="写真 / 撮影">Gallery / Photography</span><span class="rule"></span></div>
+      <div class="sec-label"><span class="idx">03</span><span class="txt" data-en="Photography" data-ja="写真 / 撮影">Photography</span><span class="rule"></span></div>
       <div class="gallery-head">
         <h2 class="heading-xl" id="gallery-title" data-reveal style="margin-bottom:0" data-en="Through the lens" data-ja="レンズ越しに">Through the lens</h2>
-        <span class="gallery-count" data-reveal data-en="12 FRAMES // SELECTED 2021–2025" data-ja="12&nbsp;フレーム // 2021–2025 セレクション">12 FRAMES // SELECTED 2021–2025</span>
+        <span class="gallery-count" data-reveal data-en="12 frames, selected 2021–2025" data-ja="12&nbsp;フレーム · 2021–2025 セレクション">12 frames, selected 2021–2025</span>
       </div>
     </div>
     <div class="shell">
       <div class="gallery-grid" data-stagger>
-        <button class="shot feature" data-reveal="scale" data-src="images/gallery-03.jpg" data-w="1920" data-h="1280" data-title="SOUTHERN KYUSHU // 南九州" data-meta="ƒ/16 · 1/50s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 1 — SOUTHERN KYUSHU // 南九州 full screen"><span class="media"><img src="images/thumbs/gallery-03.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_02</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-16.jpg" data-w="1080" data-h="720" data-title="NEW YORK // ニューヨーク" data-cursor="expand" aria-label="View photograph 2 — NEW YORK // ニューヨーク full screen"><span class="media"><img src="images/thumbs/gallery-16.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_04</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-13.jpg" data-w="1080" data-h="1350" data-title="KYOTO // 京都" data-cursor="expand" aria-label="View photograph 3 — KYOTO // 京都 full screen"><span class="media"><img src="images/thumbs/gallery-13.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_06</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-02.jpg" data-w="1920" data-h="1080" data-title="KYOTO // 京都" data-meta="ƒ/1.8 · 1s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 4 — KYOTO // 京都 full screen"><span class="media"><img src="images/thumbs/gallery-02.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_08</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-11.jpg" data-w="1080" data-h="697" data-title="FUKUOKA // 福岡" data-cursor="expand" aria-label="View photograph 5 — FUKUOKA // 福岡 full screen"><span class="media"><img src="images/thumbs/gallery-11.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_12</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-07.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 6 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-07.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_01</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-08.jpg" data-w="1417" data-h="2000" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 7 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-08.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_03</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-04.jpg" data-w="2000" data-h="1249" data-title="SHIBUYA, TOKYO // 東京・渋谷" data-meta="ƒ/10 · 1/50s · ISO 1600 · 50mm" data-cursor="expand" aria-label="View photograph 8 — SHIBUYA, TOKYO // 東京・渋谷 full screen"><span class="media"><img src="images/thumbs/gallery-04.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_05</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-01.jpg" data-w="1920" data-h="1280" data-title="KINKAKU-JI, KYOTO // 京都・金閣寺" data-meta="ƒ/10 · 1/160s · ISO 100 · 35mm" data-cursor="expand" aria-label="View photograph 9 — KINKAKU-JI, KYOTO // 京都・金閣寺 full screen"><span class="media"><img src="images/thumbs/gallery-01.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_07</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-05.jpg" data-w="2000" data-h="1333" data-title="DALLAS // ダラス" data-meta="ƒ/1.8 · 1/100s · ISO 320 · 35mm" data-cursor="expand" aria-label="View photograph 10 — DALLAS // ダラス full screen"><span class="media"><img src="images/thumbs/gallery-05.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_09</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-09.jpg" data-w="2000" data-h="1333" data-title="COLORADO SPRINGS // コロラドスプリングス" data-cursor="expand" aria-label="View photograph 11 — COLORADO SPRINGS // コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-09.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_10</span><span class="plus" aria-hidden="true">＋</span></button>
-        <button class="shot" data-reveal="scale" data-src="images/gallery-10.jpg" data-w="2000" data-h="1028" data-title="DENVER // デンバー" data-cursor="expand" aria-label="View photograph 12 — DENVER // デンバー full screen"><span class="media"><img src="images/thumbs/gallery-10.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">IMG_11</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot feature" data-reveal="scale" data-src="images/gallery-03.jpg" data-w="1920" data-h="1280" data-title="Southern Kyushu, 南九州" data-meta="ƒ/16 · 1/50s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 1 — Southern Kyushu, 南九州 full screen"><span class="media"><img src="images/thumbs/gallery-03.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">1</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-16.jpg" data-w="1080" data-h="720" data-title="New York, ニューヨーク" data-cursor="expand" aria-label="View photograph 2 — New York, ニューヨーク full screen"><span class="media"><img src="images/thumbs/gallery-16.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">2</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-13.jpg" data-w="1080" data-h="1350" data-title="Kyoto, 京都" data-cursor="expand" aria-label="View photograph 3 — Kyoto, 京都 full screen"><span class="media"><img src="images/thumbs/gallery-13.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">3</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-02.jpg" data-w="1920" data-h="1080" data-title="Kyoto, 京都" data-meta="ƒ/1.8 · 1s · ISO 100 · 50mm" data-cursor="expand" aria-label="View photograph 4 — Kyoto, 京都 full screen"><span class="media"><img src="images/thumbs/gallery-02.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">4</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-11.jpg" data-w="1080" data-h="697" data-title="Fukuoka, 福岡" data-cursor="expand" aria-label="View photograph 5 — Fukuoka, 福岡 full screen"><span class="media"><img src="images/thumbs/gallery-11.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">5</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-07.jpg" data-w="2000" data-h="1333" data-title="Colorado Springs, コロラドスプリングス" data-cursor="expand" aria-label="View photograph 6 — Colorado Springs, コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-07.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">6</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-08.jpg" data-w="1417" data-h="2000" data-title="Colorado Springs, コロラドスプリングス" data-cursor="expand" aria-label="View photograph 7 — Colorado Springs, コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-08.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">7</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-04.jpg" data-w="2000" data-h="1249" data-title="Shibuya, Tokyo, 東京・渋谷" data-meta="ƒ/10 · 1/50s · ISO 1600 · 50mm" data-cursor="expand" aria-label="View photograph 8 — Shibuya, Tokyo, 東京・渋谷 full screen"><span class="media"><img src="images/thumbs/gallery-04.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">8</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-01.jpg" data-w="1920" data-h="1280" data-title="Kinkaku-ji, Kyoto, 京都・金閣寺" data-meta="ƒ/10 · 1/160s · ISO 100 · 35mm" data-cursor="expand" aria-label="View photograph 9 — Kinkaku-ji, Kyoto, 京都・金閣寺 full screen"><span class="media"><img src="images/thumbs/gallery-01.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">9</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-05.jpg" data-w="2000" data-h="1333" data-title="Dallas, ダラス" data-meta="ƒ/1.8 · 1/100s · ISO 320 · 35mm" data-cursor="expand" aria-label="View photograph 10 — Dallas, ダラス full screen"><span class="media"><img src="images/thumbs/gallery-05.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">10</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-09.jpg" data-w="2000" data-h="1333" data-title="Colorado Springs, コロラドスプリングス" data-cursor="expand" aria-label="View photograph 11 — Colorado Springs, コロラドスプリングス full screen"><span class="media"><img src="images/thumbs/gallery-09.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">11</span><span class="plus" aria-hidden="true">＋</span></button>
+        <button class="shot" data-reveal="scale" data-src="images/gallery-10.jpg" data-w="2000" data-h="1028" data-title="Denver, デンバー" data-cursor="expand" aria-label="View photograph 12 — Denver, デンバー full screen"><span class="media"><img src="images/thumbs/gallery-10.jpg" alt="" loading="lazy" decoding="async" /></span><span class="sweep"></span><span class="id" aria-hidden="true">12</span><span class="plus" aria-hidden="true">＋</span></button>
       </div>
       <p class="gallery-more"><button class="cta cta-ghost" type="button" onclick="document.querySelector('.gallery-grid .shot').click()" data-cursor="expand" data-en="View all twelve photographs" data-ja="全12枚の写真を見る">View all twelve photographs</button></p>
     </div>
@@ -558,7 +557,7 @@ document.documentElement.dataset.scene = 'next';
   <!-- ============ ABOUT ============ -->
   <section class="about" id="about" aria-labelledby="about-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 04 ]</span><span class="txt" data-en="About" data-ja="概要">About</span><span class="rule"></span></div>
+      <div class="sec-label"><span class="idx">04</span><span class="txt" data-en="About" data-ja="概要">About</span><span class="rule"></span></div>
       <h2 class="sr-only" id="about-title">About</h2>
       <p class="about-lead" data-reveal data-en="A Tokyo-based technical producer who designs AI tools — and a photographer." data-ja="AI&nbsp;ツールを設計する、東京のテクニカルプロデューサー。写真家でもあります。">A Tokyo-based technical producer who designs AI tools — and a photographer.</p>
       <div class="about-grid">
@@ -566,7 +565,7 @@ document.documentElement.dataset.scene = 'next';
           <p data-reveal data-reveal-delay="0.05s" data-en="I’m Ishinuki Daikie, a Technical Producer at SeenThis Japan. I build and convert ad creative into banners for the open web, from the first mockup to the live campaign. I also design the AI tools my team uses: Night-Shift Studio drafts ad directions overnight, and the production kit holds our rules in a form an AI can follow. I specify each tool and build it with Claude Code." data-ja="Ishinuki Daikie&nbsp;です。SeenThis Japan&nbsp;のテクニカルプロデューサーとして、広告クリエイティブをオープンウェブ向けのバナーに制作・変換し、キャンペーンとモックアップを納品してきました。チームが使う AI&nbsp;ツールも設計しています。Night-Shift Studio&nbsp;は夜のうちに広告の方向性を下書きし、プロダクションキットは制作ルールを AI&nbsp;が守れる形にまとめたものです。どちらも仕様を書き、Claude Code&nbsp;で構築しています。">I’m Ishinuki Daikie, a Technical Producer at SeenThis Japan. I build and convert ad creative into banners for the open web, from the first mockup to the live campaign. I also design the AI tools my team uses: Night-Shift Studio drafts ad directions overnight, and the production kit holds our rules in a form an AI can follow. I specify each tool and build it with Claude Code.</p>
           <p data-reveal data-reveal-delay="0.12s" data-en="I came to Tokyo by way of Dallas. I studied Computer Science at The University of Texas at Dallas, then completed a post-graduate program in Japan Studies at Soka University. I speak native English and conversational Japanese (JLPT N3). Photography is where the engineer and the artist in me meet." data-ja="ダラスを経て東京へ。テキサス大学ダラス校でコンピュータサイエンスを学んだのち、創価大学で日本研究のポストグラデュエート・プログラムを修了しました。英語はネイティブ、日本語は日常会話レベル（JLPT N3）です。写真は、エンジニアとしての自分とアーティストとしての自分が出会う場所です。">I came to Tokyo by way of Dallas. I studied Computer Science at The University of Texas at Dallas, then completed a post-graduate program in Japan Studies at Soka University. I speak native English and conversational Japanese (JLPT N3). Photography is where the engineer and the artist in me meet.</p>
           <div class="geo-trail" data-reveal data-reveal-delay="0.16s">
-            <span class="geo-kicker" translate="no">ROUTE // PERSONAL VECTOR</span>
+            <span class="geo-kicker" translate="no">Route</span>
             <span class="geo-line" translate="no">Dallas → Tokyo</span>
           </div>
           <div class="stat-row">
@@ -579,7 +578,7 @@ document.documentElement.dataset.scene = 'next';
                information — which layer each tool belongs to. Reuses .tags/.tag
                so this introduces no new visual language. -->
           <div class="skills" data-reveal data-reveal-delay="0.34s">
-            <span class="geo-kicker" translate="no">STACK // TOOLING</span>
+            <span class="geo-kicker" translate="no">Stack</span>
             <div class="skill-group">
               <span class="skill-label" data-en="AI" data-ja="AI">AI</span>
               <div class="tags"><span class="tag">Claude Code</span><span class="tag">MCP</span><span class="tag">ComfyUI</span><span class="tag">Agent pipelines</span><span class="tag">Retrieval (RAG)</span><span class="tag">Evaluation sets</span></div>
@@ -606,8 +605,7 @@ document.documentElement.dataset.scene = 'next';
           <div class="media" data-bg-src="images/about.jpg"><noscript><img src="images/about.jpg" alt="" /></noscript></div>
           <div class="duo"></div>
           <div class="scanmask"></div>
-          <span class="pcorner pc1"></span><span class="pcorner pc2"></span>
-          <span class="ptag" translate="no">SUBJECT_01 // TOKYO</span>
+          <span class="ptag" translate="no">Tokyo</span>
         </div>
       </div>
     </div>
@@ -616,7 +614,7 @@ document.documentElement.dataset.scene = 'next';
   <!-- ============ CONTACT ============ -->
   <section class="contact" id="contact" aria-labelledby="contact-title">
     <div class="shell">
-      <div class="sec-label"><span class="idx">[ 05 ]</span><span class="txt" data-en="Contact" data-ja="連絡">Contact</span><span class="rule"></span></div>
+      <div class="sec-label"><span class="idx">05</span><span class="txt" data-en="Contact" data-ja="連絡">Contact</span><span class="rule"></span></div>
       <h2 id="contact-title" data-reveal data-en="Let’s make something." data-ja="一緒に作りましょう。">Let’s make <em>something.</em></h2>
       <p class="contact-guide" data-reveal data-reveal-delay="0.03s" data-en="Write to me about work, open-web or interactive projects, or the photography. This reaches me directly." data-ja="お仕事のご相談、オープンウェブ／インタラクティブ制作のご協力、写真についてのお問い合わせは、こちらから直接お送りください。">Write to me about work, open-web or interactive projects, or the photography. This reaches me directly.</p>
       <!-- WCAG 2.5.3 Label in Name: the accessible name must CONTAIN the visible
@@ -627,10 +625,10 @@ document.documentElement.dataset.scene = 'next';
            runtime-assembled address — with the action appended as visible-to-AT
            text rather than overriding it. -->
       <button class="signal-row" type="button" data-reveal data-reveal-delay="0.05s" data-cursor="copy" translate="no">
-        <span class="signal-k" aria-hidden="true">SIGNAL //</span>
-        <span class="signal-addr" data-addr>KEY//STANDBY</span>
+        <span class="signal-k" aria-hidden="true">Email</span>
+        <span class="signal-addr" data-addr><span class="signal-off" lang="en">Turn on JavaScript to show the address</span></span>
         <span class="sr-only" data-en=" — copy email address to clipboard" data-ja=" — メールアドレスをコピー"> — copy email address to clipboard</span>
-        <span class="signal-tick" aria-hidden="true">✓ COPIED</span>
+        <span class="signal-tick" aria-hidden="true">✓ Copied</span>
         <span class="sr-only" role="status" data-copy-status></span>
       </button>
       <div class="pills" data-reveal data-reveal-delay="0.1s">
@@ -653,19 +651,15 @@ document.documentElement.dataset.scene = 'next';
   <!-- Q9 (audit 2.14, the owner's word 2026-11-29): a photograph with real camera settings shows them; one without
        shows no line at all (no placeholder). js/app.js fills .lb-exif from the tile's data-meta and hides it when
        there is none; each line is a block of its own (css/site.css .lb-meta > span). -->
-  <div class="lb-meta" translate="no"><span class="lb-id">IMG_01</span><span class="lb-exif" hidden></span><span class="lb-archive">SELECTED ARCHIVE</span></div>
-  <button class="lb-close" data-cursor="close">CLOSE ✕</button>
+  <div class="lb-meta" translate="no"><span class="lb-id">Photograph 1</span><span class="lb-exif" hidden></span><span class="lb-archive">Selected archive</span></div>
+  <button class="lb-close" data-cursor="close">Close ✕</button>
   <div class="lb-stage">
-    <span class="lb-corner" style="top:0;left:0;border-right:0;border-bottom:0"></span>
-    <span class="lb-corner" style="top:0;right:0;border-left:0;border-bottom:0"></span>
-    <span class="lb-corner" style="bottom:0;left:0;border-right:0;border-top:0"></span>
-    <span class="lb-corner" style="bottom:0;right:0;border-left:0;border-top:0"></span>
-    <img class="lb-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1920" height="1280" decoding="async" alt="SOUTHERN KYUSHU // 南九州 — gallery photograph 1 of 12" />
+    <img class="lb-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width="1920" height="1280" decoding="async" alt="Southern Kyushu, 南九州 — gallery photograph 1 of 12" />
   </div>
   <div class="lb-nav">
-    <button class="lb-prev" data-cursor="prev">← PREV</button>
+    <button class="lb-prev" data-cursor="prev">← Previous</button>
     <span class="pos lb-pos">01/12</span>
-    <button class="lb-next" data-cursor="next">NEXT →</button>
+    <button class="lb-next" data-cursor="next">Next →</button>
   </div>
   <div class="lb-strip"></div>
 </div>
@@ -706,18 +700,18 @@ document.documentElement.dataset.scene = 'next';
   "@type": "ItemList",
   "name": "Through the lens — selected photography by Ishinuki Daikie",
   "itemListElement": [
-    { "@type": "ListItem", "position": 1, "item": { "@type": "ImageObject", "name": "COLORADO SPRINGS // コロラドスプリングス — IMG_01", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-07.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 2, "item": { "@type": "ImageObject", "name": "SOUTHERN KYUSHU // 南九州 — IMG_02", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-03.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 3, "item": { "@type": "ImageObject", "name": "COLORADO SPRINGS // コロラドスプリングス — IMG_03", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-08.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 4, "item": { "@type": "ImageObject", "name": "NEW YORK // ニューヨーク — IMG_04", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-16.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 5, "item": { "@type": "ImageObject", "name": "SHIBUYA, TOKYO // 東京・渋谷 — IMG_05", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-04.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 6, "item": { "@type": "ImageObject", "name": "KYOTO // 京都 — IMG_06", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-13.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 7, "item": { "@type": "ImageObject", "name": "KINKAKU-JI, KYOTO // 京都・金閣寺 — IMG_07", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-01.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 8, "item": { "@type": "ImageObject", "name": "KYOTO // 京都 — IMG_08", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-02.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 9, "item": { "@type": "ImageObject", "name": "DALLAS // ダラス — IMG_09", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-05.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 10, "item": { "@type": "ImageObject", "name": "COLORADO SPRINGS // コロラドスプリングス — IMG_10", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-09.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 11, "item": { "@type": "ImageObject", "name": "DENVER // デンバー — IMG_11", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-10.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
-    { "@type": "ListItem", "position": 12, "item": { "@type": "ImageObject", "name": "FUKUOKA // 福岡 — IMG_12", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-11.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } }
+    { "@type": "ListItem", "position": 1, "item": { "@type": "ImageObject", "name": "Colorado Springs, コロラドスプリングス", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-07.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 2, "item": { "@type": "ImageObject", "name": "Southern Kyushu, 南九州", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-03.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 3, "item": { "@type": "ImageObject", "name": "Colorado Springs, コロラドスプリングス", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-08.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 4, "item": { "@type": "ImageObject", "name": "New York, ニューヨーク", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-16.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 5, "item": { "@type": "ImageObject", "name": "Shibuya, Tokyo, 東京・渋谷", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-04.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 6, "item": { "@type": "ImageObject", "name": "Kyoto, 京都", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-13.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 7, "item": { "@type": "ImageObject", "name": "Kinkaku-ji, Kyoto, 京都・金閣寺", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-01.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 8, "item": { "@type": "ImageObject", "name": "Kyoto, 京都", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-02.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 9, "item": { "@type": "ImageObject", "name": "Dallas, ダラス", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-05.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 10, "item": { "@type": "ImageObject", "name": "Colorado Springs, コロラドスプリングス", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-09.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 11, "item": { "@type": "ImageObject", "name": "Denver, デンバー", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-10.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } },
+    { "@type": "ListItem", "position": 12, "item": { "@type": "ImageObject", "name": "Fukuoka, 福岡", "contentUrl": "https://ishinuki-moncion.github.io/Personal-Website-3.0/images/gallery-11.jpg", "creator": { "@type": "Person", "name": "Ishinuki Daikie" } } }
   ]
 }
 </script>
@@ -767,7 +761,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 
-<script type="module" src="js/boot.mjs?v=69"></script>
+<script type="module" src="js/boot.mjs?v=70"></script>
 <script>
 /* The card being covered dims, and on a phone moves up to the one place kept for a title bar (the pinning itself is CSS:
    css/projects-cards.css). Reads positions on scroll, moves nothing. */

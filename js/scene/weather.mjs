@@ -17,6 +17,10 @@
    A first mirror was built in November and cut: the globe then floated 24 cm over the floor, so its image fell below the screen. Set a little
    farther off and larger (FOOT) it looks the same and stands on the water.
 
+   THE FAR SHORE (R11, 25 December 2026): beyond the water, on the horizon, the few small lights of a shore, beside the ring and passing behind it as the pointer moves the
+   camera. They are part of the sky the water's rays meet, so their images cost no second drawing; each is a soft glint, as far under the waterline as its light stands over it.
+   Which there are, how bright, and where the page leaves them room (never behind a word): shore.mjs.
+
    ONE RAIN (the owner, 24 December 2026: "Yes, one rain"): it falls inside the ring, at Tokyo (tokyo3d.mjs), and nothing falls through the room. The room
    shows it on the water alone: drops land and rings spread round the ring's foot, and the mirror breaks there and heals.
 
@@ -28,7 +32,8 @@
    The backdrop paints that body itself, so in one context nothing drawn later has to cover anything. */
 import * as THREE from 'three';
 import { LOOP_GLSL, shaderTime } from './weather-clock.mjs?v=2';   // C6: the clock's loop (no jump once an hour)
-import { LOOK, num, vec3 } from './look.mjs?v=1';
+import { LOOK, num, vec3 } from './look.mjs?v=2';
+import { SHORE, shoreLights } from './shore.mjs?v=1';
 
 const CAM_H = 1.6;                                  // camera height above the water (m)
 const TAN = Math.tan((50 / 2) * Math.PI / 180);     // 50 degree vertical field of view
@@ -139,7 +144,9 @@ export function createWeather({ ripples: nRipples, beam, still }) {
     uMir: { value: null }, uMirK: { value: 0 }, uMirPx: { value: 1 },   // setMirror
     uPulse: { value: new THREE.Vector4(0, 0, 0.5, 0) },   // the ring of light: its radius (m), its strength, its width (m)
     uTouch: { value: new THREE.Vector4(0, 0, 0, 0) },     // a press on the water: where (m), its ripple's radius (m) and strength
+    uShore: { value: new THREE.Vector4(0, 0, 0, 1) }, uShoreL: { value: new THREE.DataTexture(shoreLights(), SHORE.n, 1, THREE.RGBAFormat, THREE.FloatType) },   // setShore
   };
+  U.uShoreL.value.needsUpdate = true;
   const meshes = [];
   const add = (geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; meshes.push(m); return m; };
 
@@ -157,6 +164,23 @@ export function createWeather({ ripples: nRipples, beam, still }) {
       float halo(float o) { return (0.080 * exp(-o * 8.0) + 0.012 * exp(-o * 2.0) + 0.0017 * exp(-o * 0.8)) * RING_HAZE * uHaze; }
       // the faint light that stands over the horizon: h over it, x across from the ring's middle (half heights)
       vec3 lowSky(float x, float h) { return ${vec3(LOOK.room.lowSky)} * (0.10 * exp(-h / 0.045) + 0.12 * exp(-h / 0.26) + 0.035 * exp(-h / 0.9)) * (0.35 + 0.65 * exp(-x * x / 1.6)); }
+      // THE FAR SHORE's lights near x (half heights from the ring's middle), up css px over the water; wet: their images, up css px under it
+      uniform highp sampler2D uShoreL; uniform vec4 uShore;   // how bright; from, to: where they may stand; css px a half height
+      vec3 shore(float x, float up, bool wet) {
+        vec3 sum = vec3(0.0);
+        int i = int(floor((x - ${num(SHORE.x0)}) / ${num(SHORE.cell)}));
+        for (int j = max(i - 1, 0); j <= min(i + 1, ${SHORE.n - 1}); j++) {
+          vec4 L = texelFetch(uShoreL, ivec2(j, 0), 0); if (L.z <= 0.0) continue;
+          float at = ${num(SHORE.x0)} + (float(j) + L.x) * ${num(SHORE.cell)}, dx = (x - at) * uShore.w, dy = up - L.y;
+          float lit = L.z * smoothstep(uShore.y, uShore.y + 0.09, at) * (1.0 - smoothstep(uShore.z - 0.04, uShore.z, at));   // by the light's own place: whole, or not there
+          float w = (0.55 + 0.45 / uDpr) * (0.80 + 0.50 * L.z);   // a point a css px and a half across, the brighter the larger, and never finer than the screen
+          // its glint: as far under the waterline as the light stands over it, with dark water between, or the two would read as one stroke; soft, and a little longer than wide
+          float d = wet ? ${num(SHORE.image)} * exp(-dx * dx / (w * w * 2.2) - (dy < 0.0 ? dy * dy / (w * w * 1.4) : dy / (${num(SHORE.long)} * (0.35 + L.z))))
+                        : exp(-(dx * dx + dy * dy) / (w * w)) + 0.06 * exp(-length(vec2(dx, dy)) / 1.9);
+          sum += mix(${vec3(SHORE.colour)}, ${vec3(SHORE.pale)}, L.w) * lit * d;
+        }
+        return sum * uShore.x;
+      }
       // a swell a hand could hardly feel: the slope of the surface, five long waves from three sides, whole cycles in LOOP_S (C6); each goes where a pixel covers it
       vec2 swell(vec2 p, vec2 fw) {
         vec2 s = vec2(0.0); float f = max(fw.x, fw.y);
@@ -211,6 +235,7 @@ export function createWeather({ ripples: nRipples, beam, still }) {
           col += hCol * (exp(-abs(dyH) * 26.0) * 0.005 + exp(-abs(dyH) * 120.0) * 0.012) * under * uHaze * uGround * awayK;
           col += lowSky((n.x - uGlobeS.x) * uAspect, max(dyH, 0.0)) * uGround;
           if (uLit * uAway > 0.0) col += duskSky(dyH, n.x * uAspect) * uAway * uLit;   // T2: the dusk over the horizon
+          if (uShore.x > 0.0 && dyH * uShore.w < 14.0) col += shore((n.x - uGlobeS.x) * uAspect - uCam.x / (max(uGlobe.z, 0.1) * uTan), dyH * uShore.w, false) * uGround;   // (it goes with the far water, not with the stars)
         } else {
           // ---- the water: one thin sheet, still and black, over a dark floor
           float z = uCamH / (-dyH * uTan);
@@ -240,6 +265,7 @@ export function createWeather({ ripples: nRipples, beam, still }) {
             float far = smoothstep(2.0, 16.0, z), bands = 0.45 + 1.10 * smoothstep(0.30, 0.78, vnoise(vec2(G.x * 0.30 + 0.15 * z, z * 0.62)));
             sky += duskSky(h * mix(0.42, 0.62, far), nd.x * uAspect) * uAway * uLit * mix(1.0, bands, 0.55 * exp(-z / 40.0)) * mix(1.75, 1.0, far) * (1.0 - 0.48 * exp(dyH * 22.0));
           }
+          if (uShore.x > 0.0 && h * uShore.w < 60.0) sky += shore((nd.x - uGlobeS.x) * uAspect, h * uShore.w, true);
           // the ring stands on the water (uStand: its middle and its radius, m): the ray goes on to the ring's own plane and meets it there, upside down.
           // t: how far the light has come, in ring radii; what is far is soft, and the rain's rings blur it all
           float ahead = uStand.z - G.z, t = max(ahead, 0.0) / max(R.z, 1e-3) / uStand.w;
@@ -505,6 +531,11 @@ export function createWeather({ ripples: nRipples, beam, still }) {
   /** The picture of what is in the ring (mirror.mjs: a square, the disc filling it to 1 / MPAD), px a side, k its share; null: the water mirrors the
       ring's line and halo alone. */
   function setMirror(tex, px = 1, k = 0) { U.uMir.value = tex; U.uMirPx.value = px; U.uMirK.value = tex ? k : 0; }
+  /** R11: the far shore: where its lights may stand, [from, to] in css px from the left (shore.mjs; null: nowhere), and how much of them is up, 0..1. */
+  function setShore(span, k) {
+    const half = geo.h / 2, mid = (geo.sx + 1) / 2 * geo.w;   // css px a half height; the ring's middle
+    if (span) U.uShore.value.set(k * SHORE.light, (span[0] - mid) / half, (span[1] - mid) / half, half); else U.uShore.value.x = 0;
+  }
   /** How far the ring is a window onto Tokyo, 0..1: the room behind it does not show through its night sky. */
   function setWindow(k) { U.uWindow.value = k; }
 
@@ -530,7 +561,7 @@ export function createWeather({ ripples: nRipples, beam, still }) {
       const t = Math.max(touchT, 0); U.uTouch.value.z = 0.05 + 2.2 * (1 - Math.pow(1 - t, 1.6)); U.uTouch.value.w = touchT < 0 ? 0 : Math.pow(1 - t, 1.7);
     }
   }
-  const waterDebug = () => ({ pulse: +pulseT.toFixed(3), pulses, touch: +touchT.toFixed(3), touches, mirror: +U.uMirK.value.toFixed(3), mirrorPx: U.uMir.value ? U.uMirPx.value : 0, window: +U.uWindow.value.toFixed(3),
+  const waterDebug = () => ({ pulse: +pulseT.toFixed(3), pulses, touch: +touchT.toFixed(3), touches, mirror: +U.uMirK.value.toFixed(3), mirrorPx: U.uMir.value ? U.uMirPx.value : 0, window: +U.uWindow.value.toFixed(3), shore: U.uShore.value.toArray().map(v => +v.toFixed(3)),
     stand: U.uStand.value.toArray().map(v => +v.toFixed(3)), ring: [...U.uGlobe.value.toArray(), U.uGlobeR.value].map(v => +v.toFixed(3)), camH: CAM_H });
 
   // ---------------------------------------------------------------- clock
@@ -543,5 +574,5 @@ export function createWeather({ ripples: nRipples, beam, still }) {
     runWater(dt);
   }
 
-  return { meshes, U, ripples: nRipples, setDensity, drawn: () => rippleGeo.instanceCount, place, setTokyo, setRing, setMirror, setWindow, pulse, touch, waterDebug, setRain, rain: () => U.uRainK.value, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
+  return { meshes, U, ripples: nRipples, setDensity, drawn: () => rippleGeo.instanceCount, place, setTokyo, setRing, setMirror, setWindow, setShore, pulse, touch, waterDebug, setRain, rain: () => U.uRainK.value, setSun, setStage, setAway, setLight, setLit, lightDebug, update };
 }

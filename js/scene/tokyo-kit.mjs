@@ -57,7 +57,7 @@ export function kitMeshes(kit, { THREE, U, premul, FRAG, GLSL, VEX }) {
       vec3 l = uAmb * mix(0.60, 0.84, clamp(n.z * 0.5 + 0.5, 0.0, 1.0)) + uSunCol * uSunK * (max(dot(n, uSun), 0.0) * mix(1.12, 1.6, lowSun) * sh + max(uSun.z, 0.0) * 0.14);
       vec3 c = lin(paint * l);
       float sf = clamp(dot(n, uSun) * 3.0, 0.0, 1.0);
-      return c * mix(vec3(1.0), mix(mix(vec3(0.92, 0.82, 0.92), vec3(0.74, 0.70, 1.02), smoothstep(1400.0, 3200.0, length(p - uCamPos))), vec3(1.10, 0.98, 0.86), sf), uTwi * (1.0 - uOver) * uDay);
+      return c * mix(vec3(1.0), mix(mix(mix(vec3(0.92, 0.82, 0.92), vec3(0.88, 0.91, 0.98), uDawn), mix(vec3(0.74, 0.70, 1.02), vec3(0.78, 0.84, 1.00), uDawn), smoothstep(1400.0, 3200.0, length(p - uCamPos))), mix(vec3(1.10, 0.98, 0.86), vec3(1.04, 0.99, 0.95), uDawn), sf), uTwi * (1.0 - uOver) * uDay);
     }
     vec3 paintOf(vec3 rgb, float z){ if (rgb.r < 6.5) return rgb; float k = max(floor(z / ${(47.57 * VEX).toFixed(2)}), 0.0); return mod(k, 2.0) < 0.5 ? vec3(0.90, 0.29, 0.10) : vec3(0.80, 0.79, 0.76); }
     float breathe(float ph){ return uStill > 0.5 ? 1.0 : 0.25 + 0.75 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(uClock * 2.6 + ph * 6.2832)); }
@@ -108,7 +108,7 @@ export function kitMeshes(kit, { THREE, U, premul, FRAG, GLSL, VEX }) {
           if (min(a.z, b.z) < NEAR_M || limbCut(p) < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           vec2 da = devOf(a), db = devOf(b), d = db - da; float L = length(d); d = L > 1e-3 ? d / L : vec2(1.0, 0.0);
           float lamp = iB.w > 1.5 && iB.w < 2.5 ? 1.0 : 0.0;
-          float w = iA.w * lensScale(c) * uLens.z, wpx = max(w, mix(1.15, max(1.9 * lensSwell(c) * RING_K, 0.8), lamp) * uDpr), hw = 0.5 * wpx + 0.75 * uDpr;
+          float w = iA.w * lensScale(c) * uLens.z, wpx = max(w, mix(1.15, max(min(2.1 * lensSwell(c) * RING_K, 0.62 * iC.a * lensScale(c) * uLens.z / uDpr), 0.9), lamp) * uDpr), hw = 0.5 * wpx + 0.75 * uDpr;   // a lamp: a point of its own, smaller where the next one stands close
           vec2 dv = mix(da, db, position.x) + vec2(-d.y, d.x) * position.y * hw + d * (position.x * 2.0 - 1.0) * min(0.5 * wpx, 0.4 * uDpr);
           vec3 eye = normalize(uCamPos - bend(p)), ax = normalize(iB.xyz - iA.xyz + vec3(0.0, 0.0, 1e-4));
           vS = normalize(cross(eye, ax) + 1e-5); vV = eye; vP = p; vT = length(c); vC = iC; vE = vec4(iE.rgb, iB.w);
@@ -122,7 +122,7 @@ export function kitMeshes(kit, { THREE, U, premul, FRAG, GLSL, VEX }) {
           vec3 lamp = vec3(0.0);
           if (mode > 1.5 && mode < 2.5) {   // a string of lamps along the cable, never dimmed to nothing far off
             float s = vK.w / max(vC.a, 1.0), fs = fwidth(s), d = abs(fract(s) - 0.5);
-            float bulb = mix(exp(-d * d / (0.010 + fs * fs * 0.5)) * 2.1, 0.75, smoothstep(0.30, 0.9, fs));
+            float ac = vK.x / max(vK.y, 0.5), bulb = mix(exp(-d * d / (0.005 + fs * fs * 0.35) - ac * ac * 2.4) * 3.0, 0.34, smoothstep(0.25, 0.7, fs));   // each lamp by itself; where they stand closer than the pixels, a dim line
             lamp = vE.rgb * bulb * on * e * max(vK.z, 0.75) * mix(0.45, 1.0, clamp(RING_K, 0.0, 1.0));
           }
           if (a < 0.003 && lamp.r + lamp.g + lamp.b < 0.003) discard;

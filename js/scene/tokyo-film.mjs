@@ -10,7 +10,7 @@
  *   is as it was. The sky keeps its own blue through the blue hour: the smoke comes up in it as it gets dark.
  * Where a device cannot draw to a half-float picture there is no film (createFilm returns null) and the level is not built. */
 import * as THREE from 'three';
-import { LOOK, num, vec3 } from './look.mjs?v=1';
+import { LOOK, num, vec3 } from './look.mjs?v=2';
 
 const TRI = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /* the first step down weighs down single hot pixels, so a lit window a pixel wide does not flash as the view turns */
@@ -60,19 +60,19 @@ const DEVELOP = /* glsl */`
   vec3 toScreen(vec3 c){ float m = max(max(c.r, c.g), max(c.b, 1e-5)), v = sh(m); vec3 s = toSRGB(c * (v / m)); return mix(s, vec3(max(max(s.r, s.g), s.b)), 0.50 * smoothstep(0.9, 7.0, m)); }`;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 /* The film's light. uNight: how much of it there is, where the horizon stands in the ring, how much light of its own the sky has (dawn, dusk), and how much of
-   its deep blue (the blue hour). c: the graded
+   its deep blue (the blue hour); uBow: how far the horizon bows down toward the ring's sides under the lens (at x, uBow x x). c: the graded
    picture, linear; p: its place in the ring, y up. (tokyo-relight.mjs filmed is its twin off the GPU, for the ground, without the smoke.) */
 const FILMED = /* glsl */`
-  uniform vec4 uNight;
+  uniform vec4 uNight; uniform float uBow;
   vec3 filmed(vec3 c, vec2 p){
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), blue = c.b / max(c.r, 1e-4), y = p.y - uNight.y;
-    vec3 cool = mix(l * vec3(0.66, 1.10, 1.14), c, uNight.z * smoothstep(0.0, 0.06, y));   // a cool light stays cool; the pale blues of a lit sky stay as they are (teal, they drew a green line between its blue and its gold)
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), blue = c.b / max(c.r, 1e-4), y = p.y - uNight.y, over = smoothstep(-0.02, 0.012, y + uBow * p.x * p.x), own = uNight.z * over;   // over: over the horizon, wherever it stands there
+    vec3 cool = mix(l * vec3(0.66, 1.10, 1.14), c, own);   // a cool light stays cool; the pale blues of a lit sky stay as they are (teal, they drew a green line between its blue and its gold)
     vec3 lamp = l * mix(${vec3(LOOK.tokyo.lamp)}, ${vec3(LOOK.tokyo.lampBright)}, smoothstep(0.20, 1.2, l));
-    vec3 lit = mix(mix(lamp, c * vec3(1.15, 0.94, 0.68), ${num(LOOK.tokyo.ownColours)}), cool, 0.85 * smoothstep(0.62, 0.92, blue));
-    vec3 g = mix(l * ${vec3(LOOK.tokyo.dark)}, lit, smoothstep(0.018, 0.22, l));
+    vec3 lit = mix(mix(lamp, c * vec3(1.15, 0.94, 0.68), ${num(LOOK.tokyo.ownColours)}), cool, 0.85 * smoothstep(mix(0.62, 0.26, own), mix(0.92, 1.25, own), blue));   // in a lit sky the gold goes over into the blue by way of rose, slowly
+    vec3 g = mix(mix(l * ${vec3(LOOK.tokyo.dark)}, c, own), lit, smoothstep(0.018, 0.22, l));   // (the dark of a lit sky is its own, not teal: it had left a green strip along the evening's horizon)
     float far = smoothstep(-0.74, 0.0, y) * (1.0 - 0.70 * smoothstep(0.04, 0.83, y));
     g = mix(g, ${vec3(LOOK.tokyo.smoke)} * (0.42 + 1.1 * min(l, 1.0)), far * ${num(LOOK.tokyo.smokeK)}) + vec3(0.0010, 0.0026, 0.0030);
-    float eve = uNight.w * smoothstep(0.0, 0.06, y);
+    float eve = uNight.w * over;
     return mix(g, c, 0.94 * smoothstep(1.05, 1.50, blue) * smoothstep(mix(0.045, 0.0, eve), mix(0.17, 0.004, eve), l));   // a bright blue is the sky's own; in the blue hour a deep one too
   }
   // what stands behind the clear night's sky, which is thin (its stars come through): the smoke low down, a little teal high up; for the screen. Over the
@@ -103,7 +103,7 @@ export function createFilm({ renderer, scene, U, order = 5.4 }) {
   const G = { uGrade: { value: new THREE.Vector4(1, 0, 1, 1) }, uShade: { value: new THREE.Vector3(1, 1, 1) }, uHigh: { value: new THREE.Vector3(1, 1, 1) } };
   const ps = new THREE.Scene(), pm = new THREE.Mesh(tri, first); pm.frustumCulled = false; ps.add(pm);
 
-  const Q = { tFilm: T(), tBloom: T(), uLens: U.uLens, uRes: U.uRes, uDpr: U.uDpr, uMap: { value: new THREE.Vector4() }, uFade: { value: 0 }, uNight: { value: new THREE.Vector4() }, ...G };
+  const Q = { tFilm: T(), tBloom: T(), uLens: U.uLens, uRes: U.uRes, uDpr: U.uDpr, uMap: { value: new THREE.Vector4() }, uFade: { value: 0 }, uNight: { value: new THREE.Vector4() }, uBow: { value: 0 }, ...G };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: Q, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'uniform vec4 uLens; uniform vec2 uRes; void main(){ gl_Position = vec4((uLens.xy + position.xy * (uLens.z + 3.0)) / uRes * 2.0 - 1.0, 0.0, 1.0); }',
@@ -169,7 +169,7 @@ export function createFilm({ renderer, scene, U, order = 5.4 }) {
     place() { const m = Q.uMap.value; m.x = U.uLens.value.x - inX; m.y = U.uLens.value.y - inY; return Math.max(Math.abs(m.x - Math.round(m.x)), Math.abs(m.y - Math.round(m.y))); },
     /** The level's share of the ring (0: nothing is drawn, on the film or on the page). */
     setFade(a) { Q.uFade.value = a; quad.visible = a > 0.002; if (!quad.visible) fresh = true; },
-    grade(g) { Q.uNight.value.set(g.film ?? 0, g.horizon ?? 0, g.sky ?? 0, g.evening ?? 0); G.uGrade.value.set(g.exposure, bloom ? g.bloom : 0, g.contrast, g.sat); G.uShade.value.fromArray(g.shade); G.uHigh.value.fromArray(g.high); },
+    grade(g) { Q.uNight.value.set(g.film ?? 0, g.horizon ?? 0, g.sky ?? 0, g.evening ?? 0); Q.uBow.value = g.bow ?? 0; G.uGrade.value.set(g.exposure, bloom ? g.bloom : 0, g.contrast, g.sat); G.uShade.value.fromArray(g.shade); G.uHigh.value.fromArray(g.high); },
     /** The speed governor's step for a slow machine: no bloom. (The averaging stays: it costs next to nothing, and without it every edge shimmers.) */
     setPlain(v) { bloom = !v; },
     /** Its own passes' programs, ahead of the first frame: into(object) compiles for a half-float picture; the quad for the page. */

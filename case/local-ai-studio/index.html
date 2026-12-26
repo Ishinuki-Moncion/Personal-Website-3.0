@@ -26,8 +26,8 @@
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 <!-- the head film's poster frame early: it is the first thing on the page (the film itself loads when played) -->
 <link rel="preload" href="../../images/case/local-ai-studio/short-one-warm-light.jpg" as="image" fetchpriority="high" />
-<link rel="stylesheet" href="../../css/site.css?v=3.59" />
-<link rel="stylesheet" href="../../css/case.css?v=10" />
+<link rel="stylesheet" href="../../css/site.css?v=3.60" />
+<link rel="stylesheet" href="../../css/case.css?v=11" />
 <!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
      the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
      lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
@@ -85,7 +85,7 @@
   <nav class="nav packet-nav" aria-label="Primary navigation">
     <a class="brand" href="../../" data-home="">
       <span class="dia" aria-hidden="true">◆</span>
-      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+      <span class="name" translate="no">Ishinuki Daikie</span>
     </a>
     <div class="nav-right">
       <div class="nav-links">
@@ -103,7 +103,7 @@
 <main class="packet" id="packet-main">
   <article>
     <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_01</span><span class="packet-kicker-text">Engineering case study — personal project</span></p>
+      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 01</span><span class="packet-kicker-text">Engineering case study — personal project</span></p>
       <h1>A Local AI Studio on One AMD GPU</h1>
       <p class="packet-summary">Fully local on one 16 GB AMD GPU: from a prompt to a finished vertical Short in English or Japanese, with images, edits, video, lip-sync, voice and music.</p>
     </header>
@@ -125,10 +125,10 @@
          section being read; without scripting it is a plain row of links) -->
     <nav class="packet-contents" aria-label="Sections of this page">
       <ol>
+        <li><a href="#making-it-run-on-16-gb">Running on 16 GB</a></li>
         <li><a href="#pictures-and-edits-in-plain-words">Pictures and edits</a></li>
         <li><a href="#one-character-kept-the-same">One character</a></li>
         <li><a href="#from-a-still-to-a-finished-short">Still to Short</a></li>
-        <li><a href="#making-it-run-on-16-gb">Running on 16 GB</a></li>
         <li><a href="#ai-agents-drive-it">AI agents</a></li>
         <li><a href="#what-did-not-work">What did not work</a></li>
         <li><a href="#check-it-yourself">Check it yourself</a></li>
@@ -144,6 +144,106 @@
 
 
 
+
+      <section class="packet-section" id="making-it-run-on-16-gb">
+        <h2>Making it run on 16 GB</h2>
+        <p>Most of the work was making it fast enough to use on one AMD card under Windows.</p>
+        <p>Windows was quietly moving graphics memory into system memory. Images took 60 s per step with Qwen-Image and 106 s with Krea. Two ComfyUI settings (--reserve-vram 4 and --disable-smart-memory) stopped it: 1.15 s per step, about 57 s per image.</p>
+        <p>Lip-sync was the heaviest job. InfiniteTalk first took 53 minutes for 6 seconds of video. Two fixes, keeping one part in fp16 and rendering in chained windows of 81 frames, brought it to 10 seconds in 15.7 minutes. LongCat-Video-Avatar did not fit at all until a smaller w4a8 file and two settings made room. It then made 9.8 seconds in 23 minutes, with clearer mouth shapes, and became the default.</p>
+        <p>In December, new int8 model files were tested against the files in use with the same seeds and prompts, and swapped in only where the pictures matched. 53 GB of old files were removed after the comparison sheets were checked.</p>
+      <figure class="packet-metrics">
+        <table>
+          <caption>Measured on the one PC</caption>
+          <thead><tr><th scope="col">Metric</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>
+        <tr>
+          <th scope="row">Qwen-Image, time per step (the memory fix)</th>
+          <td>60 s</td>
+          <td>1.15 s</td>
+        </tr>
+        <tr>
+          <th scope="row">InfiniteTalk lip-sync</th>
+          <td>6 s of video in 53 min</td>
+          <td>10 s in 15.7 min</td>
+        </tr>
+        <tr>
+          <th scope="row">LongCat memory commit (--cache-none)</th>
+          <td>34 GB</td>
+          <td>18 GB</td>
+        </tr>
+        <tr>
+          <th scope="row">LongCat first step (--use-ck-attention)</th>
+          <td>121 s</td>
+          <td>37 s</td>
+        </tr>
+        <tr>
+          <th scope="row">Qwen-Image 2.1, Q8 file to int8 file</th>
+          <td>1.07 it/s</td>
+          <td>1.95 it/s</td>
+        </tr>
+        <tr>
+          <th scope="row">Qwen-Image 2.1 with a LoRA, Q8 to int8</th>
+          <td>0.66 it/s</td>
+          <td>1.95 it/s</td>
+        </tr>
+        <tr>
+          <th scope="row">Krea 2 Turbo, Q8 to int8 (from the 2nd image)</th>
+          <td>27 s/step</td>
+          <td>4.1 s/step</td>
+        </tr>
+        <tr>
+          <th scope="row">Qwen-Image 2.1 Turbo, Q8 + LoRA to one int8 file</th>
+          <td>2.5 s/step</td>
+          <td>0.4 s/step</td>
+        </tr>
+          </tbody>
+        </table>
+      </figure>
+        <div class="packet-gallery packet-gallery--three">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-ab.avif" />
+              <img src="../../images/case/local-ai-studio/int8-ab.jpg" width="1000" height="1000" alt="A comparison sheet of four pictures of a cat asleep on a cafe counter at night: two seeds, each made with the old Q8 file (top) and with the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Qwen-Image 2.1: the Q8 file against int8. Same seed and prompt, same image.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-krea.avif" />
+              <img src="../../images/case/local-ai-studio/int8-krea.jpg" width="1000" height="1000" alt="A comparison sheet of four photos of a young woman in a beige trench coat at a busy street crossing with Japanese shop signs: two seeds, each made with the Q8 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Krea 2 Turbo: the Q8 file with a bf16 text encoder against int8 with an int8 encoder. Same look; int8 stays at 4.1 s per step on every image, where Q8 slowed to 27 s per step from the second.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-krea-lora.avif" />
+              <img src="../../images/case/local-ai-studio/int8-krea-lora.jpg" width="1000" height="1000" alt="A comparison sheet of four photos of the same woman in a trench coat at the crossing, made with a realism LoRA: two seeds, each made with the Q6 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>Krea 2 Turbo with a realism LoRA: the Q6 file against int8. With a LoRA, int8 is 2x faster than Q6.</figcaption>
+          </figure>
+          <p class="packet-gallery-cap">Comparison sheets: one seed a column, the old model file on top, the int8 file below.</p>
+        </div>
+        <div class="packet-gallery packet-gallery--two">
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-moss.avif" />
+              <img src="../../images/case/local-ai-studio/int8-moss.jpg" width="1000" height="1000" alt="A comparison sheet of four pictures of a figure in a long white coat under a lit MOSS cinema sign on a wet night street: two seeds, each made with the bf16 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>MOSS-Image: bf16 against int8. int8 about twice as fast as bf16, same image.</figcaption>
+          </figure>
+          <figure class="packet-tile">
+            <picture>
+              <source type="image/avif" srcset="../../images/case/local-ai-studio/midnight-ramen.avif" />
+              <img src="../../images/case/local-ai-studio/midnight-ramen.jpg" width="800" height="800" alt="A poster for an invented shop: MIDNIGHT RAMEN in large white letters above a bowl of ramen with a halved egg, nori, sliced pork and spring onions on a dark wooden table." loading="lazy" decoding="async" />
+            </picture>
+            <figcaption>A poster from the old Q8 file with a turbo LoRA, at 2.5 s per step. The one int8 Turbo file makes the same poster at 0.4 s per step.</figcaption>
+          </figure>
+        </div>
+        <figure class="packet-graph">
+          <a class="packet-graph-view" href="../../images/case/local-ai-studio/graph-longcat.svg" target="_blank" rel="noopener"><img src="../../images/case/local-ai-studio/graph-longcat.svg" width="1392" height="1088" alt="The lip-sync workflow drawn as a node graph: a picture and a voice line are loaded, the voice is encoded, and the avatar video model makes the film that is saved." loading="lazy" decoding="async" /><span class="sr-only"> (opens the graph full size in a new tab)</span></a>
+          <figcaption>The graph that made the lip-sync: ten nodes. A picture and a voice line go in, LongCat-Video-Avatar's audio encoder and video model run, and a film comes out. <a class="packet-inline-link" href="files/longcat-lipsync_workflow.json" download>Its workflow file (JSON)</a></figcaption>
+        </figure>
+      </section>
 
       <section class="packet-section" id="pictures-and-edits-in-plain-words">
         <h2>Pictures, and edits in plain words</h2>
@@ -179,7 +279,7 @@
               <source type="image/avif" srcset="../../images/case/local-ai-studio/fisherman.avif" />
               <img src="../../images/case/local-ai-studio/fisherman.jpg" width="800" height="800" alt="A photoreal portrait of an old fisherman in a flat cap mending a net on a wooden pier at sunrise, boats in the morning mist behind him." loading="lazy" decoding="async" />
             </picture>
-            <figcaption>A photoreal portrait at sunrise. Krea 2 Turbo, 57 s (14.5 min before the memory fix below).</figcaption>
+            <figcaption>A photoreal portrait at sunrise. Krea 2 Turbo, 57 s (14.5 min before the memory fix above).</figcaption>
           </figure>
           <figure class="packet-tile">
             <picture>
@@ -337,106 +437,6 @@
         </figure>
       </section>
 
-      <section class="packet-section" id="making-it-run-on-16-gb">
-        <h2>Making it run on 16 GB</h2>
-        <p>Most of the work was making it fast enough to use on one AMD card under Windows.</p>
-        <p>Windows was quietly moving graphics memory into system memory. Images took 60 s per step with Qwen-Image and 106 s with Krea. Two ComfyUI settings (--reserve-vram 4 and --disable-smart-memory) stopped it: 1.15 s per step, about 57 s per image.</p>
-        <p>Lip-sync was the heaviest job. InfiniteTalk first took 53 minutes for 6 seconds of video. Two fixes, keeping one part in fp16 and rendering in chained windows of 81 frames, brought it to 10 seconds in 15.7 minutes. LongCat-Video-Avatar did not fit at all until a smaller w4a8 file and two settings made room. It then made 9.8 seconds in 23 minutes, with clearer mouth shapes, and became the default.</p>
-        <p>In December, new int8 model files were tested against the files in use with the same seeds and prompts, and swapped in only where the pictures matched. 53 GB of old files were removed after the comparison sheets were checked.</p>
-      <figure class="packet-metrics">
-        <table>
-          <caption>Measured on the one PC</caption>
-          <thead><tr><th scope="col">Metric</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
-          <tbody>
-        <tr>
-          <th scope="row">Qwen-Image, time per step (the memory fix)</th>
-          <td>60 s</td>
-          <td>1.15 s</td>
-        </tr>
-        <tr>
-          <th scope="row">InfiniteTalk lip-sync</th>
-          <td>6 s of video in 53 min</td>
-          <td>10 s in 15.7 min</td>
-        </tr>
-        <tr>
-          <th scope="row">LongCat memory commit (--cache-none)</th>
-          <td>34 GB</td>
-          <td>18 GB</td>
-        </tr>
-        <tr>
-          <th scope="row">LongCat first step (--use-ck-attention)</th>
-          <td>121 s</td>
-          <td>37 s</td>
-        </tr>
-        <tr>
-          <th scope="row">Qwen-Image 2.1, Q8 file to int8 file</th>
-          <td>1.07 it/s</td>
-          <td>1.95 it/s</td>
-        </tr>
-        <tr>
-          <th scope="row">Qwen-Image 2.1 with a LoRA, Q8 to int8</th>
-          <td>0.66 it/s</td>
-          <td>1.95 it/s</td>
-        </tr>
-        <tr>
-          <th scope="row">Krea 2 Turbo, Q8 to int8 (from the 2nd image)</th>
-          <td>27 s/step</td>
-          <td>4.1 s/step</td>
-        </tr>
-        <tr>
-          <th scope="row">Qwen-Image 2.1 Turbo, Q8 + LoRA to one int8 file</th>
-          <td>2.5 s/step</td>
-          <td>0.4 s/step</td>
-        </tr>
-          </tbody>
-        </table>
-      </figure>
-        <div class="packet-gallery packet-gallery--three">
-          <figure class="packet-tile">
-            <picture>
-              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-ab.avif" />
-              <img src="../../images/case/local-ai-studio/int8-ab.jpg" width="1000" height="1000" alt="A comparison sheet of four pictures of a cat asleep on a cafe counter at night: two seeds, each made with the old Q8 file (top) and with the int8 file (bottom)." loading="lazy" decoding="async" />
-            </picture>
-            <figcaption>Qwen-Image 2.1: the Q8 file against int8. Same seed and prompt, same image.</figcaption>
-          </figure>
-          <figure class="packet-tile">
-            <picture>
-              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-krea.avif" />
-              <img src="../../images/case/local-ai-studio/int8-krea.jpg" width="1000" height="1000" alt="A comparison sheet of four photos of a young woman in a beige trench coat at a busy street crossing with Japanese shop signs: two seeds, each made with the Q8 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
-            </picture>
-            <figcaption>Krea 2 Turbo: the Q8 file with a bf16 text encoder against int8 with an int8 encoder. Same look; int8 stays at 4.1 s per step on every image, where Q8 slowed to 27 s per step from the second.</figcaption>
-          </figure>
-          <figure class="packet-tile">
-            <picture>
-              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-krea-lora.avif" />
-              <img src="../../images/case/local-ai-studio/int8-krea-lora.jpg" width="1000" height="1000" alt="A comparison sheet of four photos of the same woman in a trench coat at the crossing, made with a realism LoRA: two seeds, each made with the Q6 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
-            </picture>
-            <figcaption>Krea 2 Turbo with a realism LoRA: the Q6 file against int8. With a LoRA, int8 is 2x faster than Q6.</figcaption>
-          </figure>
-          <p class="packet-gallery-cap">Comparison sheets: one seed a column, the old model file on top, the int8 file below.</p>
-        </div>
-        <div class="packet-gallery packet-gallery--two">
-          <figure class="packet-tile">
-            <picture>
-              <source type="image/avif" srcset="../../images/case/local-ai-studio/int8-moss.avif" />
-              <img src="../../images/case/local-ai-studio/int8-moss.jpg" width="1000" height="1000" alt="A comparison sheet of four pictures of a figure in a long white coat under a lit MOSS cinema sign on a wet night street: two seeds, each made with the bf16 file (top) and the int8 file (bottom)." loading="lazy" decoding="async" />
-            </picture>
-            <figcaption>MOSS-Image: bf16 against int8. int8 about twice as fast as bf16, same image.</figcaption>
-          </figure>
-          <figure class="packet-tile">
-            <picture>
-              <source type="image/avif" srcset="../../images/case/local-ai-studio/midnight-ramen.avif" />
-              <img src="../../images/case/local-ai-studio/midnight-ramen.jpg" width="800" height="800" alt="A poster for an invented shop: MIDNIGHT RAMEN in large white letters above a bowl of ramen with a halved egg, nori, sliced pork and spring onions on a dark wooden table." loading="lazy" decoding="async" />
-            </picture>
-            <figcaption>The same poster from the old Q8 file with a turbo LoRA, at 2.5 s per step. The one int8 Turbo file makes it at 0.4 s per step.</figcaption>
-          </figure>
-        </div>
-        <figure class="packet-graph">
-          <a class="packet-graph-view" href="../../images/case/local-ai-studio/graph-longcat.svg" target="_blank" rel="noopener"><img src="../../images/case/local-ai-studio/graph-longcat.svg" width="1392" height="1088" alt="The lip-sync workflow drawn as a node graph: a picture and a voice line are loaded, the voice is encoded, and the avatar video model makes the film that is saved." loading="lazy" decoding="async" /><span class="sr-only"> (opens the graph full size in a new tab)</span></a>
-          <figcaption>The graph that made the lip-sync: ten nodes. A picture and a voice line go in, LongCat-Video-Avatar's audio encoder and video model run, and a film comes out. <a class="packet-inline-link" href="files/longcat-lipsync_workflow.json" download>Its workflow file (JSON)</a></figcaption>
-        </figure>
-      </section>
-
       <section class="packet-section" id="ai-agents-drive-it">
         <h2>AI agents drive it</h2>
         <p>A small tool server (MCP) lets AI agents drive ComfyUI, and the bridge swaps the agent's model and ComfyUI on the one card. The setups became workflow recipes, 22 of them, so each new job starts from a tested graph instead of a blank one.</p>
@@ -490,11 +490,11 @@
   <nav class="packet-pager" aria-label="More case studies">
     <a class="pager-link pager-prev" href="../tokyo-apartment-hunt/" rel="prev">
       <span class="pager-shot pager-shot--none" aria-hidden="true"></span>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_07</span><span class="pager-title">Tokyo Apartment Hunt</span></span>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 07</span><span class="pager-title">Tokyo Apartment Hunt</span></span>
     </a>
     <a class="pager-link pager-next" href="../night-shift-studio/" rel="next">
       <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/night-shift-studio-thumb.avif" /><img src="../../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_02</span><span class="pager-title">Night-Shift Studio</span></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 02</span><span class="pager-title">Night-Shift Studio</span></span>
     </a>
   </nav>
 

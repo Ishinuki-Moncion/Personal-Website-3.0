@@ -14,19 +14,19 @@
      driver on every engine (ruling of record, v3.3 spec §3.5). */
   const SDA = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: view()'));
 
-  /* Motion L3 — boxed state-word on section lock: one bracketed keyword snaps in then
+  /* Motion L3 — boxed state-word on section lock: one word in a box snaps in, then
      holds/fades at the lower field. Transient (attaches to the one thing that changed),
      reduced-gated, and skips 'home' so the hero cue is never covered. */
   const stateFlashEl = document.querySelector('.state-flash');
   function flashState(id) {
     if (reduced || !stateFlashEl || id === 'home') return;
-    stateFlashEl.textContent = id;                 // section id; CSS upper-cases it
+    stateFlashEl.textContent = id.charAt(0).toUpperCase() + id.slice(1);   // a section's id, or a level's name
     stateFlashEl.classList.remove('show');
     void stateFlashEl.offsetWidth;                 // reflow → restart the snap-in
     stateFlashEl.classList.add('show');
   }
   /* The scene (Night over Tokyo, step 2; the only one since the older scene was removed) sets window.__sceneOwnsStateWord and names the
-     LEVEL (ORBIT, JAPAN, TOKYO) through this same word when its view arrives, once per arrival; the section
+     LEVEL (Orbit, Japan, Tokyo) through this same word when its view arrives, once per arrival; the section
      change below then leaves the word alone. Where it is not set (no scene), the word is the section's. */
   window.__flashState = flashState;
   const GLYPHS = 'ｱｲｳｴｵｶｷｸ01<>/\\#$%日本開発ABCDEF';
@@ -83,6 +83,10 @@
       if (d) el.style.setProperty('--d', d);
       return el;
     });
+    /* the last section comes whole (2026-12-25): where the menu lands on Contact, its buttons often stood in the window just under the line below and
+       stayed unseen until the next scroll. What follows its heading comes with the heading, each part after its own delay. */
+    const close = document.getElementById('contact-title');
+    for (const el of reveals) if (close && el !== close && el.closest('#contact') && !el.matches('.sec-label')) el.revealsWith = close;
     counters = [...document.querySelectorAll('[data-count]')];
     parallaxEls = [...document.querySelectorAll('[data-parallax]')];
   }
@@ -106,7 +110,7 @@
   function dueReveals(vh) {
     const due = { reveals: [], counters: [], coord: false };
     for (let i = reveals.length - 1; i >= 0; i--) {
-      if (reveals[i].getBoundingClientRect().top < vh * 0.92) due.reveals.push(i);
+      if ((reveals[i].revealsWith || reveals[i]).getBoundingClientRect().top < vh * 0.92) due.reveals.push(i);
     }
     for (let i = counters.length - 1; i >= 0; i--) {
       if (counters[i].getBoundingClientRect().top < vh * 0.85) due.counters.push(i);

@@ -4,7 +4,7 @@
  * fetches one, when TOKYO is asked for, never before. AVIF, else JPEG; a picture that does not come changes nothing: the
  * hologram goes on standing in, silently. */
 import * as THREE from 'three';
-import { phaseOf } from './tokyo-light.mjs?v=3';
+import { phaseOf } from './tokyo-light.mjs?v=4';
 
 export const stillURL = (name, ext) => new URL(`../../images/still/tokyo-${name}.${ext}`, import.meta.url).href;
 

@@ -31,18 +31,18 @@ import {
 } from './tokyo.mjs?v=3';
 import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';
 import { LENS_GLSL, LENS_CUT, cutsFor, fitLens, rayOf, toRing } from './tokyo-lens.mjs?v=1';
-import { RELIT, RELIT_CITY, RELIT_GROUND, RELIT_ROAD, relitLook, relitGrade, relitTones } from './tokyo-relight.mjs?v=1';
-import { patchCity, tokyoTower, skytree, rainbowBridge, crossings, BRIDGE_GLSL, deckAt, onBridge, cutRun, isBridgeRun } from './tokyo-landmarks.mjs?v=1';
-import { makeKit, kitMeshes, treeSpots, treeMesh } from './tokyo-kit.mjs?v=1';
+import { RELIT, RELIT_CITY, RELIT_GROUND, RELIT_ROAD, relitLook, relitGrade, relitTones } from './tokyo-relight.mjs?v=2';
+import { patchCity, tokyoTower, skytree, rainbowBridge, crossings, BRIDGE_GLSL, WAY, deckAt, onBridge, cutRun, isBridgeRun } from './tokyo-landmarks.mjs?v=2';
+import { makeKit, kitMeshes, treeSpots, treeMesh } from './tokyo-kit.mjs?v=2';
 import { blocksOf, seenSteps } from './tokyo-seen.mjs?v=1';
-import { BEACH, fujiTV, onBeach, rooftops, roadTrees } from './tokyo-near.mjs?v=1';
+import { BEACH, fujiTV, onBeach, rooftops, roadTrees } from './tokyo-near.mjs?v=2';
 import { createBoats } from './tokyo-boats.mjs?v=1';
-import { createSky } from './tokyo-sky.mjs?v=1';
+import { createSky } from './tokyo-sky.mjs?v=2';
 import { TOKYO_LINES } from './data/tokyo-map.mjs?v=1';
-import { loadCityAsync } from './data/tokyo-city.mjs?v=2';
+import { decodeCityAsync, loadCityAsync } from './data/tokyo-city.mjs?v=2';
 import { TOKYO, latLonToXYZ } from './data/places.mjs?v=2';
-import { lightState, hourJST, BENDS, BEND } from './tokyo-light.mjs?v=3';
-import { buildMovers3, buildCars3, INST_FLOATS, NC_MAX, CAR_FLOATS, TIME_K3 } from './tokyo-movers.mjs?v=3';
+import { lightState, hourJST, BENDS, BEND } from './tokyo-light.mjs?v=4';
+import { buildMovers3, buildCars3, INST_FLOATS, NC_MAX, CAR_FLOATS, TIME_K3 } from './tokyo-movers.mjs?v=4';
 import { decodeLod2Async } from './data/tokyo-lod2.mjs?v=1';
 
 export const URL_G = new URL('./data/tokyo-ground.bin.gz?v=1', import.meta.url).href;
@@ -56,7 +56,7 @@ export const URL_L2 = new URL('./data/tokyo-lod2.bin.gz?v=1', import.meta.url).h
 export const MODELS_NEAR = 5200;
 /** L2: the swap's cross-fade (s), the data texture's width (texels; two a building), the facing cull's margin (cos). */
 export const L2 = { fade: 0.45, texW: 2048, faceMargin: 0.14, slice: 9 };   // slice: ms of work between pauses (the level's own budget when smaller)
-/** The detailed models' file, fetched and gunzipped (the decode is the level's, in slices): the raw bytes. */
+/** The detailed models' file, or the low buildings', fetched and gunzipped (the decode is the level's, in slices): the raw bytes. */
 export async function fetchLod2Raw(url = URL_L2) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`tokyo-lod2: ${res.status}`);
@@ -92,6 +92,15 @@ export function horizonDipZ(p, F, focus, k) {
   for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; d[0] = fx * Math.cos(m); d[1] = fy * Math.cos(m); d[2] = Math.sin(m); if (bentHit(p, d, focus, k) < Infinity) lo = m; else hi = m; }
   return Math.sin(hi);
 }        // round 2: only blocks over this are glass towers; below, warm concrete, cream, brick, stone
+/** How high over the ground (drawn metres) something at a place may stand and still count as the place itself: two storeys. */
+export const PLACE_SEEN = 12;
+/** Is a place on the plain at (x, y) seen from p over the bent ground? It is when what stands two storeys high there would be. By height and not
+    by the metres of ground in front of it: near the horizon the line of sight grazes the ground, and 600 m of it hide less than a metre. Ueno and
+    Shinjuku stand just there, ten kilometres off: by the metres of ground their names came and went as the eye followed the pointer. */
+export function placeSeen(p, x, y, focus, k) {
+  const dx = x - p[0], dy = y - p[1], dz = PLACE_SEEN - ((x - focus.x) ** 2 + (y - focus.y) ** 2) * k - (dx * dx + dy * dy) / (2 * R_EARTH) - p[2], l = Math.hypot(dx, dy, dz);
+  return bentHit(p, [dx / l, dy / l, dz / l], focus, k) >= l - 12;
+}
 /** The designed bend's constant 1 / (2 Rb) for a name (tokyo-light.mjs BENDS; the level's is gentle); 0 = flat. One
     uniform (uBendK), so the Japan level can animate it later. */
 export const BEND_K = name => { const R = BENDS[name] ?? BENDS[BEND]; return R > 0 ? 1 / (2 * R) : 0; };
@@ -194,7 +203,8 @@ const GLSL = /* glsl */`
   ${LENS_GLSL}
   uniform vec3 uCamPos, uCamF, uCamR, uCamU, uSun;
   uniform vec3 uSunCol, uZen, uMid, uHor, uSunSide, uAmb, uLimb, uCloudLit; uniform vec4 uWin;   // uWin: work, home, shop, lamps
-  uniform float uSunK, uDay, uTwi, uHazeK, uWet, uGlitter, uOver, uCityGlow, uShadow, uCloud, uCloudH, uCloudA;
+  uniform float uSunK, uDay, uTwi, uHazeK, uWet, uGlitter, uOver, uCityGlow, uShadow, uCloud, uCloudH, uCloudA, uDawn;
+  uniform mat2 uCloudM; uniform float uCloudTh; uniform vec4 uCloudS;   // the clouds' form (tokyo-light.mjs cloudsAt): the ground to the noise's cells; its threshold; edge, lean (m), the sines between which they end
   uniform vec2 uFocus; uniform float uBendK, uDipZ, uTraffic;
   uniform sampler2D uCov; uniform vec4 uCity;
   uniform sampler2D uOcc; uniform vec4 uLit;   // round 4 c2: the city's openness (made at load); uLit: lamp pools, windows' show, 0, 0
@@ -208,7 +218,7 @@ const GLSL = /* glsl */`
   /* T7 points2: straight down from high above, the ground is shaded as the ball it is (darker toward the ring's edge,
      lit from the sun's side, a thin rim of air): the same rule as the Japan map's join (japan.mjs diveBall), by
      uDiveBall (1 seen straight down, 0 once the view has come down to the level's own camera) */
-  uniform float uDiveBall;
+  uniform float uDiveBall, uDiveOpen;   // uDiveOpen: the ground past the wards' blocks is left open, for the plain that lies under it
   vec3 diveBall(vec3 c, vec2 q){
     float r2 = min(dot(q, q), 1.0), r = sqrt(r2), nz = sqrt(1.0 - r2);
     float lam = clamp(dot(vec3(q, nz), uSun) / max(uSun.z, 0.3), 0.3, 1.12);
@@ -245,29 +255,28 @@ const GLSL = /* glsl */`
   float drawK(vec2 w){ return uStill > 0.5 ? 1.0 : smoothstep(w.x, w.y, uDraw); }
   /* ROUND 2 CLOUDS. The noise is turned 37 degrees and shifted between octaves (no octave lines up with another, so
      no tile repeats) and its domain is warped once (no round blobs). A cell of the deck is about 1.9 km (4.2 km
-     overcast); the deck drifts west to east at about 14 m/s. gCloudK: the ring's soft edge (the sky quad sets it). */
+     overcast; at dawn and dusk long bands, 30 by 5.6 km); the deck drifts west to east at about 14 m/s. gCloudK: the ring's soft edge (the sky quad sets it). */
   float gCloudK = 1.0, gCloudCv = 0.0; vec3 gCloudCol = vec3(0.0);
   const mat2 CROT = mat2(0.80, -0.60, 0.60, 0.80);
   float fbmR(vec2 p, int oct){ float a = 0.5, s = 0.0, n = 0.0; for (int i = 0; i < 6; i++){ if (i == oct) break; s += a * vn2(p); n += a; p = CROT * p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s / n; }
   vec2 cloudWind(){ return vec2(13.0, 4.5) * uClock; }
   float cloudN(vec2 w, int oct){
-    vec2 p = (w + cloudWind()) / mix(1900.0, 4200.0, uOver);
+    vec2 p = uCloudM * (w + cloudWind());
     p += 0.40 * vec2(vn2(p * 0.45 + 3.1), vn2(p * 0.45 + 8.7)) - 0.20;
     return fbmR(p, oct);
   }
-  float cloudTh(){ return mix(0.58, 0.24, uCloud); }
   /* the clouds' deck, soft (three octaves, a wide edge): the shadows on the city, large and soft */
-  float cloudSoft(vec2 w){ float th = cloudTh(); return smoothstep(th - 0.08, th + 0.30, cloudN(w, 3)); }
+  float cloudSoft(vec2 w){ return smoothstep(uCloudTh - 0.08, uCloudTh + 0.30, cloudN(w, 3)); }
   /* the sky in direction d: the horizon (orange toward the sun at the golden hour, cooler away from it), a middle band
      (peach to pale green-blue), the zenith; the sun's halo; the city's glow low down at night; and the clouds */
   vec3 skyBase(vec3 d){   // without the clouds: what the glass and the ground's horizon take (the noise of the clouds is most of a shader's size, and of the time its pipeline takes to build)
     float e = max(d.z - uDipZ, 0.0);   // measured from the bent horizon (round 2), not the true horizontal
     vec2 sh = normalize(uSun.xy + vec2(1e-5, 0.0));
-    float az = dot(normalize(d.xy + vec2(1e-5, 0.0)), sh) * 0.5 + 0.5;          // 1 toward the sun, 0 away
+    float az = clamp(dot(normalize(d.xy + vec2(1e-5, 0.0)), sh) * 0.5 + 0.5, 0.0, 1.0);          // 1 toward the sun, 0 away; clamped: rounding takes it a hair under 0 there, and pow() of that is no number (a dotted line up the calm dawn sky)
     vec3 hor = mix(uHor * mix(1.0, 0.78, uTwi), uSunSide, uTwi * pow(az, 2.2));
     vec3 midc = mix(uMid * mix(1.0, 0.8, uTwi * (1.0 - az)), uMid, az);
     vec3 s = mix(hor, midc, smoothstep(0.0, 0.10, e));
-    s = mix(s, uZen * mix(1.0, 0.82, uTwi * (1.0 - az)), smoothstep(0.06, 0.32, e));
+    s = mix(s, uZen * mix(1.0, 0.82, uTwi * (1.0 - az)), smoothstep(0.06, mix(0.32, 0.62, uTwi), e));   // at dawn and dusk the change goes on to the top of the picture: no line where the gold ends
     float c = max(dot(d, uSun), 0.0);
     s += uSunCol * uSunK * (pow(c, 16.0) * 0.30 + pow(c, 900.0) * 3.0) * (1.0 - uOver);
     s += uSunSide * uTwi * pow(c, 6.0) * 0.35 * (1.0 - uOver);
@@ -276,7 +285,7 @@ const GLSL = /* glsl */`
   }
   vec3 skyOf(vec3 d){
     vec3 s = skyBase(d);
-    float e = max(d.z - uDipZ, 0.0), az = dot(normalize(d.xy + vec2(1e-5, 0.0)), normalize(uSun.xy + vec2(1e-5, 0.0))) * 0.5 + 0.5, c = max(dot(d, uSun), 0.0);
+    float e = max(d.z - uDipZ, 0.0), az = clamp(dot(normalize(d.xy + vec2(1e-5, 0.0)), normalize(uSun.xy + vec2(1e-5, 0.0))) * 0.5 + 0.5, 0.0, 1.0), c = max(dot(d, uSun), 0.0);
     // the clouds on their deck (seen from the camera's height); lit by the sun's colour, by night from below by the city
     /* round 2: the deck at least 1.5 km over the eye (the strong bend's camera flies above an overcast's true base); it
        fades out softly toward the bent horizon and with distance, and toward the ring's edge (gCloudK); lit by the
@@ -295,14 +304,14 @@ const GLSL = /* glsl */`
       /* round 3: in the blue hour and at night (clear) the clouds are few, thin and low near the horizon, a little
          darker than the sky with a faint warm underside: the sky's deep gradient is the picture, not the clouds */
       float nk = (1.0 - smoothstep(0.12, 0.6, uDay)) * (1.0 - uOver);
-      float n = cloudN(w, 6), th = cloudTh() + 0.13 * nk;
-      float cv = smoothstep(th - 0.012, th + mix(0.17, 0.34, uOver), n); cv = mix(cv * (1.35 - 0.35 * cv), cv, uOver) * (1.0 - smoothstep(60000.0, 200000.0, tc));   // the edge thins out over a quarter of the cloud
+      float n = cloudN(w, 6), th = uCloudTh + 0.13 * nk;
+      float cv = smoothstep(th - 0.012, th + uCloudS.x, n); cv = mix(cv * (1.35 - 0.35 * cv), cv, uOver) * (1.0 - smoothstep(60000.0, 200000.0, tc)) * (1.0 - smoothstep(uCloudS.z, uCloudS.w, e));   // the edge thins out over a quarter of the cloud
       cv *= mix(1.0, 0.45 * (1.0 - smoothstep(0.02, 0.20, e)), nk);
       // a cloud's body: bright at its thin edges, greyer in its thick core (its base, seen from under it)
       float core = smoothstep(0.02, 0.26, n - th);
       vec3 cl = uCloudLit * mix(1.08, mix(0.95, 0.80, uDay), core * (1.0 - 0.6 * uOver));
       /* it stands up: where the cloud is thicker on the Sun's side it lies in its own shade, and the side turned to the Sun is bright */
-      float lean = clamp((n - cloudN(w + normalize(uSun.xy + vec2(1e-5, 0.0)) * 620.0, 4)) * 7.0, -1.0, 1.0) * (1.0 - uOver);
+      float lean = clamp((n - cloudN(w + normalize(uSun.xy + vec2(1e-5, 0.0)) * uCloudS.y, 4)) * 7.0, -1.0, 1.0) * (1.0 - uOver);
       cl *= 1.0 + lean * mix(0.10, 0.17, uDay);
       cl += uSunSide * uTwi * pow(az, 2.0) * 0.55 * (1.0 - 0.7 * uOver) * (1.0 - 0.5 * core);   // the low light on the sun's side
       cl += uSunCol * uSunK * pow(c, 8.0) * 0.30 * (1.0 - uOver) * (1.0 - core);           // silver lining near the sun
@@ -506,7 +515,7 @@ export const CITY_GLSL = /* glsl */`
     // by day: glass, the sky mirrored (towers most, more at a grazing look), the sun's glint
     vec3 rv = reflect(rd, n3); float rvz = rv.z; rv.z = abs(rv.z) * 0.6 + 0.04;
     vec3 skyR = skyBase(rv); skyR = mix(vec3(dot(skyR, vec3(0.333))), skyR, 0.6);   // the sky in glass, a little greyed
-    float fres = pow(1.0 - abs(dot(rd, n3)), 3.0);
+    float fres = pow(max(1.0 - abs(dot(rd, n3)), 0.0), 3.0);
     float mir = tall > 0.5 ? mix(0.62, 0.9, fres) : mix(0.14, 0.4, fres);
     vec3 gTint = tall > 0.5 ? gTone * mix(1.0, 0.62, punched) : vec3(0.40, 0.43, 0.46);
     gTint *= tall > 0.5 ? (0.93 + 0.12 * h1(vec3(id.y, seed * 2.9, 3.0))) * mix(1.0, 0.95 + 0.10 * h1(vec3(id, seed * 1.9)), wd) : 1.0;   // storey by storey, pane by pane
@@ -700,6 +709,7 @@ async function yieldTo(timing) {
   const hidden = f !== hiddenFlips || (typeof document !== 'undefined' && document.hidden);
   timing.budget = sliceBudget(performance.now() - t, { soft: timing.soft, hidden });
   timing.budgetMax = Math.max(timing.budgetMax || SLICE_MS, timing.budget);
+  await timing.rest?.();   // what must not run now goes on later (loadB)
 }
 const budgetOf = timing => timing.budget || SLICE_MS;
 
@@ -1138,6 +1148,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     // T7: the light (tokyo-light.mjs), set in update
     uSunCol: { value: v3() }, uZen: { value: v3() }, uMid: { value: v3() }, uHor: { value: v3() }, uSunSide: { value: v3() }, uAmb: { value: v3() },
     uLimb: { value: v3() }, uCloudLit: { value: v3() }, uCloud: { value: 0 }, uCloudH: { value: 9000 }, uCloudA: { value: 0.7 },
+    uCloudM: { value: new Float32Array([1 / 1900, 0, 0, 1 / 1900]) }, uCloudTh: { value: 0.505 }, uCloudS: { value: new THREE.Vector4(0.17, 620, 2, 3) }, uDawn: { value: 0 },
     uFocus: { value: new THREE.Vector2(...base.target) }, uBendK: { value: bendOf }, uDipZ: { value: 0 },
     uWin: { value: new THREE.Vector4() }, uSunK: { value: 0 }, uDay: { value: 0 }, uTwi: { value: 0 }, uHazeK: { value: 1 }, uWet: { value: 0 }, uRain: { value: 0 },
     uGlitter: { value: 0 }, uOver: { value: 0 }, uCityGlow: { value: 1 }, uTraffic: { value: 0.7 }, uShadow: { value: phone ? 0 : 1 },
@@ -1146,11 +1157,11 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     uOcc: { value: null }, uLit: { value: new THREE.Vector4(0, 0.12, 0, 0) },
     uL2Fade: { value: 0 },   // r4 l2: the detailed models' share in the swap (0 none, 1 in and their blocks gone)
     uDiveMask: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, uFogT: { value: 1e9 }, uRoofK: { value: 0 }, uLineK: { value: 1 },   // T7 dive (setDive)
-    uDiveBall: { value: 0 },   // T7 points2: the dive's ball shade on the ground (setDive)
+    uDiveBall: { value: 0 }, uDiveOpen: { value: 0 },   // T7 points2: the dive's ball shade on the ground; and the ground's edge along the wards (setDive)
   };
   const bendK0 = U.uBendK.value;
-  /** T7 dive: the low buildings and the detailed models are built after a dive in flight (busy: next.mjs, the story's). */
-  const quiet = () => !dive && !(typeof busy === 'function' && busy());
+  /** T7 dive: the low buildings and the detailed models are built after a dive in flight, or while one that comes from the Earth still waits over Japan (busy: next.mjs, the story's). */
+  const quiet = () => (typeof busy === 'function' ? !busy() : !dive);
   const waitQuiet = async () => { while (!quiet()) await new Promise(r => setTimeout(r, 150)); };
   let dive = null;   // T7 dive: { tilt, heading, dist, target, focal, bendK, mask: [x, y, r0, r1], fogT, roofK, follow, labels }
   const look = { time: lookIn?.time ?? null, weather: lookIn?.weather || 'clear' };
@@ -1176,6 +1187,9 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const patched = patchCity(A);   // the city's own block under each tower, put right before the heights are read
   let l2RawP = lod2 ? fetchLod2Raw() : null;   // T12: let go once read (the promise had held the unzipped bytes for the page's life)
   if (l2RawP) { l2S.state = 'fetching'; l2RawP.then(r => { l2S.fetchMs = Math.round(performance.now() - l2T0); l2S.rawBytes = r.byteLength; if (l2S.state === 'fetching') l2S.state = 'fetched'; }, () => {}); }
+  /* the low buildings' file as well, on the desktop: it is in when the level is made, or soon after. Asked for only then it came 0.4 to 0.7 s later (50 and 100 Mbit/s), and who falls straight from the Earth had to wait for it (loadB) */
+  const tB = performance.now(); let rawBP = phone ? null : fetchLod2Raw(URL_B);
+  rawBP?.then(() => { timing.fetchB = Math.round(performance.now() - tB); }, () => {});
   const GR = await groundP;
   const tex8 = (data, n) => {
     const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.UnsignedByteType);
@@ -1295,7 +1309,10 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const toLens = runs => (base.lens ? runs.map(r => r.flatMap((p, i) => { if (!i) return [p]; const q = r[i - 1], n = cutsFor([cam.pos], q[0], q[1], 0, p[0], p[1], 0); return Array.from({ length: n }, (_, k) => { const u = (k + 1) / n; return p.map((v, d) => (d < q.length ? q[d] + (v - q[d]) * u : v)); }); })) : runs);
   const overBridge = r => (isBridgeRun(r) ? cutRun(r, 40).map(p => (onBridge(...p) ? [...p, deckAt(...p) * VEX + 2] : p)) : r);   // the expressway goes up on to the bridge's deck
   const offDeck = p => !(Math.hypot(p[0] + 1225, p[1] + 2380) < 40 || Math.hypot(p[0] + 95, p[1] + 2790) < 20);   // the Yurikamome's two points beside the bridge: its own track is the bridge's lower deck
-  ribbonArrays(toLens(layerRuns('motorway').map(overBridge)), 14, [0.9, 9], 0.15, rib);
+  /* the other expressways over open water near the eye are marked as decks too: their own height over the plain's 14 (crossings) */
+  const wetAt = (x, y) => { const n = GR.header.water.n, u = Math.floor((x - gBox[0]) / (gBox[2] - gBox[0]) * n), v = Math.floor((gBox[3] - y) / (gBox[3] - gBox[1]) * n); return u >= 0 && v >= 0 && u < n && v < n && GR.water[v * n + u] < 128; };
+  const overWater = r => (!r.some(p => Math.hypot(p[0] - cam.pos[0], p[1] - cam.pos[1]) < 9000) ? r : (isBridgeRun(r) ? r : cutRun(r, 90)).map(p => (p.length < 3 && Math.hypot(p[0] - cam.pos[0], p[1] - cam.pos[1]) < 7000 && wetAt(...p) ? [...p, WAY * VEX + 2] : p)));   // the bridge's own run goes on over the water past its ways up
+  ribbonArrays(toLens(layerRuns('motorway').map(overBridge).map(overWater)), 14, [0.9, 9], 0.15, rib);
   ribbonArrays(toLens(layerRuns('trunk')), 1, [0.7, 7], 0.14, rib);
   ribbonArrays(toLens(layerRuns('primary')), 1, [0.6, 6], 0.11, rib);
   ribbonArrays(toLens(layerRuns('lines').map(r => r.filter(offDeck)).filter(r => r.length > 1)), 10, [0.6, 5], 0.07, rib);
@@ -1307,8 +1324,9 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const ribbonMesh = new THREE.Mesh(rg, new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: GLSL + /* glsl */`
-      attribute vec3 aB; attribute vec4 aS; attribute vec2 aD; varying float vK, vT, vEdge, vHalf, vAl, vW, vTo, vNear, vPx;
+      attribute vec3 aB; attribute vec4 aS; attribute vec2 aD; varying float vK, vT, vEdge, vHalf, vAl, vW, vTo, vNear, vPx, vDeck;
       void main(){
+        vDeck = step(14.3, position.z);   // over the water, on a deck
         vec3 ca = camOf(position), cb = camOf(aB);
         if (ca.z < NEAR_M || cb.z < NEAR_M) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         vec2 da = devOf(ca), db = devOf(cb), dir = db - da;
@@ -1461,7 +1479,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
      eye. More than half of them stand wholly behind something nearer. The tall ones first; the low ones, when they come, are
      walked with the tall ones among them. */
   const isTower = (d, b) => d.peak[b] > d.height[b] * TOWER.ratio && d.peak[b] > TOWER.min, topsOf = d => Float32Array.from({ length: d.n }, (_, b) => (isTower(d, b) ? d.peak[b] : d.height[b]));
-  const eyes = cams.slice(0, 5).map(c => c.pos), fall = (x, y) => ((x - base.target[0]) ** 2 + (y - base.target[1]) ** 2) * U.uBendK.value + ((x - cam.pos[0]) ** 2 + (y - cam.pos[1]) ** 2) / (2 * R_EARTH);
+  const eyes = cams.slice(0, 5).map(c => c.pos), fall = (x, y) => ((x - base.target[0]) ** 2 + (y - base.target[1]) ** 2) * bendK0 + ((x - eyes[0][0]) ** 2 + (y - eyes[0][1]) ** 2) / (2 * R_EARTH);   // the level's own bend and eye, not the live ones: the low ones may be built while a fall waits over Japan
   async function inSight(d, keep, among = []) {
     const tops = topsOf(d), can = new Uint8Array(d.n), w = { ms: 0 };
     for (let b = 0, t0 = performance.now(); b < d.n; b++) { if ((b & 255) === 255 && performance.now() - t0 > budgetOf(timing)) { await yieldTo(timing); t0 = performance.now(); } if (keep(b) && buildingSeen(d, b, tops[b], cams, size) === 1) can[b] = 1; }
@@ -1611,7 +1629,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         vLamp = away > 0.5 ? vec3(1.7, 0.10, 0.05) : vec3(1.9, 1.9, 2.0) * (kind < 0.5 ? 1.0 : 0.85);
         vA = a * (1.0 - fogOf(T) * 0.85) * mix(1.0 - smoothstep(4500.0, 9000.0, T), 0.6, vN);
         vec2 at = devOf(c), dd = devOf(camOf(P + vec3(along * 16.0, 0.0))) - at; vDir = length(dd) > 1e-3 ? normalize(dd) : vec2(1.0, 0.0);
-        gl_PointSize = uDpr * mix(4.6, 7.0, vN) * clamp(5200.0 / T, 0.72, 1.25) * RING_K * mix(1.0, lensSwell(c), 0.5);
+        gl_PointSize = uDpr * mix(4.6, mix(7.0, 3.6, aCar2.z), vN) * clamp(5200.0 / T, 0.72, 1.25) * RING_K * mix(1.0, lensSwell(c), 0.5);   // on the bridge by night no longer than its lamps are apart
         gl_Position = clipOfDev(at, c.z - 15.0);
       }`,
     fragmentShader: FRAG + /* glsl */`
@@ -1674,11 +1692,11 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const labels = names.map(n => {
     const lead = mk('span', { width: '1px', height: '1px', background: '#dff6ff', transformOrigin: '0 50%' });
     const el = mk('div', {
-      whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: '10px', lineHeight: '1', letterSpacing: 'var(--track-label)',
-      textTransform: 'uppercase', fontVariantLigatures: 'none', color: '#e9f7ff', textShadow: '0 0 2px #02040a, 0 0 3px #02040a, 0 0 6px rgba(2, 4, 10, 0.9)',
+      whiteSpace: 'nowrap', fontFamily: 'var(--font-display)', fontSize: 'var(--label-map)', lineHeight: '1', letterSpacing: '0.01em',
+      fontVariantLigatures: 'none', color: '#e9f7ff', textShadow: '0 0 2px #02040a, 0 0 3px #02040a, 0 0 6px rgba(2, 4, 10, 0.9)',
     });
     el.dataset.cityLabel = n.name.toLowerCase();
-    el.textContent = n.name;
+    el.textContent = n.name.toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());   // the table keeps its keys in capitals
     return { ...n, el, lead, w: 0, h: 0, shown: false, box: null, leader: null, tx: '', ltx: '', op: '' };
   });
   const items = labels.map(() => ({ x: 0, y: 0, w: 0, h: 0, ok: true }));
@@ -1700,14 +1718,9 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
         { const ex = l.x - U.uFocus.value.x, ey = l.y - U.uFocus.value.y; project(cam, l.x, l.y, 30 - (ex * ex + ey * ey) * U.uBendK.value, lp); }
         const it = items[i];
         it.x = L.cx + lp[0] * L.r; it.y = L.cy - lp[1] * L.r; it.w = l.w; it.h = l.h;
-        /* round 2: a name shows only when its place itself is seen: the ray to the place AT GROUND HEIGHT (on the bent
-           ground, with the Earth's own fall as the shader draws it) must not meet the ground more than a few metres
-           short of it. A place behind the curved horizon has no name floating over the ground in front of it. */
-        const ex = l.x - U.uFocus.value.x, ey = l.y - U.uFocus.value.y;
-        const dx = l.x - cam.pos[0], dy = l.y - cam.pos[1], pz = -(ex * ex + ey * ey) * U.uBendK.value - (dx * dx + dy * dy) / (2 * R_EARTH);
-        const dz = pz - cam.pos[2], dl = Math.hypot(dx, dy, dz);
-        const seen = bentHit(cam.pos, [dx / dl, dy / dl, dz / dl], U.uFocus.value, U.uBendK.value) >= dl - 12;
-        it.ok = seen && lp[2] > 0 && Math.hypot(lp[0], lp[1]) < 0.9 && (!phone || i < PHONE_NAMES);
+        /* a name shows only when its place is seen over the bent ground (placeSeen): one behind the curved horizon has no name
+           floating over the ground in front of it */
+        it.ok = placeSeen(cam.pos, l.x, l.y, U.uFocus.value, U.uBendK.value) && lp[2] > 0 && Math.hypot(lp[0], lp[1]) < 0.9 && (!phone || i < PHONE_NAMES);
         /* T7 points2: a name is set over the skyline of its place (the point NAME_LIFT drawn metres up), its leader still
            down to the ground: no name sits on the towers it would hide */
         groundY[i] = it.y;
@@ -1739,14 +1752,17 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const loadB = async () => {
     parts.b.state = 'loading';
     try {
-      const Bd = await loadCityAsync(URL_B, { slice: () => budgetOf(timing), pause: () => yieldTo(timing) });
-      timing.fetchB = Bd.fetchMs; Bd.ground.fill(0);
-      while (dive) await new Promise(r => setTimeout(r, 150));   // T7 points: never mid-dive (the cover's upload cost a first dive 92 ms)
+      const Bd = await decodeCityAsync(await rawBP, { slice: () => budgetOf(timing), pause: () => yieldTo(timing) });
+      rawBP = null; Bd.ground.fill(0);
+      parts.b.state = 'building';   // their file is in: a fall that waits over Japan waits for them too (story.mjs lowWait)
+      while (dive && !quiet()) await new Promise(r => setTimeout(r, 150));   // T7 points: never mid-dive (the cover's upload cost a first dive 92 ms)
       await fillCover(Bd);   // T7 dive: their cover during a dive too (seen from high above their roofs are drawn flat from it)
-      await waitQuiet();     // T7 dive: built once the dive has landed (built during it they cost frames of 60 to 90 ms)
+      await waitQuiet();     // T7 dive: built once the dive has landed, or while one waits (built during it they cost frames of 60 to 90 ms)
+      timing.rest = waitQuiet;   // and should it go on without them, the building rests between two slices until it has landed
       await makeOcc(Bd, true);   // round 4 c2: the openness with the low buildings in it
       const keep = b => { const v = Bd.vertStart[Bd.ringStart[b]]; return keepLow(Bd.xy[2 * v], Bd.xy[2 * v + 1], camBase, LOW.far); };
       const BA = await buildingArrays(THREE, Bd, (can => b => can[b] === 1)((await inSight(Bd, keep, base.lens ? [sightA.part] : [])).can), timing, cams, size, true);
+      timing.rest = null;
       await waitQuiet();   // inspection T5: asked again before its upload and priming (the build ran slices since)
       parts.b.primedQuiet = quiet();
       addPart(BA, 'b');
@@ -1896,7 +1912,8 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     relitLook(lightState(sunV, hour, look.weather, LS));
     U.uSunCol.value.fromArray(LS.sunCol); U.uZen.value.fromArray(LS.zen); U.uMid.value.fromArray(LS.mid); U.uHor.value.fromArray(LS.hor); U.uAmb.value.fromArray(LS.amb);
     U.uSunSide.value.fromArray(LS.sunside); U.uLimb.value.fromArray(LS.limb); U.uCloudLit.value.fromArray(LS.cloudLit);
-    U.uCloud.value = LS.cloud; U.uCloudH.value = LS.cloudH; U.uCloudA.value = LS.cloudA;
+    U.uCloud.value = LS.cloud; U.uCloudH.value = LS.cloudH; U.uCloudA.value = LS.cloudA; U.uDawn.value = LS.dawn;
+    { const F = LS.cloudForm; U.uCloudM.value.set(F.m); U.uCloudTh.value = LS.cloudTh; U.uCloudS.value.set(F.soft, F.lean, ...F.top); }
     U.uWin.value.set(LS.win[0], LS.win[1], LS.win[2], LS.lamps);
     U.uLit.value.set(LS.pools, LS.winVis, 0, 0);
     U.uSunK.value = LS.sunK; U.uDay.value = LS.day; U.uTwi.value = LS.twi; U.uHazeK.value = LS.hazeK; U.uWet.value = LS.wet;
@@ -1908,10 +1925,12 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
   const freshLight = () => { if (idle || !LS.amb) applyLight(); };
   /** Where the horizon stands in the ring straight ahead (ring radii from the middle, y up); far over the ring while the view looks down on the city (the fall). */
   const skyAt = [0, 0, 0];
-  function horizonY() {
-    const { F, U: up } = cam, l = Math.hypot(F[0], F[1]) || 1, z = U.uDipZ.value, c = Math.sqrt(Math.max(0, 1 - z * z)), x = F[0] / l * c, y = F[1] / l * c, ahead = x * F[0] + y * F[1] + z * F[2];
-    return ahead < 0.1 ? 9 : toRing(cam.f, cam.k || 0, 0, x * up[0] + y * up[1] + z * up[2], ahead, skyAt)[1];
+  function horizonY(turned = 0) {   // turned: radians to the right of straight ahead (skyAt: its place there)
+    const { F, R, U: up } = cam, l = Math.hypot(F[0], F[1]) || 1, z = U.uDipZ.value, c = Math.sqrt(Math.max(0, 1 - z * z)), ct = Math.cos(turned), st = Math.sin(turned), x = (F[0] * ct + F[1] * st) / l * c, y = (F[1] * ct - F[0] * st) / l * c, ahead = x * F[0] + y * F[1] + z * F[2];
+    return ahead < 0.1 ? 9 : toRing(cam.f, cam.k || 0, x * R[0] + y * R[1] + z * R[2], x * up[0] + y * up[1] + z * up[2], ahead, skyAt)[1];
   }
+  /** How far the horizon falls toward the ring's sides (at x, by this times x x), from its place 34 degrees to the right. */
+  function horizonBow() { const mid = horizonY(); if (mid > 2) return 0; const side = horizonY(0.6); return side > 2 ? 0 : (mid - side) / Math.max(skyAt[0] * skyAt[0], 0.01); }
   const sample = { s: 0, a: 1, dwell: false };
   const stats = {
     lines: TOKYO_LINES.length, trains: M3.stats.trains, cars: carData.length / CAR_FLOATS, landmarks: LANDMARKS, primary: C.stats.primary, kit: { ...kitCounts, roofs }, trees, patched: patched.out, timing, parts,
@@ -1970,23 +1989,23 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
       if (l2Meshes.length) { l2Fade = 1; U.uL2Fade.value = 1; }   // T3: the models' swap too
     },
     /** T7 points: the city's ground as the dive sees it from high above (tokyo-relight.mjs relitTones), for the Japan map to take on
-        round the city's rim, with the ball's air and the Sun: { land, sea, air, sun }. */
+        round the city's rim, with the ball's air and the Sun, and what the lamps give (tokyo-plain.mjs): { land, roof, sea, air, sun, lamps }. */
     diveTones() {
       freshLight();
       if (!LS.amb) return null;
-      const { land, sea } = relitTones(LS, sunV[2]), day = LS.day;
+      const { land, roof, sea } = relitTones(LS, sunV[2]), day = LS.day;
       // T7 points2: the ball's air (the rim's colour, as diveBall in the ground shader takes it) and the sun over Tokyo
       const airK = (0.55 + 0.45 * day) * (1 - 0.5 * LS.over);
-      return { land, sea, air: LS.limb.map(v => v * airK), sun: [sunV[0], sunV[1], sunV[2], day] };
+      return { land, roof, sea, air: LS.limb.map(v => v * airK), sun: [sunV[0], sunV[1], sunV[2], day], lamps: [LS.lamps * (1 - 0.55 * day), 1 - day, relitGrade(LS).film] };
     },
     /** T7, the dive from the Japan level (next.mjs): null is the level's own view; else a camera ({ tilt, heading, dist,
         target, half, lens }: tokyo.mjs makeCamera, its focal fitted here) with its bend (bendK, about target), the disc the city keeps while the map
         is round it (mask: centre x, y and the ground distances r0..r1 over which it goes), the haze's path cap (fogT, m),
-        the flat roofs' share (roofK), the follow's share and the names' share. Applied on the next update. */
+        the flat roofs' share (roofK), whether the plain lies under it (open), the follow's share and the names' share. Applied on the next update. */
     setDive(d) {
       dive = d ? { ...d, focal: fitLens(d.half, d.lens) } : null;
-      if (d) { U.uDiveMask.value.set(d.mask[0], d.mask[1], d.mask[2], d.mask[3]); U.uFogT.value = d.fogT; U.uRoofK.value = d.roofK; U.uLineK.value = d.lineK ?? 1; U.uDiveBall.value = d.ball ?? 0; }
-      else { U.uDiveMask.value.set(0, 0, 1e9, 2e9); U.uFogT.value = 1e9; U.uRoofK.value = 0; U.uLineK.value = 1; U.uDiveBall.value = 0; }
+      if (d) { U.uDiveMask.value.set(d.mask[0], d.mask[1], d.mask[2], d.mask[3]); U.uFogT.value = d.fogT; U.uRoofK.value = d.roofK; U.uLineK.value = d.lineK ?? 1; U.uDiveBall.value = d.ball ?? 0; U.uDiveOpen.value = d.open ?? 0; }
+      else { U.uDiveMask.value.set(0, 0, 1e9, 2e9); U.uFogT.value = 1e9; U.uRoofK.value = 0; U.uLineK.value = 1; U.uDiveBall.value = 0; U.uDiveOpen.value = 0; }
     },
     dive: () => (dive ? { lens: +(dive.lens ?? 0).toFixed(3), tilt: +dive.tilt.toFixed(2), heading: +dive.heading.toFixed(2), dist: Math.round(dive.dist), focal: +dive.focal.toFixed(3), bendR: Math.round(1 / (2 * dive.bendK + 1 / R_EARTH)), mask: dive.mask.map(v => Math.round(v)), roofK: +dive.roofK.toFixed(3) } : null),
     /** T7 dive: the default camera (the dive lands on it exactly) and the ground's centre (where the dive aims). */
@@ -2011,7 +2030,7 @@ export async function createTokyoCity({ THREE, globe, still = false, follow = nu
     /** The speed governor's step for a slow machine: no shadows (a tenth of a frame by day; a phone never has them). */
     setPlain(v) { U.uShadow.value = v || phone ? 0 : 1; },
     /** The film's: the grade for this hour and weather with the horizon's height in the ring (its smoke lies under it), the view in pixels, and whether it rains. */
-    grade: () => (freshLight(), Object.assign(relitGrade(LS), { horizon: horizonY() })), raining: () => LS.wet > 0 || U.uRain.value > 0,
+    grade: () => (freshLight(), Object.assign(relitGrade(LS), { horizon: horizonY(), bow: horizonBow() })), raining: () => LS.wet > 0 || U.uRain.value > 0,
     /** How hard it rains, 0..1 (next.mjs: with a beginning and an end, and only while Tokyo is what the ring holds). */
     setRain(k) { U.uRain.value = k; rainMesh.visible = k > 0.002; },
     viewKey() { const r = U.uLens.value.z * cam.f, k = r / 1800; return [...cam.F.map(v => v * r), ...cam.U.map(v => v * r), ...cam.pos.map(v => v * k), cam.f * 500, cam.k * 500]; },

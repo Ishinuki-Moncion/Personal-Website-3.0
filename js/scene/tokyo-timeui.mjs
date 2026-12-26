@@ -22,7 +22,7 @@
  * Words: English, or Japanese on the Japanese page (document.documentElement.lang 'ja'). The Japanese labels are not
  * in the page's subset font (its guard reads index.html and ja/index.html only), so on that page the control's words
  * are drawn in the system's Japanese face (JA_FONT); its clock keeps the mono face. */
-import { phaseOf, sunElevationJST } from './tokyo-light.mjs?v=3';
+import { phaseOf, sunElevationJST } from './tokyo-light.mjs?v=4';
 
 /** Every visible or spoken string, by the page's language (the Japanese: short labels, for a native read). */
 export const WORDS = {
@@ -63,20 +63,20 @@ export function dayPace(h0, date = new Date()) {
 const FACE = { play: 'M0 0l9 5-9 5z', stop: 'M0 0h3v10H0zM6 0h3v10H6z' };
 
 const CSS = `
-.t7-time { position: fixed; z-index: var(--z-scrollhud); box-sizing: border-box; font-family: var(--font-mono); font-size: var(--step--1);
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); pointer-events: auto; }
+.t7-time { position: fixed; z-index: var(--z-scrollhud); box-sizing: border-box; font-family: var(--font-display); font-size: var(--label-xs);
+  line-height: 1.29; color: var(--muted); pointer-events: auto; }
 .t7-time[hidden], .t7-time-panel[hidden], body[data-scene-lost] .t7-time { display: none !important; }
 /* the bed is solid: over the hero's copy (the phone's open panel, the narrow window's panel under the ring) the name
    must not show through it */
 .t7-time-panel { box-sizing: border-box; display: grid; gap: 8px; padding: 10px; background: rgba(5, 8, 13, 0.97); border: 1px solid var(--line-2);
   width: 224px; grid-template-columns: minmax(0, 1fr); }
 .t7-time-panel > *, .t7-row2, .t7-group { min-width: 0; }
-.t7-group button { padding: 0 4px; letter-spacing: 0.04em; }
+.t7-group button { padding: 0 4px; }
 .t7-row2 { display: grid; gap: 8px; }
 .t7-time[data-lang="ja"] { font-family: ${JA_FONT}; letter-spacing: 0.04em; }
 .t7-time[data-lang="ja"] output { font-family: var(--font-mono); }
 .t7-read { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; white-space: nowrap; }
-.t7-read output { color: var(--cyan); font-size: var(--step--1); letter-spacing: var(--track-label); }
+.t7-read output { color: var(--cyan); font-family: var(--font-mono); font-size: var(--label-s); line-height: 1.2; }
 .t7-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .t7-two { display: flex; gap: 4px; }
 .t7-time .t7-play { width: 26px; padding: 0; display: grid; place-items: center; }   /* square, so that EVENING · CLEAR keeps the head's 8 px; on touch the 44 px below */
@@ -87,7 +87,8 @@ const CSS = `
 .t7-time button[aria-pressed="true"], .t7-play[data-on] { color: var(--cyan); border-color: var(--cyan); box-shadow: var(--glow-signal); }
 .t7-time button:focus-visible, .t7-time input:focus-visible { box-shadow: var(--glow-signal); }
 .t7-group { display: flex; flex-wrap: wrap; gap: 4px; }
-.t7-group button { flex: 1 1 auto; }
+.t7-group button { flex: 1 1 auto; }   /* the phone's panel spans the screen: all five in one row */
+.t7-time:not([data-phone="1"]) .t7-group button { flex-basis: 30%; }   /* three to a row: in small letters four fitted, and Night stood alone on the next */
 .t7-track { position: relative; height: 26px; display: flex; align-items: center; min-width: 0; }
 .t7-track input { width: 100%; height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
 .t7-track input::-webkit-slider-runnable-track { height: 1px; background: var(--line-3); }
@@ -104,8 +105,6 @@ const CSS = `
 @media (pointer: coarse) {
   .t7-time button { min-height: 44px; min-width: 44px; }
   .t7-time-panel { width: 240px; }   /* a tablet: room for the longest reading beside two 44 px buttons (the phone's panel spans the screen) */
-  .t7-read { letter-spacing: 0.05em; }
-  .t7-time:not([data-phone="1"]) .t7-group button { flex-basis: 30%; }   /* three to a row, as with a mouse: no NIGHT alone */
   .t7-track, .t7-track input { height: 44px; }
   .t7-track input::-webkit-slider-thumb { width: 22px; height: 30px; margin-top: -15px; }
   .t7-track input::-moz-range-thumb { width: 22px; height: 30px; }
@@ -265,14 +264,15 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
   }
   return {
     root, state, marks, lang,
-    /** Every frame: shown at the Tokyo level only (k: the level's strength there), placed by the ring. Hidden, the
+    /** Every frame: shown at the Tokyo level only (k: the level's strength there; landed: 0 to 1, how far the visitor has landed there), placed by the ring. Hidden, the
         phone's panel closes (the focus, if it was inside, goes back to the page). */
-    update(on, k, layout, dt = 0) {
-      if (playing && !on) { state.time = playing.back; stopDay(); render(); onChange({ ...state }, { time: true }); }   // the level is left: its hour as it was
-      const vis = on && k > 0.5;
+    update(on, k, landed, layout, dt = 0) {
+      /* the level is left: its hour as it was, once the city is out of sight (put back at the press, the light jumped from dawn to night in one picture, the city in full view) */
+      if (playing && !on && k < 0.004) { state.time = playing.back; stopDay(); render(); onChange({ ...state }, { time: true }); }
+      const vis = on && k > 0.5 && landed > 0.01;
       if (vis !== shown) { shown = vis; if (!vis) setOpen(false); root.hidden = !vis; if (vis) place(layout); }
       if (vis) {
-        const q = String(Math.round(Math.min(1, (k - 0.5) * 2) * 100) / 100);
+        const q = String(Math.round(Math.min(1, (k - 0.5) * 2) * landed * 100) / 100);
         if (root.style.opacity !== q) root.style.opacity = q;
         if (!lastLayout || layout.cx !== lastLayout.cx || layout.cy !== lastLayout.cy || layout.r !== lastLayout.r) place(layout);
         playOn(dt); playFace();

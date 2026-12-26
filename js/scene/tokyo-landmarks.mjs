@@ -3,8 +3,8 @@
  * the kit multiplies them as the city's are. The bridge's line is the road's own in data/tokyo-map.mjs (OpenStreetMap).
  * And the city's own block under each tower, put right (patchCity). Pure: no three.js, no DOM. */
 import { ground, layerRuns, cumulative, pointAt } from './tokyo.mjs?v=3';
-import { LIGHT, BANDS, ring, rect, chamfer } from './tokyo-kit.mjs?v=1';
-import { FUJI_AT } from './tokyo-near.mjs?v=1';
+import { LIGHT, BANDS, ring, rect, chamfer } from './tokyo-kit.mjs?v=2';
+import { FUJI_AT } from './tokyo-near.mjs?v=2';
 
 const mix = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const TOWER_AT = [139.7454, 35.6586], SKYTREE_AT = [139.8107, 35.7101];
@@ -138,7 +138,7 @@ export const BRIDGE_GLSL = /* glsl */`float bridgeZ(vec2 g){ float a = abs(dot(g
 /** By night its ordinary dress: white towers, white lamps along the cables. */
 export function rainbowBridge(kit) {
   const P = bridgeAt, B = BRIDGE, L = B.span / 2, E = L + B.side, W = [0.70, 0.715, 0.735], GREY = [0.52, 0.535, 0.55], g = B.gauge;
-  const towerLit = z => { const k = 0.26 + 0.52 * Math.exp(-(((z - 74) / 20) ** 2)) + 0.30 * Math.exp(-(((z - 122) / 12) ** 2)) + 0.22 * Math.exp(-(((z - 12) / 16) ** 2)); return [0.96 * k, 1.0 * k, 0.97 * k]; }, truss = [0.20, 0.23, 0.23];
+  const towerLit = z => { const k = 0.26 + 0.52 * Math.exp(-(((z - 74) / 20) ** 2)) + 0.30 * Math.exp(-(((z - 122) / 12) ** 2)) + 0.22 * Math.exp(-(((z - 12) / 16) ** 2)); return [0.96 * k, 1.0 * k, 0.97 * k]; }, truss = [0.11, 0.13, 0.13];
   const BULB = [1.35, 1.55, 1.45];
   // the two portal towers: a leg each side, a deep beam with a curved underside at the top, a strut under the deck, a pier in the water
   for (const s of [-L, L]) {
@@ -167,7 +167,7 @@ export function rainbowBridge(kit) {
     const s1 = s + step, z0 = deckZ(s), z1 = deckZ(s1), w = g - 1.2;
     for (const [dz, th, col] of [[0, 1.6, GREY], [-9, 1.4, GREY]]) {
       const a = [P(s, -w, z0 + dz), P(s1, -w, z1 + dz), P(s1, w, z1 + dz), P(s, w, z0 + dz)], b = a.map(p => [p[0], p[1], p[2] - th]);
-      if (dz) kit.quad(...a, [0.42, 0.43, 0.44], [0.32, 0.25, 0.15]); else kit.quad(...a, [0.27, 0.275, 0.285], [0, 0, 0], LIGHT.road);
+      if (dz) kit.quad(...a, [0.42, 0.43, 0.44], [0.09, 0.07, 0.042]); else kit.quad(...a, [0.27, 0.275, 0.285], [0, 0, 0], LIGHT.road);
       kit.quad(b[3], b[2], b[1], b[0], col, dz ? [0.05, 0.10, 0.10] : [0.42, 0.36, 0.26]);
       kit.quad(b[0], b[1], a[1], a[0], W, truss); kit.quad(b[2], b[3], a[3], a[2], W, truss);
     }
@@ -219,14 +219,14 @@ export function crossings(kit, wet, eye, far = 7000) {
       const w = s <= len && over(s); if (w && a < 0) a = s; if (w || a < 0) continue;
       const l = spans.at(-1); if (l && a - l[1] < 90) l[1] = s; else spans.push([a, s]); a = -1;
     }
-    for (const [a, b] of spans) if (b - a >= 30) { const p = Math.max(from, a - 22), q = Math.min(len, b + 22); viaduct(kit, [p, ...cum.filter(c => c > p + 6 && c < q - 6), q].map(s => pointAt(r, cum, s)), { zAt: () => WAY, w: 8.5, lit: [0.78, 0.51, 0.24] }); n++; }
+    for (const [a, b] of spans) if (b - a >= 30) { const p = Math.max(from, a - 22), q = Math.min(len, b + 22); viaduct(kit, [p, ...cum.filter(c => c > p + 6 && c < q - 6), q].map(s => pointAt(r, cum, s)), { zAt: () => WAY, w: 8.5, lit: [0.86, 0.57, 0.27] }); n++; }
   }
   return n;
 }
 /** a run of points rounded (Chaikin, twice) */
 const smooth = r => { for (let k = 0; k < 2; k++) r = r.flatMap((p, i) => (i === r.length - 1 ? [p] : [p, [mix(p[0], r[i + 1][0], 0.5), mix(p[1], r[i + 1][1], 0.5)]])).map((p, i, a) => (i === 0 || i === a.length - 1 ? p : [(a[i - 1][0] + 2 * p[0] + a[i + 1][0]) / 4, (a[i - 1][1] + 2 * p[1] + a[i + 1][1]) / 4])); return r; };
 /** A road on piers along a run of points, its height at each from zAt(x, y); half width w; double: a second deck this far under. */
-export function viaduct(kit, pts, { w = 9, double = 0, pier = 45, lit = [0.9, 0.58, 0.27], col = [0.58, 0.59, 0.60], zAt } = {}) {
+export function viaduct(kit, pts, { w = 9, double = 0, pier = 45, lit = [1.0, 0.66, 0.32], col = [0.58, 0.59, 0.60], zAt } = {}) {
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const side = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
   let next = pier * 0.5;
@@ -236,7 +236,7 @@ export function viaduct(kit, pts, { w = 9, double = 0, pier = 45, lit = [0.9, 0.
       const f = [k / n, (k + 1) / n].map(u => ({ p: [mix(pts[i - 1][0], pts[i][0], u), mix(pts[i - 1][1], pts[i][1], u)], s: [mix(side[i - 1][0], side[i][0], u), mix(side[i - 1][1], side[i][1], u)], z: zAt(mix(pts[i - 1][0], pts[i][0], u), mix(pts[i - 1][1], pts[i][1], u)) }));
       const at = (e, t, dz) => [f[e].p[0] + f[e].s[0] * t, f[e].p[1] + f[e].s[1] * t, f[e].z + dz];
       for (const dz of f[0].z - double > 5 && double ? [0, -double] : [0]) {   // the lower deck comes to the ground first
-        kit.quad(at(0, -w, dz), at(1, -w, dz), at(1, w, dz), at(0, w, dz), [0.42, 0.43, 0.44], [0.34, 0.24, 0.13]);
+        kit.quad(at(0, -w, dz), at(1, -w, dz), at(1, w, dz), at(0, w, dz), [0.42, 0.43, 0.44], [0.050, 0.038, 0.024]);   // by night nearly dark: what one sees is each lamp by itself, and the cars
         kit.quad(at(0, w, dz - 2), at(1, w, dz - 2), at(1, -w, dz - 2), at(0, -w, dz - 2), col.map(v => v * 0.8), [0.03, 0.03, 0.03]);
         kit.quad(at(0, -w, dz - 2), at(1, -w, dz - 2), at(1, -w, dz + 1), at(0, -w, dz + 1), col, [0.10, 0.08, 0.05]); kit.quad(at(1, w, dz - 2), at(0, w, dz - 2), at(0, w, dz + 1), at(1, w, dz + 1), col, [0.10, 0.08, 0.05]);
       }

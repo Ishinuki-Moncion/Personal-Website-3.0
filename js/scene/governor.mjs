@@ -4,7 +4,7 @@
    sample windows, fps bounds, a share of samples that must be out of bounds, a flip-flop limit).
    tests/unit/scene-governor.test.mjs pins the rules. */
 
-import { DEMOTE_BELOW_FPS } from '../quality-policy.mjs?v=6';   // C1b: the desktop bar, one number with floorDemotion's
+import { DEMOTE_BELOW_FPS } from '../quality-policy.mjs?v=7';   // C1b: the desktop bar, one number with floorDemotion's
 
 export const GOVERNOR_DEFAULTS = {
   windowMs: 250,      // one sample = the mean fps over this long
@@ -19,6 +19,13 @@ export const GOVERNOR_DEFAULTS = {
      its loop and calls start() again on return, which re-arms the warm-up); what is left is a debugger or a frozen
      page, seconds long. Under 3 s a frame is a frame: a device at 1-5 fps is slow, and is judged. */
   gapMs: 3000,        // a frame longer than this is a pause (a debugger, a frozen page): the window in progress and the verdict's samples are thrown away
+  /* The blind spot (December 2026): a machine whose frames take longer than gapMs was never judged, every frame was a pause.
+     A pause stands among quick frames, or lasts longer than any frame (a machine asleep); a slow frame follows a slow one. */
+  slowMs: 500,        // a gap over gapMs after a frame over this is a frame too
+  asleepMs: 30000,    // a gap over this is a machine that slept, whatever came before it: as a tab that comes back, start() again
+  crawlBelow: 1,      // under this many fps a verdict needs crawlSamples only: such a page answers nothing meanwhile
+  crawlSamples: 3,
+  onCrawl: null,      // (fps, now) => void, called on such a verdict: the scene stands still
   hitchMs: 250,       // C1: a frame longer than this AND hitchK times the typical frame is a hitch among quick frames (a long task): its window is
   hitchK: 4,          //   thrown away, the samples kept. Long frames in a row raise the typical frame, so a device that IS slow is judged
   settleMs: 1500,     // after any change of level nothing is judged this long (the change itself costs frames)
@@ -47,7 +54,7 @@ export function createGovernor({ levels = 0, ...options } = {}) {
   const downFps = new Float64Array(top + 1);
   const changes = [];
 
-  let level = 0, started = false, warmUntil = 0, judgeFrom = 0, prev = NaN, typical = NaN;   // typical: the frame's length, eased (C1)
+  let level = 0, started = false, warmUntil = 0, judgeFrom = 0, prev = NaN, before = NaN, typical = NaN;   // typical: the frame's length, eased (C1)
   let winStart = NaN, winFrames = 0;                       // the window in progress
   let nSamples = 0, nSlow = 0, nFast = 0, fpsSum = 0;     // the samples of the current verdict
   let lastFps = NaN, slowVerdicts = 0, fastVerdicts = 0;
@@ -69,6 +76,7 @@ export function createGovernor({ levels = 0, ...options } = {}) {
   // a finished verdict window: returns a change or null
   function verdict(now) {
     const fps = fpsSum / nSamples;
+    if (fps < o.crawlBelow && typeof o.onCrawl === 'function') o.onCrawl(fps, now);
     const slow = nSlow / nSamples >= o.threshold;
     const fast = !slow && nFast / nSamples >= o.threshold;
     dropSamples();
@@ -116,11 +124,14 @@ export function createGovernor({ levels = 0, ...options } = {}) {
     const dt = now - prev;
     prev = now;
     if (dt < 0) { judgeFrom += dt; warmUntil += dt; }      // a clock that went back keeps the delay still to run
+    if (dt > o.asleepMs) { start(now); return null; }      // it may wake slowly: the warm-up again, and nothing learnt from the gap
     // C1: a hitch is long against the frames around it; the typical frame follows every real frame (a run of slow ones too)
-    const hitch = dt > o.hitchMs && typical === typical && dt > o.hitchK * typical;
-    if (dt > 0 && dt <= o.gapMs) typical = typical === typical ? typical + (dt - typical) * 0.25 : dt;
+    const slowBefore = before > o.slowMs; before = dt;   // among slow frames a long one is a frame like the others: no pause, no hitch
+    const pause = dt > o.gapMs && !slowBefore;
+    const hitch = dt > o.hitchMs && typical === typical && dt > o.hitchK * typical && !slowBefore;
+    if (dt > 0 && !pause) typical = typical === typical ? typical + (dt - typical) * 0.25 : dt;
     if (now < judgeFrom) { winStart = NaN; return null; }
-    if (!(dt >= 0) || dt > o.gapMs || winStart !== winStart) {
+    if (!(dt >= 0) || pause || winStart !== winStart) {
       // a pause or a clock that went back (or the first judged frame): a new window here; a pause drops the verdict too
       if (winStart === winStart) dropSamples();
       winStart = now; winFrames = 0;
@@ -138,7 +149,7 @@ export function createGovernor({ levels = 0, ...options } = {}) {
     else if (fps >= o.upper) nFast++;
     fpsSum += fps;
     winStart = now; winFrames = 0;
-    return nSamples >= o.samples ? verdict(now) : null;
+    return nSamples >= o.samples || (nSamples >= o.crawlSamples && fpsSum / nSamples < o.crawlBelow) ? verdict(now) : null;
   }
 
   function start(now) {
@@ -146,7 +157,7 @@ export function createGovernor({ levels = 0, ...options } = {}) {
     prev = now;
     warmUntil = now + o.warmupMs;
     judgeFrom = Math.max(judgeFrom, warmUntil);
-    winStart = NaN; winFrames = 0; typical = NaN;   // after a pause the frames are learnt again
+    winStart = NaN; winFrames = 0; typical = before = NaN;   // after a pause the frames are learnt again
     dropSamples();
   }
 
@@ -159,7 +170,7 @@ export function createGovernor({ levels = 0, ...options } = {}) {
 
   function reset(to = 0) {
     level = Math.min(top, Math.max(0, Math.floor(to) || 0));
-    started = false; warmUntil = 0; judgeFrom = 0; prev = NaN; typical = NaN;
+    started = false; warmUntil = 0; judgeFrom = 0; prev = NaN; typical = before = NaN;
     winStart = NaN; winFrames = 0;
     dropSamples();
     lastFps = NaN; slowVerdicts = 0; fastVerdicts = 0;

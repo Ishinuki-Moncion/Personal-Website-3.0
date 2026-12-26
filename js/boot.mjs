@@ -24,7 +24,7 @@ try {
 /* One token a module, bumped whenever that module's bytes change (tests/unit/cache-versions.test.mjs pins each).
    Without it a returning visitor keeps the CACHED module and none of a release's fixes ever reach them. The older
    scene's token (`bg`) went with that scene. */
-const V = { boot: '3.7', cursor: '3.3', fx: '4.1', app: '6.0', probe: '7', next: '18' };
+const V = { boot: '3.7', cursor: '3.3', fx: '4.2', app: '6.1', probe: '8', next: '19' };
 
 /* v3.4b: this is a COORDINATOR, not a serial dependency chain (spec 2026-07-21
    §A3). It shipped as four unguarded sequential `await import()` calls, so a

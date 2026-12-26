@@ -24,8 +24,9 @@
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<link rel="stylesheet" href="../../css/site.css?v=3.59" />
-<link rel="stylesheet" href="../../css/case.css?v=10" />
+<link rel="stylesheet" href="../../css/site.css?v=3.60" />
+<link rel="stylesheet" href="../../css/case.css?v=11" />
+<noscript><style>.motion-toggle { display: none !important; }</style></noscript>
 <!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
      the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
      lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
@@ -83,7 +84,7 @@
   <nav class="nav packet-nav" aria-label="Primary navigation">
     <a class="brand" href="../../" data-home="">
       <span class="dia" aria-hidden="true">◆</span>
-      <span class="name" translate="no">ISHINUKI_DAIKIE</span>
+      <span class="name" translate="no">Ishinuki Daikie</span>
     </a>
     <div class="nav-right">
       <div class="nav-links">
@@ -94,6 +95,7 @@
       <a class="nav-link" href="../../#contact" data-home="#contact">Contact</a>
       </div>
       <a class="hud-btn lang-btn packet-lang" href="../../ja/#projects" hreflang="ja" lang="ja">日本語</a>
+      <button class="hud-icon motion-toggle" type="button" aria-label="Pause animations" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="motion-pause" d="M9 6v12M15 6v12"/><path class="motion-play" d="M9 6l9 6-9 6z"/></svg></button>
     </div>
   </nav>
 </header>
@@ -101,7 +103,7 @@
 <main class="packet" id="packet-main">
   <article>
     <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">CASE_04</span><span class="packet-kicker-text">Practice case study — SeenThis Japan, Tokyo</span></p>
+      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 04</span><span class="packet-kicker-text">Practice case study — SeenThis Japan, Tokyo</span></p>
       <h1>Open-Web Campaign Production</h1>
       <p class="packet-summary">I build and convert ad creative into display ads for the open web, in HTML, CSS and JavaScript.</p>
     </header>
@@ -113,7 +115,10 @@
     </section>
     <div class="packet-media packet-ads">
       <div class="own-ads" id="own-ads" role="group" aria-labelledby="own-ads-title">
-        <p class="own-ads-label" id="own-ads-title">Live ads, made for this site</p>
+        <div class="own-ads-head">
+          <p class="own-ads-label" id="own-ads-title">Live ads, made for this site</p>
+          <button class="hud-icon motion-toggle" type="button" aria-label="Pause animations" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="motion-pause" d="M9 6v12M15 6v12"/><path class="motion-play" d="M9 6l9 6-9 6z"/></svg></button>
+        </div>
         <div class="own-ads-grid">
           <figure class="adt adt--wide" data-ad="carousel">
             <div class="adt-view"><iframe class="adt-frame" src="../../ads/carousel/" width="970" height="250" loading="lazy" title="970 by 250 carousel ad: AI tools for ad production, ads for the open web, photography" sandbox="allow-scripts allow-top-navigation-by-user-activation"></iframe></div>
@@ -196,11 +201,11 @@
   <nav class="packet-pager" aria-label="More case studies">
     <a class="pager-link pager-prev" href="../production-kit/" rel="prev">
       <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/production-kit-thumb.avif" /><img src="../../images/case/production-kit-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">CASE_03</span><span class="pager-title">Production Kit</span></span>
+      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 03</span><span class="pager-title">Production Kit</span></span>
     </a>
     <a class="pager-link pager-next" href="../daikie-work/" rel="next">
       <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/daikie-work-thumb.avif" /><img src="../../images/case/daikie-work-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">CASE_05</span><span class="pager-title">Daikie.Work</span></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 05</span><span class="pager-title">Daikie.Work</span></span>
     </a>
   </nav>
 
@@ -255,6 +260,6 @@ window.addEventListener('message', function (e) {
   if (ours) location.href = (document.documentElement.getAttribute('data-from') === 'ja' ? '../../ja/' : '../../') + d.to;
 });
 </script>
-<script type="module" src="../../js/own-ads.mjs?v=2"></script>
+<script type="module" src="../../js/own-ads.mjs?v=3"></script>
 </body>
 </html>

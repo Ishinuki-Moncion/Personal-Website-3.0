@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 import { decodeStarsBright } from './data/stars-bright.mjs?v=1';
 import { gmstDeg, latLonToVec, magToSize, magToAlpha, bvToColor, DEG } from './sky-math.mjs?v=1';
-import { LOOK, num } from './look.mjs?v=1';
+import { LOOK, num } from './look.mjs?v=2';
 
 export const SKY_FOV = 62;                 // degrees, vertical (the live site's starfield lens)
 const FADE_S = 1.5;                        // the rest fades in over this long, by the clock (not by frames)

@@ -43,17 +43,23 @@ export function floorDemotion(tier, fps) {
   return { tier: 'lite', score: null, demoted: true, by: 'governor', fps: Math.round(fps * 10) / 10 };
 }
 
-export function classifyTier({ reduced, coarse, small, forced, probeTier, probeReason, probeDemoted, score }) {
+/* software (December 2026): no graphics chip draws here, a remote or virtual desktop or a blocked driver. The browser says
+   so itself, before anything is built: asked for a context that must not be slow, it refuses (js/scene/next.mjs). That is
+   neither a probe (a machine with a chip pays nothing, it gets the context it asked for) nor a name. Drawn in software
+   on a fast laptop, the full scene held the page for most of its first minute, up to 5 s at a time; the light one, standing
+   still, has settled in 2 s and is never drawn again by itself. Firefox does not refuse: there the governor is still the
+   only rescue. */
+export function classifyTier({ reduced, coarse, small, forced, software, probeTier, probeReason, probeDemoted, score }) {
   if (reduced) return 'reduced';
   if (coarse) {
     if (forced === 'rich') return 'mobile-rich';
-    if (forced === 'lite') return 'lite';
+    if (forced === 'lite' || software) return 'lite';
     if (probeTier === 'mobile-rich' || probeTier === 'lite') return probeTier;
     return Number.isFinite(score) && score <= RICH_THRESHOLD_MS ? 'mobile-rich' : 'lite';
   }
   if (small) return 'lite';
   if (forced === 'rich') return 'high';
-  if (forced === 'lite') return 'lite';
+  if (forced === 'lite' || software) return 'lite';
   /* Desktop carries the locked art direction, so it stays 'high' wherever the
      machine can actually render it — a measured score merely slower than the
      phone bar is still 'high', and capable machines never reach this line.
@@ -88,4 +94,21 @@ export function classifyTier({ reduced, coarse, small, forced, probeTier, probeR
     (Number.isFinite(score) && score > DESKTOP_LITE_THRESHOLD_MS)
     ? 'lite'
     : 'high';
+}
+
+/** Does the scene stand still: one picture, drawn again only when the page changes it? For a visitor who prefers reduced
+    motion, always; in software until the visitor presses play (play: their choice for the tab), because moving, even the
+    light scene never lets a weak machine go (374 ms a frame, for as long as the page is open). A tier asked for by the
+    address moves. */
+export function standsStill({ tier, forced, software, play }) {
+  if (tier === 'reduced') return true;
+  return Boolean(software && !play && forced !== 'rich' && forced !== 'lite');
+}
+
+/** The counts the scene is built with (js/scene/next.mjs PROFILES). A tier has its own; under reduced motion there is none,
+    so it is the full one for the screen, or the lite one in software. ?tier=rich asks for the full one there too. */
+export function profileOf({ tier, coarse, small, forced, software }) {
+  if (tier !== 'reduced') return tier;
+  if (software && forced !== 'rich') return 'lite';
+  return coarse || small ? 'mobile-rich' : 'high';
 }

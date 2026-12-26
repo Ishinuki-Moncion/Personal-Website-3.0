@@ -31,14 +31,15 @@
    veil keeps the copy brighter than the scene) and the controls (controls.mjs: the visitor can take over;
    the wheel and vertical swipes always stay the page's). */
 import * as THREE from 'three';
-import { classifyTier, floorDemotion, TIER_PROBE_KEY } from '../quality-policy.mjs?v=6';
+import { classifyTier, standsStill, profileOf, floorDemotion, TIER_PROBE_KEY } from '../quality-policy.mjs?v=7';
 import { composition, isPhone, pixelRatioFor, readHeroAnchors, PIXEL_BUDGET, PIXEL_BUDGET_SHARP, STAGE } from './layout.mjs?v=4';
-import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=10';
-import { createStars } from './stars.mjs?v=5';
-import { createWeather, LIGHTS, MPAD } from './weather.mjs?v=6';
-import { createEye } from './eye.mjs?v=10';
-import { createOverlay, insideRing } from './overlay.mjs?v=4';
-import { createStory, SECTIONS, LEAVE_E, LEVELS } from './story.mjs?v=13';
+import { createGlobe, INTRO_S, GLSL_GLOBE } from './globe.mjs?v=11';
+import { createStars } from './stars.mjs?v=6';
+import { createWeather, LIGHTS, MPAD } from './weather.mjs?v=7';
+import { readShore, shoreAt, LEAVING } from './shore.mjs?v=1';   // R11
+import { createEye } from './eye.mjs?v=11';
+import { createOverlay, insideRing } from './overlay.mjs?v=5';
+import { createStory, SECTIONS, LEAVE_E, LEVELS, lowWait } from './story.mjs?v=14';
 import { PHOTO_PLACES, latLonToXYZ } from './data/places.mjs?v=2';
 import { sunSubpoint } from './sky-math.mjs?v=1';   // T7 round 3: the time control's LIVE sun
 import { spring, springStep, springLand, springSet } from './spring.mjs?v=1';   // M3
@@ -101,14 +102,19 @@ export function mountScene({ probe = null } = {}) {
   /* <<< P6 */
   const coarse = matchMedia('(hover: none), (pointer: coarse)').matches;
   const small = matchMedia('(max-width: 760px)').matches;
+  /* Is the browser going to draw this in software? It says so itself: asked for a context that must not be slow it refuses,
+     and gives one when asked again without that, as three.js does below on this same canvas. A context given at once is the
+     one three.js then finds there, so there is never a second. Asked with three.js's own attributes. */
+  const canvas = document.createElement('canvas'); canvas.style.display = 'block';
+  const software = !canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+  const device = { coarse, small, software, forced: query.get('tier') };
   const tier = classifyTier({
-    reduced, coarse, small,
-    forced: query.get('tier'),
+    reduced, ...device,
     probeTier: probe?.tier, probeReason: probe?.reason, probeDemoted: probe?.demoted === true,
     score: Number.isFinite(probe?.score) ? probe.score : null,
   });
-  const still = tier === 'reduced';
-  const profile = still ? PROFILES[coarse || small ? 'mobile-rich' : 'high'] : PROFILES[tier];
+  const still = standsStill({ tier, ...device, play: motionAsk === 'play' });
+  const profile = PROFILES[profileOf({ tier, ...device })];
   /* T7: the Tokyo level's look (tokyo3d.mjs): ?time=<0..24, Tokyo hours>|dawn|dusk|evening pins the time (it drives the
      globe's own sun, so the Earth's day and night line and the Japan plate follow; none: Tokyo's time now) and
      ?weather=clear|cloud|rain the weather (none: clear). They are the visitor's switches: the time control writes them
@@ -166,7 +172,7 @@ export function mountScene({ probe = null } = {}) {
   }
 
   // ---------------------------------------------------------------- renderer (throws without WebGL2: the bootstrap reports it)
-  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' });
   renderer.setClearColor(new THREE.Color('#05060a'), 1);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the scene's shaders write the screen's values themselves; said so, one program serves the canvas and the water's small picture (mirror.mjs)
   renderer.info.autoReset = true;
@@ -176,7 +182,6 @@ export function mountScene({ probe = null } = {}) {
      So a shader error reaches the console only in debug runs (nothing here sets debug.onShaderError or reads
      renderer.diagnostics, which the check alone fills). */
   renderer.debug.checkShaderErrors = sceneDebug;
-  const canvas = renderer.domElement;
   /* Z1 (inspection T9): does a software rasteriser draw (SwiftShader, llvmpipe, Microsoft Basic Render)? Only there may
      the city's build slices grow with slow frames (tokyo3d.mjs sliceBudget). The plain RENDERER first (Firefox gives the
      real name there); the unmasked one only where RENDERER is the masked "WebKit WebGL" (Chromium, Safari). */
@@ -328,6 +333,7 @@ export function mountScene({ probe = null } = {}) {
   /* LV2: the Tokyo level has its own draw set too, the city of light (tokyo.mjs), by the same rule, on the tiers that
      load the Earth's detail only: on the lite tier it never loads and the hologram stands in for it (as today). */
   let drawA = 1, japanA = 0, tokyoA = 0, globeA = 1;
+  let shore = { hero: null, close: null }, shoreFrom = 0, shoreK = 1;   // R11: the far shore (weather.mjs setShore): its room at the two ends (measureStage); shoreFrom: where its lights begin at this scroll (seenAs); shoreK: a test's share of its light
   const stage = { k: 1, y: 0, zone: [0, 0], bands: new Float64Array(0), n: 0, moving: [], measures: 0 };
   const mapS = { state: 'waiting', requestedAt: null, landedAt: null, buildMs: null, why: null, plate: 'off', plateFile: null, plateMs: null };
   const cityS = { state: profile.detail ? 'waiting' : 'off', requestedAt: null, landedAt: null, buildMs: null, why: null };
@@ -343,16 +349,19 @@ export function mountScene({ probe = null } = {}) {
      Earth's detail and the Japan map needs it first */
   let worldCoast = null;
   const coastWorld = CW => (worldCoast ??= CW.decodeCoastWorld());
+  /* What has landed does not take the hologram's place from one picture to the next: it comes in over LAND_IN_S seconds (at once where no time runs). */
+  const LAND_IN_S = 0.4; let mapIn = 0, cityIn = 0;
+  const inK = (there, k) => (!there ? 0 : still || paused ? 1 : k * k * (3 - 2 * k));
   let cityUp = false;     // the city may be seen: everything it draws has been drawn once unseen (warmCity). Until then the hologram stands in for it
   function applyDraw() {
     if (city && !cityUp) cityUp = warmed();
-    const landed = map ? 1 : 0, up = cityUp || Boolean(tokyoStill);
-    globeA = Math.min(1, drawA + japanA * (1 - landed) + tokyoA * (up ? 0 : 1));
+    const landed = inK(Boolean(map), mapIn), up = tokyoStill ? 1 : inK(cityUp, cityIn);
+    globeA = Math.min(1, drawA + japanA * (1 - landed) + tokyoA * (1 - up));
     globe.setFade(globeA * stage.k); eye.setFade(globeA * stage.k);
-    if (map) map.setFade(japanA * stage.k);
-    if (city) { const a = cityUp ? tokyoA * stage.k : 0; city.setFade(a); film.setFade(a); }
+    if (map) map.setFade(japanA * stage.k * landed);
+    if (city) { const a = tokyoA * stage.k * up; city.setFade(a); film.setFade(a); }
     if (tokyoStill) tokyoStill.setFade(tokyoA * stage.k);
-    globe.setStandIn(Math.max(map ? japanA * stage.k : 0, up ? tokyoA * stage.k : 0));
+    globe.setStandIn(Math.max(japanA * stage.k * landed, tokyoA * stage.k * up));
   }
   const mapFade = () => (map ? map.fade() : 0);
   /* P6b: paused, a level is never left half-drawn. The Japan map draws itself in (its ink, then its plate and its
@@ -381,7 +390,7 @@ export function mountScene({ probe = null } = {}) {
      ball relaxing to the level's bend, the flat lens growing into the level's fisheye (only once the map has gone: until then
      both draw through the flat one, or their pictures would part), the haze, the flat roofs (unbuilt blocks seen from high above), the cursor's
      follow and the names coming back to the level's own as it lands. */
-  const DIVE = { sEnd: 4000, cityIn: [140000, 50000], mapOut: [5200, 4600], mask: [6200, 9900], join: [1500000, 40000], hRatio: 1.2, zEnd: 0.7, s3: 0.6, zCap: 9, accel: 0.35, decel: 0.25, v0: 0.3, fogT: 3000, ink: [1.1, 1.8] };
+  const DIVE = { sEnd: 4000, plain: [170000, 380000], cityIn: [140000, 50000], mapOut: [5200, 4600], plainOut: [7500, 4600], mask: [6200, 9900], join: [1500000, 40000], hRatio: 1.2, zEnd: 0.7, s3: 0.6, zCap: 9, accel: 0.35, decel: 0.25, v0: 0.3, fogT: 3000, ink: [1.1, 1.8], held: 0.28, tones: 0.35 };   // held: a fall that waits for the city waits above this tau (story.mjs DIVE_HOLD); tones: see apply; plainOut: the plain goes with the map, but begins earlier: its lights went out in a frame or two by night (from 12000 on the wards stand in the dark too long)
   const R_E = 6371000, DIVE_C = { x: -260, y: 440 }, DIVE_MX = 90429.47367026923, DIVE_MY = 110950;   // the baked ground's centre (tokyo.mjs ground metres; diveBase() says the same)
   const DIVE_LL = { lat: 35.66 + DIVE_C.y / DIVE_MY, lon: 139.77 + DIVE_C.x / DIVE_MX };
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -397,10 +406,19 @@ export function mountScene({ probe = null } = {}) {
   /** The globe's magnification at orbit (globe.mjs placeCamera m0), from the ring's layout. */
   const diveM0 = () => { const L = globe.layout, ndcR = L.r / (L.h / 2), d0 = 1 / Math.sin(Math.atan(ndcR * Math.tan(11 * Math.PI / 180))); return Math.sqrt((d0 + 1) / (d0 - 1)); };
   let diveFollowZ = null, diveLast = null;
-  const diveOff = () => { map?.setDive(null); city?.setDive(null); diveFollowZ = null; };
+  /* Who presses TOKYO first of all falls into a finished city: the low buildings and their ground are built while the fall waits over Japan, and once nothing else is missing it waits for them too, LOW_WAIT ms at the
+     most (story.mjs lowWait). Built after the fall, the near shore landed as painted roofs and turned into its true ground up to 0.7 s after the picture had come to rest. */
+  const PLAIN_WAIT = 700, LOW_WAIT = sceneDebug && query.has('lowWait') ? Number(query.get('lowWait')) : 600, lowDone = lowWait(LOW_WAIT);
+  /* A first visitor who presses TOKYO at once falls too: a map that is still coming is a reason to wait before Japan (the hologram stands there), as long as the city is not in either and MAP_WAIT ms
+     longer at the most; without it there is no fall, and the city took the globe's place in one picture. */
+  const MAP_WAIT = 1500, mapComing = () => mapS.state !== 'failed' && (cityS.state !== 'landed' || performance.now() - cityS.landedAt < MAP_WAIT);
+  let plain = null, plainAt = -Infinity, tonesAt = -Infinity; const plainS = { state: 'waiting', made: null };   // the land round the city, over the map and under it, from DIVE.plain[1] down (tokyo-plain.mjs)
+  const diveOff = () => { map?.setDive(null); city?.setDive(null); plain?.set(); tonesAt = -Infinity; diveFollowZ = null; };
   const diveCtl = {
-    enabled: () => !still && !paused && Boolean(profile.detail) && Boolean(map) && cityS.state !== 'failed' && cityS.state !== 'off',
-    ready: () => Boolean(city) && cityS.state === 'landed' && warmed(),
+    here: () => Boolean(map),
+    enabled: () => !still && !paused && Boolean(profile.detail) && (Boolean(map) || mapComing()) && cityS.state !== 'failed' && cityS.state !== 'off',
+    ready: (fromEarth = false) => Boolean(city) && cityS.state === 'landed' && warmed() && (plainS.state !== 'loading' || performance.now() - cityS.landedAt > PLAIN_WAIT)   // with the land it falls over, if that is not long in coming
+      && (!fromEarth || lowDone(city.parts().b.state, performance.now())),
     apply(tau, base) {
       if (tau <= 0 || tau >= 1 || !map) { diveOff(); diveLast = { tau }; return tau >= 1 ? { map: 0, city: 1 } : { map: 1, city: 0 }; }
       const k0 = diveM0(), Lj = Math.log(LEVELS.japan.zoom * k0), Lb = base.lz + Math.log(k0), Le = Math.log(R_E / DIVE.sEnd);
@@ -411,6 +429,7 @@ export function mountScene({ probe = null } = {}) {
       const kc = Math.min(1, (sigma * Math.exp(Lb)) ** 2);
       const spin = pc.spin + (base.spin - pc.spin) * kc, tilt = pc.tilt + (base.tilt - pc.tilt) * kc;
       const mapK = 1 - sm(Math.log(R_E / DIVE.mapOut[0]), Math.log(R_E / DIVE.mapOut[1]), L);
+      const plainK = 1 - sm(Math.log(R_E / DIVE.plainOut[0]), Math.log(R_E / DIVE.plainOut[1]), L);
       diveFollowZ = 1 / (k0 * sigma);
       if (mapK > 0) {
         globe.setPose(spin, tilt);
@@ -419,9 +438,13 @@ export function mountScene({ probe = null } = {}) {
         /* T7 points: the join: from DIVE.join[0] to [1] (ground metres to the ring's edge) the map takes the city's ground tones
            (points2: over the whole zoom from the Japan level's frame, so no moment reads as a cut; shaded as a ball) */
         const tones = city ? city.diveTones() : null;
-        const join = tones ? { k: 0.95 * sm(Math.log(R_E / DIVE.join[0]), Math.log(R_E / DIVE.join[1]), L), land: tones.land, sea: tones.sea, air: tones.air, sun: tones.sun } : null;
+        /* a city that comes while the fall waits for it: its ground's tones, and the land round it, come in over DIVE.tones seconds, not in one frame (there when the fall began, they are simply there) */
+        if (!tones) tonesAt = Infinity; else if (tonesAt === Infinity) tonesAt = clock;
+        const tonesIn = tones ? sm(0, DIVE.tones, clock - tonesAt) : 0;
+        const join = tones ? { k: 0.95 * tonesIn * sm(Math.log(R_E / DIVE.join[0]), Math.log(R_E / DIVE.join[1]), L), land: tones.land, sea: tones.sea, air: tones.air, sun: tones.sun } : null;
         map.setDive({ h, tanL: 1 / Math.sqrt(h * (2 + h)), ink: 1 - sm(Lj + Math.log(DIVE.ink[0]), Lj + Math.log(DIVE.ink[1]), L), ortho: sm(Lj + Math.log(1.05), Lj + Math.log(3), L), join });
-      } else map.setDive(null);
+        plain?.set({ x: -((spin - pc.spin) * 180 / Math.PI) * DIVE_MX, y: ((tilt - pc.tilt) * 180 / Math.PI) * DIVE_MY, s, tones, k: plainK * stage.k * (1 - sm(Math.log(DIVE.plain[0]), Math.log(DIVE.plain[1]), Math.log(s))) * Math.min(tonesIn, sm(0, DIVE.tones, clock - plainAt)) });
+      } else { map.setDive(null); plain?.set(); }
       let cityK = 0;
       if (city) {
         cityK = sm(Math.log(R_E / DIVE.cityIn[0]), Math.log(R_E / DIVE.cityIn[1]), L);
@@ -438,7 +461,7 @@ export function mountScene({ probe = null } = {}) {
           tilt: lerp(0, B.tilt), heading: lerp(0, hd), dist: loglerp(H, B.dist), half: lerp(Math.atan(1 / DIVE.hRatio) * 180 / Math.PI, B.half), lens: B.lens * sm(0.12, 1, q),
           target: [lerp(tx, B.target[0]), lerp(ty, B.target[1])], bendK: kT - kE,
           mask: [DIVE_C.x, DIVE_C.y, DIVE.mask[0] * grow, DIVE.mask[1] * grow], fogT: DIVE.fogT * Math.exp(12 * q * q),
-          roofK: 1 - sm(0.55, 0.98, q), ball: 1 - sm(0, 0.55, q), follow: sm(0.6, 1, q), labels: sm(0.8, 1, q), lineK: sm(Math.log(R_E / 14000), Math.log(R_E / 5000), L),
+          roofK: 1 - sm(0.55, 0.98, q), open: plain ? plainK : 0, ball: 1 - sm(0, 0.55, q), follow: sm(0.6, 1, q), labels: sm(0.8, 1, q), lineK: sm(Math.log(R_E / 14000), Math.log(R_E / 5000), L),
         });
       }
       diveLast = { tau: +tau.toFixed(4), s: Math.round(s), zoom: +diveFollowZ.toFixed(2), map: +mapK.toFixed(3), city: +cityK.toFixed(3) };
@@ -468,7 +491,7 @@ export function mountScene({ probe = null } = {}) {
   const pickAt = (x, y) => { const g = hand.on() ? city.pick(...inRing(x, y)) : globe.pick(x, y); return g ? { lat: g.lat, lon: g.lon, x, y } : null; };
   const story = createStory({
     globe, eye, drawSets, still, dive: diveCtl, hand,
-    onLevel(level) { controls?.setLevel(level); lightRing(); },
+    onAim(level) { controls?.setLevel(level); lightRing(); },
     onArrive({ level, cause, section }) {
       arrivals.push(`${section}:${level}:${cause}`); if (arrivals.length > 20) arrivals.shift();
       settleLevel();                   // P6b: paused, the level arrived at is shown finished
@@ -606,11 +629,12 @@ export function mountScene({ probe = null } = {}) {
     }
     stage.bands = Float64Array.from(bands);
     stage.n = bands.length / 2;
+    shore = readShore(comp, innerHeight, PRES.closeAt, exitWay(innerHeight));   // R11: where the far shore's lights may stand, at the hero and at the close
     stage.measures++;
   }
   let measureTimer = 0;
-  /* C4: and the glow's targets, which a change of the viewport's size leaves to this debounce (layout) */
-  const scheduleMeasure = () => { clearTimeout(measureTimer); measureTimer = setTimeout(() => { measureStage(); glow?.resize(buffer.x, buffer.y); stageScrolled(); }, 120); };
+  /* C4: and the glow's targets, which a change of the viewport's size leaves to this debounce (layout). What was measured again is drawn again (drawnAs) */
+  const scheduleMeasure = () => { clearTimeout(measureTimer); measureTimer = setTimeout(() => { measureStage(); glow?.resize(buffer.x, buffer.y); drawnAs = ''; stageScrolled(); }, 120); };
   /** The stage's strength with the page scrolled to y (arithmetic only). */
   function stageAt(y) {
     if (!stage.n && !stage.moving.length) return 1;
@@ -644,14 +668,15 @@ export function mountScene({ probe = null } = {}) {
     globe.resize({ w: W, h: H, cx: disc.cx, cy: disc.cy, r: disc.r, dpr: DPR });
     weather.place({ w: W, h: H, dpr: DPR, disc: { ...comp, cx: disc.cx, cy: disc.cy, r: disc.r }, horizon: comp.horizon, reflCap: comp.reflCap, imageTop: comp.imageTop });
   }
+  /** The scroll its way out takes, on a page h px high: a little less than the distance it has to go, so it stays ahead of the page. */
+  const exitWay = h => Math.max(0.35 * h, (comp.cy + comp.r * (1 + EXIT_GROW) + 0.06 * h) / EXIT_LEAD);
   /** Move the Earth to where the scroll puts it; returns its share from the path alone (it fades as it goes). */
   function presence() {
     const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - PRES.t) / 1000));
     PRES.t = now;
     PRES.y = still || paused ? scrollY : PRES.y + (scrollY - PRES.y) * (1 - Math.exp(-dt * EXIT_RATE));   // P6: paused, it is where the scroll puts it
     if (Math.abs(scrollY - PRES.y) < 0.5) PRES.y = scrollY;
-    /* the scroll it takes to leave: a little less than the distance it has to go, so it stays ahead of the page */
-    const span = Math.max(0.35 * H, (comp.cy + comp.r * (1 + EXIT_GROW) + 0.06 * H) / EXIT_LEAD);
+    const span = exitWay(H);
     const out = Math.min(1, Math.max(0, PRES.y / span));
     const back = Math.min(1, Math.max(0, (PRES.y - (PRES.closeAt - span)) / span));
     let e = 1 - Math.max(1 - out, back);
@@ -660,14 +685,18 @@ export function mountScene({ probe = null } = {}) {
     return 1 - smooth(0.72, 1, e);
   }
 
-  /* Reduced motion: the still frame is drawn again when the strength changes */
-  let stageQueued = false;
+  /* Reduced motion: a scroll draws the still frame again when it changes something in it, and only then: most of the page has the
+     Earth away and nothing in the room to change, and a scroll asks every frame (drawn in software a picture takes 0.07 to 0.4 s).
+     seenAs: what a scroll can change in it: the strength, the Earth there or gone, which end of the page, the section's light, where the shore's lights begin.
+     (Not where the page was measured again: there it is always drawn, scheduleMeasure.) */
+  const seenAs = () => `${stage.k.toFixed(3)}|${PRES.e.toFixed(4)}|${PRES.y > PRES.closeAt / 2}|${story.veil().toFixed(3)}|${story.solid().toFixed(3)}|${shoreFrom}`;
+  let stageQueued = false, drawnAs = '';
   function stageScrolled() {
     if (!still && !paused) return;
     stage.y = scrollY;
     if (!started || stageQueued || lost) return;
     stageQueued = true;
-    requestAnimationFrame(() => { stageQueued = false; if (!lost) { step(0); draw(); } });
+    requestAnimationFrame(() => { stageQueued = false; if (!lost) { step(0); if (seenAs() !== drawnAs) draw(); } });
   }
 
   /* T13 = C5 (inspection 2026-11-29): the sharp level switches at every press to or from Tokyo on a desktop that earned
@@ -714,7 +743,7 @@ export function mountScene({ probe = null } = {}) {
        measuring's own debounce (scheduleMeasure, 120 ms), which then also draws the paused or still scene again.
        Meanwhile the stage's zone follows the disc and the glow's blur is drawn into its old targets. */
     const resized = laidOut && (w !== W || h !== H);
-    if (resized) { if (stageOn) stage.zone = [comp.cy - comp.r - STAGE.gap, comp.cy + comp.r + STAGE.gap]; scheduleMeasure(); }
+    if (resized) { shore = { hero: null, close: null }; if (stageOn) stage.zone = [comp.cy - comp.r - STAGE.gap, comp.cy + comp.r + STAGE.gap]; scheduleMeasure(); }
     else measureStage();
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h);
@@ -888,7 +917,8 @@ export function mountScene({ probe = null } = {}) {
     }
     controls?.update(dt);   // a flick runs on before the journey takes its step
     story.update(dt);
-    if (mapS.state === 'waiting' && story.viewLevel() === 'japan') loadMap('level');   // LV1: first need, at the latest
+    if ((map && mapIn < 1) || (cityUp && cityIn < 1)) { if (map) mapIn = Math.min(1, mapIn + dt / LAND_IN_S); if (cityUp) cityIn = Math.min(1, cityIn + dt / LAND_IN_S); applyDraw(); }
+    if (mapS.state === 'waiting' && (story.viewLevel() === 'japan' || (story.viewLevel() === 'tokyo' && profile.detail))) loadMap('level');   // LV1: first need, at the latest (the fall to Tokyo needs it too)
     if (story.viewLevel() === 'tokyo') { if (cityS.state === 'waiting') loadCity('level'); else loadStill(); }   // LV2: the same for Tokyo
     /* T7 points: the city is asked for once the Japan level has landed too (its map in), so the first dive finds it built,
        compiled and on the GPU instead of loading it during the zoom; meanwhile it is warmed while unseen (warmCity) */
@@ -902,15 +932,21 @@ export function mountScene({ probe = null } = {}) {
     eye.mesh.visible = globeA * stage.k > 0.002;   // at 0 the Earth is not drawn at all (the globe hides its own meshes)
     weather.setStage(stage.k);
     weather.setAway(smooth(0.25, 1, PRES.e));   // the room's own light as the Earth goes
+    const shoreUp = shoreK * (1 - smooth(LEAVING[0], LEAVING[1], PRES.e)), stretch = shoreAt(shore, PRES.y > PRES.closeAt / 2, stage.y, still);   // R11: gone before the page's next words reach the horizon, and behind none that does
+    shoreFrom = shoreUp > 0 && stretch ? Math.round(stretch[0]) : 0; weather.setShore(stretch, shoreUp);
     applyStage();
     follow();                // T2a: before the globe composes its pose for this frame
     pinSun(dt);              // T7 round 3: the time control's sun (before the globe and the city read it)
     globe.update(dt);
     pinSun(0);
     if (clouds) clouds.update();   // CL2: the zoom fade
-    map?.update(dt);         // LV1: after the globe has posed the Earth (the follow included): the map is fixed to it
+    map?.setBound(story.viewLevel() === 'japan');
+    map?.update(dt, story.viewLevel() === 'japan' ? 1 : 6);         // (it draws itself in for who comes to see it; under a fall, six times as fast)   LV1: after the globe has posed the Earth (the follow included): the map is fixed to it
     city?.update(dt);        // LV2: the city's own camera, turned a little by the same follow
-    timeUI?.update(story.viewLevel() === 'tokyo' && cityUp, tokyoA * stage.k, globe.layout, dt);   // T7: the time control
+    /* T7: the time control. It comes with the landing and goes as the take-off begins (landed: the last twelfth of the dive, where the level's own names come too): the city's share alone is whole
+       from the join with the map on, 90 km up, and the control stood there two seconds before there was a city to time */
+    const landed = story.diving() ? sm(0.92, 1, story.diveTau()) : story.viewLevel() === 'tokyo' ? inK(cityUp, cityIn) : 0;   // (on a scene that stands still a level is a cut, and the control stands there with it)
+    timeUI?.update(cityUp && landed > 0, tokyoA * stage.k, landed, globe.layout, dt);
     if (aurora) aurora.update(dt); // EB2: its clock and the zoom fade
     planes?.update(dt);
     if (glow) { glowK = still || paused ? 1 : Math.min(1, glowK + dt / GLOW_IN_S); glow.set(stage.k > 0.002, glowK); }   // GP1: nothing glows while the Earth and the ring are away
@@ -947,7 +983,7 @@ export function mountScene({ probe = null } = {}) {
     weather.setLit(1 - LIGHTS[light].dim * story.veil());
     /* the status line under the hero (aria-hidden, as before) says what the eye says about Tokyo */
     const nightNow = globe.tokyoIsNight();
-    if (statusLine && nightNow !== statusNight) { statusNight = nightNow; statusLine.textContent = `● ${eyeWords().toUpperCase()}`; }
+    if (statusLine && nightNow !== statusNight) { statusNight = nightNow; statusLine.textContent = eyeWords(); }
     if (overlay) {
       globe.placeMarks();
       const night = globe.tokyoIsNight();
@@ -996,14 +1032,14 @@ export function mountScene({ probe = null } = {}) {
     firstDrawn(clouds, cloudState, progs0 - byMirror); firstDrawn(aurora, auroraState, progsG - byMirror);   // E7
     firstDrawn(planes, planeState, progs0 - byMirror);
     drawCalls = renderer.info.render.calls + (city?.mesh.visible && film ? film.calls() : 0);
-    frames++;
+    frames++; if (!running) drawnAs = seenAs();
     if (firstFrameAt === null) { firstFrameAt = performance.now(); starsAtFirstFrame = stars.count; scheduleDetail(); scheduleRestStars(); scheduleLate(); loadMirror(); loadClouds(); loadAurora(); loadGlow(); loadPlanes(); loadGovernor(); }
   }
   /* GV4: the governor, after the first frame, once. */
   function loadGovernor() {
     if (still || !governWanted || governor || !ladder.length) return;
     /* P7: where the tier has the sharp level the governor has one more level, on top; its own level 0 is that one */
-    import('./governor.mjs?v=2').then(m => { governor = m.createGovernor({ levels: ladder.length + sharpUp, onFloor: govFloor }); governor.reset(govLevel + sharpUp); governor.start(performance.now()); }).catch(() => { governor = null; });
+    import('./governor.mjs?v=3').then(m => { governor = m.createGovernor({ levels: ladder.length + sharpUp, onFloor: govFloor, onCrawl: govCrawl }); governor.reset(govLevel + sharpUp); governor.start(performance.now()); }).catch(() => { governor = null; });
   }
   /* C1: slow at the floor of the ladder, under the tier's bar (quality-policy.mjs floorDemotion): the ladder could not
      rescue this machine, so the demotion is kept for the tab where js/gpu-probe.mjs reads it, and the next load starts
@@ -1016,6 +1052,10 @@ export function mountScene({ probe = null } = {}) {
     govDemoted = rec;
     try { sessionStorage.setItem(TIER_PROBE_KEY, JSON.stringify(rec)); } catch { /* privacy modes: this page keeps its floor; the next load finds out again */ }
   }
+  /* Under a frame a second the page answers nothing at all: the demotion is kept and the scene stands still at once, as if paused. The button plays it
+     again, and then it is the visitor's choice; the tab's next page is light and paused. At the Earth the picture just drawn stays: another would hold
+     the page for seconds more. */
+  function govCrawl(fps) { govFloor(fps); if (motionAsk !== 'play') setPaused(true, true, story.viewLevel() !== 'orbit'); }
   /* GP1 >>> the glow pass, after the first frame, once. Its programs are compiled off the frame (prepare) before it is
      switched on. A failure, or a GPU that cannot draw to half-float targets, leaves the scene as it was, silently. */
   function glowSources() {
@@ -1030,8 +1070,8 @@ export function mountScene({ probe = null } = {}) {
       await g.prepare();
       if (lost) { g.dispose(); glowState.state = 'off'; return; }
       renderer.getDrawingBufferSize(buffer); g.resize(buffer.x, buffer.y);
-      g.adopt();   // whatever arrived while it compiled (the fine dots, the aurora)
       while (aurora && !g.warmed(aurora.mesh)) await g.warm({ mesh: aurora.mesh, key: 'aurora', blend: 'add' });   // E7: its twin compiled off the frame too
+      g.adopt();   // whatever arrived while it compiled (the fine dots, the aurora); after the last wait, for a still scene never takes in what landed during one
       if (lost) { g.dispose(); glowState.state = 'off'; return; }
       g.setEvery(governor && ladder.indexOf('glow') >= 0 && govLevel > ladder.indexOf('glow') ? GOV.glowEvery : 1);   // GV4
       glow = g; glowState.state = 'on'; redraw();
@@ -1042,7 +1082,7 @@ export function mountScene({ probe = null } = {}) {
   function loadAurora() {
     if (!profile.detail || auroraOff || auroraState.state !== 'off') return;
     auroraState.state = 'loading';
-    import('./aurora.mjs?v=5').then(async m => {
+    import('./aurora.mjs?v=6').then(async m => {
       const a = m.createAurora({ globe, still });
       await warmLayer(a.mesh, auroraState);   // E7
       /* and its glow twin, against the glow's source target, if the glow is on by now (one that lands later warms it in
@@ -1056,7 +1096,7 @@ export function mountScene({ probe = null } = {}) {
   function loadPlanes() {
     if (still || planeState.state !== 'off') return;
     planeState.state = 'loading';
-    import('./planes.mjs?v=1').then(async m => { const p = m.createPlanes({ globe }); await warmLayer(p.mesh, planeState); planes = p; planeState.state = 'on'; redraw(); }).catch(() => { planes = null; planeState.state = 'failed'; });
+    import('./planes.mjs?v=2').then(async m => { const p = m.createPlanes({ globe }); await warmLayer(p.mesh, planeState); planes = p; planeState.state = 'on'; redraw(); }).catch(() => { planes = null; planeState.state = 'failed'; });
   }
   /* E7 (inspection 2026-11-29): the clouds' and the aurora's programs were linked at their first draw, which can fall in
      the move back to the Earth (landed while the visitor was at Japan). As the map's and the city's: compiled off the
@@ -1081,7 +1121,7 @@ export function mountScene({ probe = null } = {}) {
         Object.assign(cloudState, { state: read.state === 'on' ? 'loading' : read.state, t: read.t, ageH: read.ageH });
         if (read.state !== 'on') return null;
         /* LV1d: the Japan level's ink globe washes the same field in (if the map has landed; else loadMap passes it on) */
-        return import('./clouds.mjs?v=7').then(m => m.createClouds({ globe, data: read })).then(async c => { await warmLayer(c.mesh, cloudState); clouds = c;   /* E7 */ clouds.setOn(!govCloudsOff); clouds.update(); cloudState.state = 'on'; map?.setClouds(c.field); redraw(); watchCloudsAge(D, doc); });
+        return import('./clouds.mjs?v=8').then(m => m.createClouds({ globe, data: read })).then(async c => { await warmLayer(c.mesh, cloudState); clouds = c;   /* E7 */ clouds.setOn(!govCloudsOff); clouds.update(); cloudState.state = 'on'; map?.setClouds(c.field); redraw(); watchCloudsAge(D, doc); });
       })
       .catch(() => { clouds = null; if (cloudState.state === 'loading') cloudState.state = 'missing'; });
   }
@@ -1155,10 +1195,10 @@ export function mountScene({ probe = null } = {}) {
   function loadControls() {
     if (late.controls !== 'waiting') return;
     late.controls = 'loading';
-    import('./controls.mjs?v=14').then(m => {
+    import('./controls.mjs?v=15').then(m => {
       controls = m.createControls({ story, globe, overlay, pick: pickAt, onChange: redraw, follow: true, glide: () => !still && !paused });
       controls.place(comp, W, H);
-      controls.setLevel(story.level());
+      controls.setLevel(story.viewLevel());
       controls.setSection(story.section());
       controls.setStrength(stage.k);
       /* LV1: a pointer over the level buttons, or focus on them, is the intent: the map loads then, so it is ready
@@ -1203,7 +1243,7 @@ export function mountScene({ probe = null } = {}) {
          washes the land from the Japan tile: the same two modules (and URLs) the detail loads, so nothing more is
          fetched; the lite tier loads neither */
       const [J, CW, LJ] = await Promise.all([
-        import('./japan.mjs?v=4'),
+        import('./japan.mjs?v=5'),
         profile.detail ? import('./data/coast-world.mjs?v=2').catch(() => null) : null,
         profile.detail ? import('./data/land-japan.mjs?v=1').catch(() => null) : null,
       ]);
@@ -1338,8 +1378,8 @@ export function mountScene({ probe = null } = {}) {
   function warmCity(dt) {
     warmIn -= dt;
     const going = story.viewLevel() === 'tokyo';
-    /* the map's: at once, but if the visitor flies past it to Tokyo, when the city there has come up and stands */
-    if (unseen.length && !(going && (warmIn > 0 || story.moving() || (city && city.progress() < 1)))) {
+    /* the map's: at once, the fall waits for it; but if the visitor goes to Tokyo without a fall, when the city there has come up and stands */
+    if (unseen.length && !(going && !diveCtl.enabled() && (warmIn > 0 || story.moving() || (city && city.progress() < 1)))) {
       const first = unseen.shift(); try { first.draw(); } catch { /* drawn with the scene instead */ } first.done(); warmIn = WARM_GAP; sharpLiveAt = last;
       return;
     }
@@ -1355,6 +1395,10 @@ export function mountScene({ probe = null } = {}) {
       warmQ = [...meshes.sort((a, b) => weight(b) - weight(a)).map(o => () => drawUnseen(o)), ...film.passes(), () => drawUnseen(film.quad, null)].map((draw, i) => ({ draw, heavy: i < HEAVY }));
       cityS.warm = { meshes: warmQ.length, textures: cityTextures.size, uploads: 0, drawn: 0 };
       mirror?.meet(film.quad);   // and the level's one quad for the water
+    }
+    /* the land under the fall goes up with them; come later than they, before a fall or while one waits, or after it, never into the middle of one */
+    if (plainS.made && (story.diveTau() < DIVE.held || story.diveTau() > 1 - 1e-4)) {
+      const p = plainS.made; plainS.made = null; cityTextures.add(p.texture); warmQ.push({ draw: () => { drawUnseen(p.mesh, null); plain = p; plainAt = story.diving() ? clock : -Infinity; plainS.state = 'landed'; }, heavy: false }); mirror?.meet(p.mesh);
     }
     if (!going && (warmIn > 0 || story.moving() || (mapFade() > 0.002 && map.progress() < 1))) return;
     /* one a frame; a slow machine does as many as it would have at 60 frames a second, or the city would wait seconds for them */
@@ -1396,8 +1440,9 @@ export function mountScene({ probe = null } = {}) {
     if (cityS.state !== 'waiting') return;
     cityS.state = 'loading'; cityS.why = why;
     cityS.requestedAt = Math.round(performance.now());
+    askPlain();
     try {
-      const [T3, F3] = await Promise.all([import('./tokyo3d.mjs?v=4'), import('./tokyo-film.mjs?v=1')]);
+      const [T3, F3] = await Promise.all([import('./tokyo3d.mjs?v=5'), import('./tokyo-film.mjs?v=2')]);
       const t0 = performance.now();
       film ??= F3.createFilm({ renderer, scene, U: globe.U }); filmSteps = F3.STEPS;
       if (!film) throw new Error('no half-float picture to draw on');
@@ -1407,7 +1452,7 @@ export function mountScene({ probe = null } = {}) {
       /* r4 l2: the detailed models about Tokyo Station on the desktop tier only (never the phone's, never lite, which
          has no city); ?sceneDebug=1&lod2=0 leaves them out */
       const lod2 = profile.detail === 'desktop' && !comp.phone && !(sceneDebug && query.get('lod2') === '0');
-      const c = await T3.createTokyoCity({ THREE, globe, still, cam: camPick || null, follow: F, phone: !!comp.phone, holdDraw: () => mapFade() > 0.02, look: tokyoLook, lod2, prime: still ? null : primeCity, softGL, redraw: () => { settleLevel(); redraw(); }, busy:() => story.diving() || (!still && story.viewLevel() !== 'tokyo') });   // no draw-in over the Japan ink (T7 points: loaded at the Japan level, the low buildings and the models wait for the landing in Tokyo)
+      const c = await T3.createTokyoCity({ THREE, globe, still, cam: camPick || null, follow: F, phone: !!comp.phone, holdDraw: () => mapFade() > 0.02, look: tokyoLook, lod2, prime: still ? null : primeCity, softGL, redraw: () => { settleLevel(); redraw(); }, busy:() => (story.diving() && !story.diveHeld()) || (!still && story.viewLevel() !== 'tokyo') });   // no draw-in over the Japan ink (T7 points: loaded at the Japan level, the low buildings and the models wait for the landing in Tokyo)
       cityS.buildMs = Math.round(performance.now() - t0);
       c.setScale(comp.r);
       c.setFade(0);
@@ -1431,7 +1476,7 @@ export function mountScene({ probe = null } = {}) {
       /* T7: the time and weather control, at the Tokyo level only, beside the level buttons (a phone: one button) */
       {
         cityS.timeUI = 'loading';
-        import('./tokyo-timeui.mjs?v=3').then(m => {
+        import('./tokyo-timeui.mjs?v=4').then(m => {
           timeUI = m.createTimeUI({
             look: tokyoLook, phone: !!comp.phone, still: () => still || paused,
             onPick: lightRing,
@@ -1449,27 +1494,37 @@ export function mountScene({ probe = null } = {}) {
       loadStill();
     }
   }
+  /* the plain round the city, for the fall alone: asked for with the city and after its files, so that a visitor who presses TOKYO before the city is in, and falls the moment it is, falls over it
+     too. Compiled by itself; put up with the city's own things (warmCity). The fall waits for it PLAIN_WAIT ms at the most. A failure changes nothing */
+  async function askPlain() {
+    if (still || plainS.state !== 'waiting') return;
+    plainS.state = 'loading';
+    try {
+      const m = await import('./tokyo-plain.mjs?v=1'), p = await m.createPlain({ THREE, U: globe.U });
+      scene.add(p.mesh);
+      if (typeof renderer.compileAsync === 'function') await Promise.race([renderer.compileAsync(p.mesh, globe.camera, scene).catch(() => {}), later(1500)]);
+      plainS.made = p;
+    } catch { plainS.state = 'failed'; }
+  }
   /* the still of the opening view, only where the city itself is not drawn: once, on the intent or the first need */
   async function loadStill() {
     if (stillS.state !== 'waiting' || (cityS.state !== 'off' && cityS.state !== 'failed')) return;
     stillS.state = 'loading';
     try {
-      const m = await import('./tokyo-still.mjs?v=1'), hour = tokyoLook.time ?? ((Date.now() / 3600000 + 9) % 24 + 24) % 24;
+      const m = await import('./tokyo-still.mjs?v=2'), hour = tokyoLook.time ?? ((Date.now() / 3600000 + 9) % 24 + 24) % 24;
       const t = await m.createTokyoStill({ U: globe.U, hour });
       scene.add(t.mesh); tokyoStill = t; stillS.state = 'landed'; stillS.name = t.name;
       applyDraw(); redraw();
     } catch { stillS.state = 'failed'; }   // the hologram goes on standing in
   }
-  /* The visitor's own clock by the amber line (visitor.mjs), after the first frame, for a visitor whose zone names a city; a phone has no room for it, and
-     draws the line alone. A failure leaves the line without a label. */
-  function loadVisitor() {
-    if (!visitor || !overlay) return;
+  /** What a label on the globe stands among, for those that find their own place (visitor.mjs, pointed.mjs). */
+  function labelView() {
     const at = { x: 0, y: 0 }, room = { left: 0, top: STAGE.top, right: 0, bottom: 0 }; let laid = -1, frame = null;
     const now = {   // worked out as it is asked for: between two looks round a frame needs only what its label hangs from
       get line() { return globe.lineSeen(); }, get out() { return globe.lineOut(); }, get orbit() { return globe.orbitSeen(); }, get city() { return globe.lineStart(); }, get rate() { return globe.rate(); },
-      get tokyo() { return tokyoBox.on ? tokyoBox : null; }, get frame() { return frame; }, lineAt: t => globe.lineAt(t, at), land: globe.landAt, ring: disc, room,
+      get tokyo() { return tokyoBox.on ? tokyoBox : null; }, get frame() { return frame; }, get you() { return overlay.boxOf('you'); }, lineAt: t => globe.lineAt(t, at), land: globe.landAt, ring: disc, room,
     };
-    const view = whole => {
+    return whole => {
       const is = layouts.full * 2 + (controls ? 1 : 0);
       if (laid !== is) {   // where the page's own things stand, read once a layout, and once the level buttons are there
         laid = is; const b = document.querySelector('.scene-instrument')?.getBoundingClientRect(); frame = b?.width ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
@@ -1477,11 +1532,20 @@ export function mountScene({ probe = null } = {}) {
       }
       return whole ? { ...now } : now;   // (the spread reads each once)
     };
-    import('./visitor.mjs?v=1').then(m => { overlay.add(m.visitorLabel({ visitor, view, still, shown: () => !comp.phone && arrived && globe.footprint().here > 0.5 })); redraw(); }).catch(() => {});
+  }
+  /* The visitor's own clock by the amber line (visitor.mjs), after the first frame, for a visitor whose zone names a city; a phone has no room for it, and
+     draws the line alone. A failure leaves the line without a label. */
+  function loadVisitor(view) {
+    if (!visitor) return;
+    import('./visitor.mjs?v=2').then(m => { overlay.add(m.visitorLabel({ visitor, view, still, shown: () => !comp.phone && arrived && globe.footprint().here > 0.5 })); redraw(); }).catch(() => {});
+  }
+  /* E11: the city pointed at, its name and its time (pointed.mjs), after the first frame, at the Earth; on a phone by a tap. A failure leaves the globe as it was. */
+  function loadPointed(view) {
+    import('./pointed.mjs?v=1').then(m => { overlay.add(m.pointedLabel({ where: m.cityPlaces(globe), view, shown: () => arrived && stage.k > 0.5 && globe.footprint().here > 0.5, turnTo: (lat, lon) => turnTo(lat, lon, 'city'), hold: globe.hold, own: visitor?.name ?? null })); redraw(); }).catch(() => {});
   }
   function scheduleLate() {
     loadControls();
-    loadVisitor();
+    if (overlay) { const view = labelView(); loadVisitor(view); loadPointed(view); }
     if (!profile.detail) loadCities();
   }
   /* F1b: the fainter stars load after the first frame, when the page is idle; they fade in (stars.mjs), or under
@@ -1585,11 +1649,12 @@ export function mountScene({ probe = null } = {}) {
     /* the page's own loops and its ads follow the same switch: css/site.css holds them under
        html[data-motion="paused"], js/own-ads.mjs and js/app.js hear motion:change. Only a PAUSE sets it, not the
        still scene of a visitor who prefers reduced motion: for them the page's own reduced-motion rules already
-       hold every loop, and each ad must be told to run to show its finished still (tests/browser/own-ads.spec.mjs). */
-    const root = document.documentElement;
-    if ((root.dataset.motion === 'paused') !== paused) {
-      if (paused) root.dataset.motion = 'paused'; else delete root.dataset.motion;
-      document.dispatchEvent(new CustomEvent('motion:change', { detail: { paused } }));
+       hold every loop, and each ad must be told to run to show its finished still (tests/browser/own-ads.spec.mjs).
+       A scene that stands still because it is drawn in software has no such rules behind it: the page holds with it. */
+    const root = document.documentElement, held = paused || (still && !systemReduced);
+    if ((root.dataset.motion === 'paused') !== held) {
+      if (held) root.dataset.motion = 'paused'; else delete root.dataset.motion;
+      document.dispatchEvent(new CustomEvent('motion:change', { detail: { paused: held } }));
     }
     if (!motionBtn) return;
     motionBtn.hidden = false;
@@ -1597,7 +1662,7 @@ export function mountScene({ probe = null } = {}) {
     motionBtn.dataset.cursor = on ? 'play' : 'pause';
   }
   /** keep: the visitor's own press is remembered for the tab; a pause the system's setting asked for is not. */
-  function setPaused(v, keep = true) {
+  function setPaused(v, keep = true, show = true) {
     if (still || v === paused) return;
     paused = v;
     if (keep) {
@@ -1606,7 +1671,7 @@ export function mountScene({ probe = null } = {}) {
     }
     story.setStill(v);
     settleLevel();   // P6b
-    if (v) { stop(); oneFrame(); } else start();
+    if (v) { stop(); if (show) oneFrame(); } else start();
     syncMotion();
   }
   /* the reduced-motion setting switched while the page is open: on, the running scene holds still at once (measured
@@ -1630,7 +1695,7 @@ export function mountScene({ probe = null } = {}) {
   /* <<< P6 */
   function turnTo(lat, lon, why) {
     lastTurn = { lat: +lat.toFixed(3), lon: +lon.toFixed(3), why };
-    if (story.isFree()) globe.turnTo(lat, lon, { cut: still });   // reduced motion: a cut, never a travel
+    if (story.isFree()) globe.turnTo(lat, lon, { cut: still || paused });   // reduced motion, and paused: a cut, never a travel
     else story.takeOver({ lat, lon, why });                      // away from the hero, a turn is a take-over
     redraw();
   }
@@ -1705,7 +1770,7 @@ export function mountScene({ probe = null } = {}) {
       activate() {},
     });
     overlay = createOverlay({
-      targets,
+      targets, idle: () => started && !running,
       onHover(key) { const i = targets.findIndex(t => t.key === key) - 1; hoverMark = i >= 0 ? globe.marks[i].id : null; markHover(); if (still) redraw(); },
     });
     lastNight = globe.tokyoIsNight();
@@ -1715,16 +1780,18 @@ export function mountScene({ probe = null } = {}) {
 
   if (sceneDebug) {
     window.__sceneDebugArrive = () => startArrival(true);
+    window.__sceneDebugShore = k => { shoreK = k; redraw(); return { ...shore }; };   // R11: the far shore's light, as a share of what it is
     /* T7 dive: hold the dive at tau (0..1) while a JAPAN <-> TOKYO move runs (renders, a later test); null lets it go on */
     window.__sceneDebugDive = t => { const on = story.pinDive(t); redraw(); return on; };
     window.__sceneDebugDiveNow = () => [+story.diveTau().toFixed(4), cityS.state, city ? city.lod2().state : null];   // cheap, per frame (clips)
     window.__sceneDebug = () => ({
       engine: 'next', quality: still ? 'reduced' : tier, tier, reduced, lite: tier === 'lite', still, paused, systemReduced,
+      plain: { state: plainS.state, share: plain ? plain.share() : 0 },
       diveView: { last: diveLast, map: map?.dive ? map.dive() : null, enabled: diveCtl.enabled(), ready: diveCtl.ready() },   // T7 dive (the story's own: dive)
       dpr: Math.min(globalThis.devicePixelRatio || 1, profile.dprCap), rendererDpr: renderer.getPixelRatio(),
       renderPath: 'direct', fps: Math.round(fpsEMA), drawCalls, frames, running, programs: renderer.info.programs?.length ?? null,
       dots: globe.count, candidates: globe.candidates, ripples: weather.ripples, rain: +weather.rain().toFixed(3), water: { ...weather.waterDebug(), picture: { state: mirrorS.state, ...(mirror ? mirror.debug() : {}) } }, stars: stars.count,
-      beam: profile.beam, mode, arrived, modeLog: [...modeLog], section: story.section(), light: { ...weather.lightDebug(), veil: 0 },
+      beam: profile.beam, software, mode, arrived, modeLog: [...modeLog], section: story.section(), light: { ...weather.lightDebug(), veil: 0 },
       ...story.debug(), arrivals: [...arrivals], controls: controls?.debug() ?? null, late: { ...late }, cities: globe.citiesSet(), clouds: { ...cloudState, programs: cloudState.programs ? { ...cloudState.programs } : null, lines: clouds ? clouds.lines() : 0, zoomK: clouds ? +clouds.zoomK().toFixed(3) : 0, buildMs: clouds ? clouds.buildMs : null },
       aurora: { ...(aurora ? (({ dark, zoomK }) => ({ state: auroraState.state, dark, zoomK }))(aurora.debug()) : { state: auroraState.state, dark: 0, zoomK: 0 }), programs: auroraState.programs ? { ...auroraState.programs } : null },   // E7
       planes: { state: planeState.state, count: planes?.count ?? 0, visible: planes?.mesh.visible ?? false, share: planes ? +planes.share().toFixed(3) : 0, programs: planeState.programs ? { ...planeState.programs } : null },
@@ -1756,6 +1823,7 @@ export function mountScene({ probe = null } = {}) {
       // F1a
       dotsDrawn: globe.dotsDrawn(), japanBoxDots: globe.japanBoxDots(), detail: { ...detailState, ...globe.detail(), lit: globe.glow.lit() },
       visitor: visitor ? { ...visitor, line: globe.lineSeen().length, city: { ...globe.lineStart() }, spot: overlay?.target('you')?.debug().spot ?? null } : null,   // null: the line comes from Dallas
+      amberLine: globe.lineSeen().map(p => [+p.x.toFixed(1), +p.y.toFixed(1)]),   // as it is seen: no label stands on it
       footprint: (() => { const f = globe.footprint(); return { x: +f.x.toFixed(1), y: +f.y.toFixed(1), r: +f.r.toFixed(2), alpha: +f.alpha.toFixed(3), drawn: f.alpha > 0.002 }; })(),
       /* Japan's centre on screen (F1a), and LV1's ink map: its state, its alpha as drawn (the draw set's share times the
          stage's strength), the hologram's alpha, what it holds, and its draw-in (drawn: 1 once done; draws: how many

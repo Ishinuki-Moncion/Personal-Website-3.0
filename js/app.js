@@ -359,7 +359,7 @@
       /* P5: the strip is hidden until the lightbox opens, yet a background set here was fetched at start-up
          (twelve pictures in the page's first moments): the address waits in data-bg and fillStrip() sets it */
       t.dataset.bg = src.replace('images/', 'images/thumbs/');
-      t.setAttribute('data-cursor', 'VIEW');
+      t.setAttribute('data-cursor', 'view');
       t.setAttribute('aria-label', 'Show photograph ' + (i + 1));
       t.addEventListener('click', () => show(i));
       strip.appendChild(t);
@@ -368,6 +368,16 @@
   buildStrip();
   const thumbs = strip ? [...strip.children] : [];
   let stripFilled = false;
+  /* The strip is shown whole or not at all (2026-12-25): beside a photograph of 80vh the window's foot left it 37 of its 68 px at 1440 x 900 and none at
+     1280 x 640. Whether there is room hangs on the window's width and height and on the size a finger needs, so it is measured, with the strip in its place, as
+     the viewer opens and as the window changes. On a phone held sideways (under 480px) it would take half of the photograph's height, so it gives way there too.
+     Without it Previous, Next and the arrow keys remain (css/site.css, .lightbox[data-nostrip]). */
+  function fitStrip() {
+    if (!lb || !thumbs.length) return;
+    lb.removeAttribute('data-nostrip');
+    if (innerHeight < 480 || thumbs[0].getBoundingClientRect().bottom > innerHeight - 12) lb.setAttribute('data-nostrip', '');
+  }
+  addEventListener('resize', () => { if (lb && lb.classList.contains('open')) requestAnimationFrame(fitStrip); }, { passive: true });
   function fillStrip() {
     if (stripFilled) return;
     stripFilled = true;
@@ -512,7 +522,7 @@
       }, 180);
     }
     if (lbPos) lbPos.textContent = String(lbIndex + 1).padStart(2, '0') + '/' + String(sources.length).padStart(2, '0');
-    if (lbId) lbId.textContent = 'IMG_' + String(lbIndex + 1).padStart(2, '0');
+    if (lbId) lbId.textContent = 'Photograph ' + (lbIndex + 1);
     /* Q9 (audit 2.14): real camera settings where the photograph has them; otherwise no line (no placeholder) */
     if (lbExif) {
       const meta = (shots[lbIndex] && shots[lbIndex].dataset.meta) || '';
@@ -593,6 +603,7 @@
       lbOpenPending = false;
       show(i);
       lb.inert = false;                       // un-inert BEFORE moving focus in
+      fitStrip();
       lb.classList.add('open');
       lb.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';

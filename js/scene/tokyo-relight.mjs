@@ -13,9 +13,10 @@
  * relitLook and relitGrade are pure. */
 
 import { R_EARTH } from './tokyo.mjs?v=3';
-import { LOOK, filmLight } from './look.mjs?v=1';
+import { LOOK, filmLight } from './look.mjs?v=2';
 
 const VEX = 1.35;   // tokyo3d.mjs VEX: the heights' exaggeration
+const MORNING = LOOK.tokyo.morning.map(v => -v);   // as heights of the Sun
 
 /** The night's own sky and shade (display rgb, as tokyo-light.mjs): blue, never brown. Eased in under the horizon. */
 export function relitLook(LS) {
@@ -28,9 +29,9 @@ export function relitLook(LS) {
     sky: how much light of its own the sky has (whole until the Sun is five degrees under the horizon, none at ten); evening: how
     much of its deep blue (LOOK.tokyo.blueHour). */
 export function relitGrade(LS) {
-  const n = 1 - LS.day, w = LS.wet, t = LS.twi * (1 - LS.over), film = filmLight(LS.el), mix = (a, b, k) => a + (b - a) * k, glow = 0.10 * n + 0.04 * w * n + 0.05 * t + LOOK.tokyo.bloom * film;
+  const n = 1 - LS.day, w = LS.wet, t = LS.twi * (1 - LS.over), film = filmLight(LS.el, LS.dawn ? MORNING : LOOK.tokyo.sun), mix = (a, b, k) => a + (b - a) * k, glow = 0.10 * n + 0.04 * w * n + 0.05 * t + LOOK.tokyo.bloom * film;
   return { exposure: mix(mix(1.18, 1.23, t), 1.02, n) * (LS.over ? mix(1.38, 1.0, n) : 1), bloom: Math.max(0, glow - 0.004),   // none by day, exactly: its passes do not run
-    contrast: mix(1.27, 1.10, n) + 0.06 * t + 0.03 * LS.over * LS.day + 0.02 * film, film, sky: filmLight(-LS.el, [5, 10]), evening: filmLight(-LS.el, LOOK.tokyo.blueHour), sat: mix(1.14, 1.18, n) - 0.10 * t,
+    contrast: mix(1.27, 1.10, n) + 0.06 * t * (1 - 3 * LS.dawn) + 0.03 * LS.over * LS.day + 0.02 * film, film, sky: filmLight(-LS.el, [5, 10]), evening: filmLight(-LS.el, LOOK.tokyo.blueHour), sat: mix(1.14, 1.18, n) - 0.10 * t,
     shade: [mix(0.94, 0.86, n), mix(0.99, 0.97, n), mix(1.08, 1.20, n)], high: [1.03, 1.0, mix(0.96, 0.97, n)] };
 }
 
@@ -57,8 +58,9 @@ export function developed(c, g) {
 export function relitTones(LS, sz) {
   const g = relitGrade(LS), up = Math.max(sz, 0), n = 1 - Math.min(1, Math.max(0, (LS.day - 0.02) / 0.38)), lin = v => Math.max(0, v) ** 2.2;
   const land = [0.46, 0.448, 0.425].map((v, i) => lin(v * (LS.amb[i] * 0.63 + LS.sunCol[i] * LS.sunK * (up * 1.12 + 0.10) * 0.86)) + [0.012, 0.007, 0.004][i] * LS.lamps * n);
+  const roof = [0.51, 0.50, 0.48].map((v, i) => lin((v + 0.20 * LS.twi) * (LS.amb[i] * 0.66 + LS.sunCol[i] * LS.sunK * (up * 1.12 + 0.12)) * 0.86) + [0.012, 0.007, 0.004][i] * LS.lamps * n);   // the houses' roofs, which lie in the open; at the golden hour they hold the sky's light longer than the streets
   const sea = [0.055, 0.14, 0.18].map((v, i) => lin(v * (LS.amb[i] * 0.8 + LS.sunCol[i] * LS.sunK * up * 0.55)) + (lin(LS.zen[i]) + [0.05, 0.02, 0.018][i] * n * LS.cityGlow) * (0.03 + 0.43 * n));
-  return { land: developed(land, g), sea: developed(sea, g) };
+  return { land: developed(land, g), roof: developed(roof, g), sea: developed(sea, g) };
 }
 
 export const RELIT = /* glsl */`
@@ -82,8 +84,8 @@ export const RELIT = /* glsl */`
     return clamp(1.0 - exp(-max(t - mix(2600.0, 4200.0, uDay), 0.0) * (rho + rhoLow * low * 2.1) * thin), 0.0, 0.985);
   }
   vec3 airC(vec3 d){
-    float az = dot(normalize(d.xy + vec2(1e-5, 0.0)), normalize(uSun.xy + vec2(1e-5, 0.0))) * 0.5 + 0.5;
-    vec3 away = mix(lin(uHor) * vec3(0.56, 0.72, 0.95), vec3(0.150, 0.118, 0.262), uTwi * 0.92);
+    float az = clamp(dot(normalize(d.xy + vec2(1e-5, 0.0)), normalize(uSun.xy + vec2(1e-5, 0.0))) * 0.5 + 0.5, 0.0, 1.0);
+    vec3 away = mix(lin(uHor) * vec3(0.56, 0.72, 0.95), mix(vec3(0.150, 0.118, 0.262), vec3(0.250, 0.292, 0.385), uDawn), uTwi * 0.92);
     vec3 day = mix(away, lin(uSunSide) * 0.66, clamp(uTwi * (0.02 + 0.98 * pow(az, 5.0)), 0.0, 1.0));
     day = mix(day, lin(uHor) * vec3(0.44, 0.50, 0.58), uOver);
     vec3 night = lin(uHor) * 1.5 + vec3(0.048, 0.024, 0.014) * uCityGlow;                    // the city lights its own haze, rose over blue
@@ -105,7 +107,7 @@ export const RELIT_CITY = /* glsl */`
     float deep = dens * (1.0 - smoothstep(0.0, max(o.w, 10.0) * 1.15, h)) * (1.0 - up);
     c *= 1.0 - mix(0.58, 0.72, uOver) * deep;
     c *= mix(vec3(1.0), mix(vec3(0.50, 0.56, 0.66) * (0.86 + 0.28 * max(dot(n.xy, normalize(uSun.xy + vec2(1e-4))), 0.0)), vec3(0.98, 1.02, 1.08), up), uOver * uDay);
-    { float sf = clamp(dot(n, uSun) * 3.0, 0.0, 1.0); c *= mix(vec3(1.0), mix(mix(vec3(0.92, 0.82, 0.92), vec3(0.74, 0.70, 1.02), smoothstep(1400.0, 3200.0, length(p - uCamPos))), vec3(1.10, 0.98, 0.86), sf * (1.0 - up * 0.6)), uTwi * (1.0 - uOver) * uDay); }   // the far shade blue, the near one closer to its own colour
+    { float sf = clamp(dot(n, uSun) * 3.0, 0.0, 1.0); c *= mix(vec3(1.0), mix(mix(mix(vec3(0.92, 0.82, 0.92), vec3(0.88, 0.91, 0.98), uDawn), mix(vec3(0.74, 0.70, 1.02), vec3(0.78, 0.84, 1.00), uDawn), smoothstep(1400.0, 3200.0, length(p - uCamPos))), mix(vec3(1.10, 0.98, 0.86), vec3(1.04, 0.99, 0.95), uDawn), sf * (1.0 - up * 0.6)), uTwi * (1.0 - uOver) * uDay); }   // the far shade blue, the near one closer to its own colour
     float wall = 1.0 - up, hh = max(h, 0.0);
     float reach = 6.0 + 18.0 * hub + 7.0 * h1(vec3(floor(p.xy / 70.0), 3.0));
     c += lampOf(p.xy) * wall * exp(-hh / reach) * (0.05 + 0.34 * dens + 0.55 * hub) * mix(1.0, quarter(p.xy), 0.7) * lampK * mix(0.62, 0.85, uWet) * mix(1.0, 0.18, 1.0 - smoothstep(180.0, 1100.0, length(p - uCamPos)));
@@ -200,12 +202,13 @@ export const RELIT_GROUND = /* glsl */`
       seen = lin(skyOf(onGround ? rf : rd)); gCloudK = 1.0;
     }
     vec3 sky = onGround ? lin(skyBase(rd)) : seen;
-    { float gl = uTwi * (1.0 - uOver) * smoothstep(0.1, 0.5, uDay); sky *= mix(vec3(1.0), mix(vec3(1.02, 0.94, 0.86), vec3(0.60, 0.70, 0.95), smoothstep(0.04, 0.30, e0)), gl);
-      float cc = onGround ? 0.0 : gCloudCv * uCloudA; sky = mix(sky, sky * mix(vec3(1.12, 0.92, 0.80), vec3(0.62, 0.46, 0.62), smoothstep(0.35, 0.95, cc)), gl * smoothstep(0.05, 0.4, cc)); }
+    { float gl = uTwi * (1.0 - uOver) * smoothstep(0.1, 0.5, uDay); sky *= mix(vec3(1.0), mix(mix(vec3(1.02, 0.94, 0.86), vec3(0.98, 0.98, 1.0), uDawn), mix(vec3(0.80, 0.84, 0.94), vec3(0.94, 0.98, 1.0), uDawn), smoothstep(0.04, 0.30, e0)), gl);
+      float cc = onGround ? 0.0 : gCloudCv * uCloudA; sky = mix(sky, sky * mix(vec3(1.06, 0.97, 0.92), mix(vec3(0.84, 0.72, 0.76), vec3(0.94, 0.90, 0.94), uDawn), smoothstep(0.35, 0.95, cc)), gl * smoothstep(0.05, 0.4, cc)); }
     sky = mix(sky, pow(max(sky, 0.0), vec3(1.45)) * vec3(0.80, 0.86, 0.96), uOver * uDay);
     sky += (vec3(0.130, 0.052, 0.024) * exp(-e0 * 17.0) + vec3(0.016, 0.010, 0.024) * exp(-e0 * 4.0)) * nightS * uCityGlow;   // the glow over the city, rose at the roofs, violet above
     vec3 col, veil = vec3(0.0); float alpha = 1.0;
     float dm = diveMaskK(uCamPos.xy + rd.xy * (onGround ? t : max(-B / (2.0 * A), 0.0)));
+    if (uDiveOpen > 0.0) dm *= mix(1.0, smoothstep(0.03, 0.22, texture2D(uWide, clamp(cityUV(g), 0.0, 1.0)).g), uDiveOpen);   // in the fall the plain lies under the city (tokyo-plain.mjs): here only as far as the blocks go
     if (onGround) {
       float park = max(inG > 0.5 ? texture2D(uPark, gu).r : 0.0, mk.a * inside);
       vec2 cu = cityUV(g), inC = step(vec2(0.0), cu) * step(cu, vec2(1.0)); float inCity = inC.x * inC.y;
@@ -322,12 +325,12 @@ export const RELIT_GROUND = /* glsl */`
       if (uWet > 0.01) {
         float strk = 0.25 + 0.95 * vn2(vec2(dot(g, side) / 5.0, dot(g, fw2) / 220.0)), rs = softAt(g + fw2 * 40.0) * 0.5 + softAt(g + fw2 * 120.0) * 0.4 + softAt(g + fw2 * 260.0) * 0.25;
         vec3 rc = mix(lampOf(g + fw2 * 90.0), neonOf(h2(floor(g / vec2(80.0, 60.0)) + 5.0)), 0.30 + 0.6 * hub);
-        col = mix(col, col * 0.62 + seen * (0.05 + 0.95 * pow(1.0 - max(-rd.z, 0.0), 5.0)) * 0.7, uWet * (1.0 - water));
+        col = mix(col, col * 0.62 + seen * (0.05 + 0.95 * pow(clamp(1.0 + rd.z, 0.0, 1.0), 5.0)) * 0.7, uWet * (1.0 - water));
         col += rc * rs * strk * onStreet * 0.85 * uWet * lampK * kS;
       }
       // ---- the water
       if (water > 0.002) {
-        float fr = 0.03 + 0.97 * pow(1.0 - max(dot(-rd, nrm), 0.0), 4.0), bank = smoothstep(0.5, 18.0, -sd);
+        float fr = 0.03 + 0.97 * pow(clamp(1.0 - dot(-rd, nrm), 0.0, 1.0), 4.0), bank = smoothstep(0.5, 18.0, -sd);
         vec3 deep = lin(mix(vec3(0.05, 0.13, 0.17), vec3(0.09, 0.22, 0.27), smoothstep(-70.0, -14.0, sd)) * (uAmb * 0.8 + uSunCol * uSunK * max(uSun.z, 0.0) * 0.6 * sh));
         // three ripples high and low: a light on the bank is drawn out toward the eye
         vec3 mir = vec3(0.0); vec3 skyR = seen + vec3(0.10, 0.04, 0.036) * nightS * uCityGlow * 0.5;
@@ -368,7 +371,7 @@ export const RELIT_GROUND = /* glsl */`
    left of the run goes along it, the other against it; a stream that comes toward the eye is white, one that goes away red, and
    where the road crosses the view the one turns into the other */
 export const RELIT_ROAD = /* glsl */`
-  varying float vK, vT, vEdge, vHalf, vAl, vW, vTo, vNear, vPx;
+  varying float vK, vT, vEdge, vHalf, vAl, vW, vTo, vNear, vPx, vDeck;
   float flowOf(float a, float fa){ float n = vn2(vec2(a, vW)); return mix(0.18 + 1.5 * smoothstep(0.42, 0.86, n), 0.62, smoothstep(0.35, 1.1, fa)); }
   void main(){
     float m = drawK(DRAW_S), e = 1.0 - smoothstep(vHalf - 0.5 * uDpr, vHalf + 0.5 * uDpr, abs(vEdge));
@@ -377,7 +380,7 @@ export const RELIT_ROAD = /* glsl */`
     float v = mix(120.0, 230.0, big), fa = fwidth(vAl / 60.0), tt = uStill > 0.5 ? 0.0 : uClock;
     vec3 white = vec3(1.0, 0.80, 0.55) * 1.35, red = vec3(1.0, 0.055, 0.015) * 1.15;
     vec3 stream = mix(mix(white, red, come) * flowOf((vAl + tt * v) / 60.0 + 37.0, fa), mix(red, white, come) * flowOf((vAl - tt * v) / 60.0, fa), left) * uTraffic * (1.0 - rail);
-    vec3 night = (stream + vec3(1.0, 0.50, 0.18) * mix(0.55, 0.03, rail)) * mix(2.1, 2.3, big) * uWin.w;
+    vec3 night = (stream + vec3(1.0, 0.50, 0.18) * mix(0.55, 0.03, rail)) * mix(2.1, 2.3, big) * uWin.w * mix(1.0, 0.13, vDeck);   // on a deck over the water the lamps stand one by one (tokyo-landmarks.mjs), and the cars drive: the road itself is dark, or they drown in one band
     vec3 asph = lin(vec3(0.30, 0.305, 0.315) * (uAmb * 0.66 + uSunCol * uSunK * max(uSun.z, 0.0) * 1.1));
     float kD = min(1.0, base * mix(3.2, 1.2, rail)) * (1.0 - 0.7 * uWin.w), k = 1.0 - airK(vT, 10.0);
     vec3 d = vec3(0.0, 0.0, 0.0) + airC(uCamF) * (1.0 - k) + asph * k;
@@ -387,7 +390,7 @@ export const RELIT_ROAD = /* glsl */`
       L = max(1.0 - smoothstep(lw - 0.5 * uDpr, lw + 0.5 * uDpr, edge), 1.0 - smoothstep(lw * 1.5 - 0.5 * uDpr, lw * 1.5 + 0.5 * uDpr, mid));
       float ds = abs(fract(vAl / 12.0) - 0.5), dw = fwidth(vAl / 12.0); L = max(L, (1.0 - smoothstep(lw - 0.5 * uDpr, lw + 0.5 * uDpr, lane)) * (1.0 - smoothstep(0.24 - dw, 0.24 + dw, ds)));
       vec3 light = uAmb * 0.62 + uSunCol * uSunK * (max(uSun.z, 0.0) * 1.05 + 0.06), tar = lin(vec3(0.30, 0.305, 0.315) * light), paint = lin(vec3(0.90, 0.90, 0.86) * light);
-      float kN = e * vNear * m; vec3 dn = mix(d, mix(tar, paint, L * dim) + vec3(1.0, 0.62, 0.30) * 0.030 * uWin.w, vNear);
+      float kN = e * vNear * m; vec3 dn = mix(d, mix(tar, paint, L * dim) + vec3(1.0, 0.62, 0.30) * mix(0.030, 0.008, vDeck) * uWin.w, vNear);
       gl_FragColor = vec4(night * base * k * mix(1.0, 0.55, vNear) + dn * max(kD, kN), max(kD, kN)); return;
     }
     gl_FragColor = vec4(night * base * k + d * kD, kD);

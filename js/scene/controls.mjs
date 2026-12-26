@@ -16,7 +16,7 @@
      event. Outside the hero the browser keeps every gesture (pinch-zoom included); the buttons and the
      keyboard work everywhere.
    Styles: css/site.css, under html[data-scene="next"] (step L1); nothing inline in the HTML. */
-import { LEVELS, LADDER } from './story.mjs?v=13';
+import { LEVELS, LADDER } from './story.mjs?v=14';
 
 const IGNORE = 'a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [contenteditable], nav, img, picture, video, .shot, .lightbox, .mobile-menu, .deck, .deck-toggle, .scene-levels';
 const DRAG_PX = 4;           // mouse: movement before a press becomes a drag
@@ -55,7 +55,7 @@ export function createControls({ story, globe, overlay, pick = globe.pick, onCha
     fling.x *= kx; fling.y *= ky;
     if (Math.hypot(fling.x, fling.y) < FLICK.end) fling = null;
   }
-  addEventListener('pointerdown', () => { fling = null; trail = []; }, { passive: true });
+  addEventListener('pointerdown', e => { if (!(e.target instanceof Element && e.target.closest('[data-scene-level]'))) fling = null; trail = []; }, { passive: true });   // a touch stops the globe; one on a level's button hands its speed to the move
   // ---------------------------------------------------------------- the frame around the ticks and the levels (desktop)
   const frame = document.createElement('div');
   frame.className = 'scene-instrument';
@@ -78,7 +78,7 @@ export function createControls({ story, globe, overlay, pick = globe.pick, onCha
     b.textContent = LEVELS[level].label;
     b.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-describedby', help.id);
-    b.addEventListener('click', () => { fling = null; story.takeOver({ level, why: 'button' }); onChange(); });
+    b.addEventListener('click', () => { const run = fling && glide() ? fling : null; fling = null; story.takeOver({ level, why: 'button', run }); onChange(); });   // a globe that still spins runs on into the move
     group.appendChild(b);
     return b;
   });
@@ -207,8 +207,9 @@ export function createControls({ story, globe, overlay, pick = globe.pick, onCha
   addEventListener('selectstart', e => { if (press) e.preventDefault(); });
   addEventListener('pointerup', endPress, { passive: true });
   addEventListener('pointercancel', endPress, { passive: true });
+  let touchedAt = -Infinity;   // when a finger last lifted: after a double tap Chromium sends a dblclick as well (WebKit does not), and the two went two levels
   addEventListener('dblclick', e => {
-    if (!allowed(e.target) || !onGlobe(e.clientX, e.clientY) || overlay?.hitTest(e.clientX, e.clientY)) return;
+    if (e.timeStamp - touchedAt < 500 || !allowed(e.target) || !onGlobe(e.clientX, e.clientY) || overlay?.hitTest(e.clientX, e.clientY)) return;
     deeperAt(e.clientX, e.clientY, 'dblclick');
   });
 
@@ -254,7 +255,7 @@ export function createControls({ story, globe, overlay, pick = globe.pick, onCha
   const endTouch = (e, cancelled) => {
     const t = touches.get(e.pointerId);
     if (!t) return;
-    touches.delete(e.pointerId);
+    touches.delete(e.pointerId); touchedAt = e.timeStamp;
     if (pinch) { if (touches.size < 2) { pinch = null; story.hold(false); } return; }
     if (t.mode === 'turn') { if (cancelled) story.hold(false); else letGo(e); }
     if (cancelled || t.mode !== null || e.timeStamp - t.t0 > TAP_MS) return;

@@ -4,7 +4,7 @@
    tier; the still scene has none, and paused they stand where they are. They belong to the Earth's level: gone as the view goes down.
    They hang from the globe's earth, so they turn with it, and the ball hides the far ones. */
 import * as THREE from 'three';
-import { GLSL_GLOBE } from './globe.mjs?v=10';
+import { GLSL_GLOBE } from './globe.mjs?v=11';
 import { latLonToXYZ } from './data/places.mjs?v=2';
 
 const FIELD = [35.6, 139.9];          // between Haneda and Narita

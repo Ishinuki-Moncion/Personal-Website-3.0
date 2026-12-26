@@ -1,4 +1,4 @@
-/* The site's own live ads (index.html, #own-ads): run each ad only while it is near the screen, show its state in
+/* The site's own live ads (the Open-Web case page, #own-ads): run each ad only while it is near the screen, show its state in
  * the caption, replay it on request, and take the ads' links into this page.
  *
  * Each ad is a page of its own under ads/, in a lazy frame at its true size. An ad starts paused and says
@@ -33,6 +33,34 @@ if (block) {
      without a scene, by js/app.js; either says motion:change when it flips */
   const held = () => document.documentElement.dataset.motion === 'paused';
   const runs = t => t.near && shown(t) && document.visibilityState === 'visible' && !held();
+
+  /* The pause button on a case page (.motion-toggle, templates/case-study.mjs). The home page's is worked by the scene, or
+     by js/app.js where there is none; a case page has neither. The same switch (html[data-motion="paused"], motion:change)
+     and the same memory for the tab ('scene.motion'), so motion paused on one page is paused on the other. Under the
+     reduced-motion setting every ad stands still by itself: nothing to pause, and no button. */
+  const pauses = [...document.querySelectorAll('.packet-body .motion-toggle')];
+  if (pauses.length) {
+    const KEY = 'scene.motion', root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)');
+    let ask = null;   // the visitor's last word in this tab: 'paused' or 'play'
+    const recall = () => { try { ask = sessionStorage.getItem(KEY) ?? ask; } catch { /* nothing kept: the page's own */ } };
+    const sync = () => {
+      const on = ask === 'paused' && !still.matches;
+      if (on) root.dataset.motion = 'paused'; else delete root.dataset.motion;
+      for (const b of pauses) { b.hidden = still.matches; b.setAttribute('aria-pressed', String(on)); }
+      document.dispatchEvent(new CustomEvent('motion:change', { detail: { paused: on } }));
+    };
+    for (const b of pauses) {
+      b.addEventListener('click', () => {
+        ask = held() ? 'play' : 'paused';
+        try { sessionStorage.setItem(KEY, ask); } catch { /* it still holds for this page */ }
+        sync();
+      });
+    }
+    still.addEventListener?.('change', sync);
+    /* a page brought back by Back or Forward may be older than the visitor's last word */
+    addEventListener('pageshow', event => { if (event.persisted) { recall(); sync(); } });
+    recall(); sync();   // before any ad is told to run
+  }
 
   const tell = t => {
     const go = runs(t);

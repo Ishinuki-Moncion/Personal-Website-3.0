@@ -33,7 +33,7 @@
 
   /* ---- 3. LINES. Neon; three strengths. ---- */
   --line-1: rgb(57 240 255 / 0.10);   /* structure: grids, long rules */
-  --line-2: rgb(57 240 255 / 0.22);   /* frames, brackets, dividers */
+  --line-2: rgb(57 240 255 / 0.22);   /* frames, dividers */
   --line-3: rgb(57 240 255 / 0.46);   /* the one emphasised edge in view */
   --line-quiet: rgb(170 195 215 / 0.14);  /* inside long body copy only (tables, case-study prose) */
 
@@ -100,6 +100,14 @@
   --step-2: clamp(1.6rem, 1.3rem + 1.4vw, 2.5rem);      /* row titles */
   --step-3: clamp(2.6rem, 1.6rem + 4.6vw, 5.5rem);      /* section titles */
   --step-4: clamp(3.6rem, 1.2rem + 11vw, 10rem);        /* the name */
+  /* the labels (the owner's type, 2026-12-25). A WORD IS PLAIN: the page's own face, small letters, no added spacing.
+     A READING KEEPS THE MONO FACE (a clock, a date, a count, a measure): --font-mono at --reading, no capitals added. */
+  --label-lead: 1rem;       /* 16  the line over the name */
+  --label: 0.9375rem;       /* 15  what is read, and what is pressed to move around */
+  --label-s: 0.875rem;      /* 14  where room is short */
+  --label-xs: 0.8125rem;    /* 13  marginal words */
+  --label-map: 0.75rem;     /* 12  place names on the maps */
+  --reading: 0.8125rem;     /* 13  mono figures stand as high as 14 px of the page's face */
   --wght-hair: 220; --wght-light: 320; --wght-body: 420; --wght-strong: 620;
   --track-display: -0.035em; --track-title: -0.02em; --track-label: 0.14em;
   --measure: 62ch;
@@ -214,16 +222,8 @@
   --font-mono: 'JetBrains Mono', 'Zen Kaku Gothic New', ui-monospace, monospace;
   --font-ja-hero: 'Zen Kaku Gothic New', var(--font-jp);  /* L5: JP-as-content display face for the Japanese page's headlines */
 
-  /* L3: size→tracking scale — tracking as a monotonic function of smallness.
-     Generic tracked-caps data-labels reference these. Deliberate signatures stay
-     ad-hoc on purpose: hero-kicker 0.35, boot-title 0.5, sys-online 0.25,
-     mm-tag 0.24, sec-label 0.22, geo-kicker 0.2, seg button 0.08 (layout-tight),
-     state-flash 0.28 (deliberately wider than --track-11 — it is a signal, not a label). */
-  --track-9: 0.16em;
-  --track-10: 0.14em;
-  --track-11: 0.12em;
+  /* the spacing of capitals went with the capitals (2026-12-25): the boot screen has its own, and --track-label */
   --track-12: 0.1em;
-  --track-13: 0.04em;
 
   /* v3.2h — tokenized z-ladder (fixed stack law). Values preserve the working
      order except boot, which now outranks the lightbox (confirmed defect: deck
@@ -355,19 +355,6 @@ body[data-scene-lost] :is(.scene-labels, .scene-targets, .scene-instrument, .sce
     --scene-glass-base: 0.12;
   }
 }
-/* viewport HUD corner brackets */
-.frame-hud { position: fixed; inset: 0; z-index: 88; pointer-events: none; }
-.frame-hud span {
-  position: absolute; width: 26px; height: 26px;
-  border: 1px solid var(--line-3); opacity: 0;
-  animation: hudIn 1s var(--ease-out) forwards;
-}
-body:not([data-booting]) .frame-hud span { animation-delay: 0.3s; }
-.frame-hud .tl { top: 18px; left: 18px; border-right: 0; border-bottom: 0; }
-.frame-hud .tr { top: 18px; right: 18px; border-left: 0; border-bottom: 0; }
-.frame-hud .bl { bottom: 18px; left: 18px; border-right: 0; border-top: 0; }
-.frame-hud .br { bottom: 18px; right: 18px; border-left: 0; border-top: 0; }
-@keyframes hudIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
 
 /* ============================================================
    HUD reticle cursor
@@ -397,8 +384,8 @@ body:not([data-booting]) .frame-hud span { animation-delay: 0.3s; }
 .cursor.is-down .cursor-ring { transform: scale(0.8); }
 .cursor-label {
   position: fixed; top: 0; left: 0; z-index: 9998; pointer-events: none;
-  font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: var(--track-9);
-  text-transform: uppercase; color: var(--amber); white-space: nowrap;
+  font-size: var(--label-xs);
+  color: var(--amber); white-space: nowrap;
   transform: translate(18px, 8px); opacity: 0; transition: opacity .2s;
   text-shadow: var(--glow-event);
 }
@@ -489,28 +476,20 @@ body:not(.rebooting) .boot { display: none; }
 .brand .dia { color: var(--cyan); font-size: 13px; text-shadow: var(--glow-signal);
   animation: spinDia 6s linear infinite; display: inline-block; }
 @keyframes spinDia { to { transform: rotate(360deg); } }
-.brand .name { font-family: var(--font-mono); font-size: 13px; letter-spacing: var(--track-13); color: var(--fg); }
+.brand .name { font-size: var(--label); color: var(--fg); }
 .nav-right { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); }
-.nav-links { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); }
+.nav-links { display: flex; align-items: center; gap: clamp(18px, 2.6vw, 38px); }
 .nav-link {
-  position: relative; font-family: var(--font-mono); font-size: var(--step--1); text-transform: uppercase;
-  letter-spacing: var(--track-label); color: var(--muted); transition: color .3s; padding: 4px 0;
-}
-.nav-link::before { content: '['; color: var(--amber); opacity: 0;
-  margin-right: 4px; transform: translateX(6px); display: inline-block; transition: .3s; }
-.nav-link::after { content: ']'; color: var(--amber); opacity: 0;
-  margin-left: 4px; transform: translateX(-6px); display: inline-block; transition: .3s; }
+  position: relative; font-size: var(--label);
+  color: var(--muted); transition: color .3s; padding: 4px 0; line-height: 1.2; }
 .nav-link:hover, .nav-link:focus-visible, .nav-link.active { color: var(--cyan); }
-.nav-link:hover::before, .nav-link:focus-visible::before, .nav-link.active::before,
-.nav-link:hover::after, .nav-link:focus-visible::after, .nav-link.active::after { opacity: 0.8; transform: translateX(0); }
-.nav-meta { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); color: var(--muted);
-  display: flex; flex-direction: column; align-items: flex-end; line-height: 1.5; white-space: nowrap; }
+.nav-meta { font-size: var(--label-xs); color: var(--muted);
+  display: flex; flex-direction: column; align-items: flex-end; line-height: 1.4; white-space: nowrap; margin-left: 10px; }
 .nav-meta span { white-space: nowrap; }
-.nav-meta .clock { color: var(--cyan); }
+.nav-meta .clock { color: var(--cyan); font-family: var(--font-mono); font-size: var(--reading); }
 .hud-btn {
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.1em; color: var(--cyan);
-  border: 1px solid var(--line-2); padding: 5px 11px; transition: .25s; position: relative; overflow: hidden;
-}
+  font-size: var(--label-s); color: var(--cyan);
+  border: 1px solid var(--line-2); padding: 5px 11px; transition: .25s; position: relative; overflow: hidden; line-height: 1.2; }
 .hud-btn:hover { border-color: var(--cyan); box-shadow: var(--glow-signal); }
 .hud-btn .swap { display: inline-block; transition: transform .4s var(--ease-out), opacity .3s; }
 
@@ -543,7 +522,8 @@ body.menu-open .nav-burger span:nth-child(3) { transform: translateY(-6.5px) rot
    already does on phones, where the menu carries it */
 @media (max-width: 1099.98px) { .nav-meta { display: none; } }
 @media (max-width: 900px) {
-  .nav-right, .nav-links { gap: 10px; }
+  .nav-right { gap: 10px; }
+  .nav-links { gap: 16px; }
   .nav-right > .hud-icon { margin-left: 0; }
 }
 @media (max-width: 820px) {
@@ -554,14 +534,14 @@ body.menu-open .nav-burger span:nth-child(3) { transform: translateY(-6.5px) rot
    button left the name 7 px at 390 and did not fit at 360 (its name for a screen reader is unchanged) */
 @media (max-width: 429.98px), (min-width: 820.02px) and (max-width: 879.98px) { .lang-here { display: none; } }   /* and just above the burger's width, where the row is fullest */
 /* S12 (audit 2.13): the language button is one line at every width (at 320 px its words wrapped to two and the
-   button stood against the name). Under 360 px the row gives back the room it needs: the button's padding and
-   tracking, the gaps, and the name a size down (12 px, the nav's links' size). */
+   button stood against the name). Under 360 px the row gives back the room it needs: the button's
+   padding, the gaps, and the name a size down (14 px, --label-s). */
 .brand .name, .lang-btn { white-space: nowrap; }
 @media (max-width: 359.98px) {
   .brand { gap: 6px; }
-  .brand .name { font-size: 12px; }
+  .brand .name { font-size: var(--label-s); }
   .nav-right { gap: 6px; }
-  .lang-btn { padding-inline: 6px; letter-spacing: var(--track-13); }
+  .lang-btn { padding-inline: 6px; }
 }
 @media (max-width: 339.98px) { .brand .dia { display: none; } }   /* 320 px: the mark gives its room to the pause button */
 
@@ -584,9 +564,9 @@ body.menu-open .mobile-menu { opacity: 1; visibility: visible; pointer-events: a
   background-size: 40px 40px; mask-image: radial-gradient(circle at 70% 20%, var(--void) 5%, transparent 75%); }
 .mm-head { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1;
   padding-top: 6px; }
-.mm-tag { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase;
+.mm-tag { font-size: var(--label);
   color: var(--cyan); text-shadow: var(--glow-signal); }
-.mm-close { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); color: var(--muted);
+.mm-close { font-size: var(--label-s); color: var(--muted);
   border: 1px solid var(--line-2); padding: 7px 13px; cursor: none; transition: .25s; }
 .mm-close:hover { color: var(--amber); border-color: var(--amber); }
 .mm-links { flex: 1; display: flex; flex-direction: column; justify-content: center; position: relative; z-index: 1;
@@ -601,7 +581,7 @@ body.menu-open .mm-links a:nth-child(3) { transition-delay: .24s; }
 body.menu-open .mm-links a:nth-child(4) { transition-delay: .30s; }
 body.menu-open .mm-links a:nth-child(5) { transition-delay: .36s; }
 body.menu-open .mm-links a:nth-child(6) { transition-delay: .42s; }
-.mm-idx { font-family: var(--font-mono); font-size: 12px; color: var(--muted); letter-spacing: var(--track-12);
+.mm-idx { font-family: var(--font-mono); font-size: var(--reading); color: var(--muted);
   min-width: 28px; }
 .mm-label { font-weight: 200; letter-spacing: -0.02em; line-height: 1; color: var(--fg);
   font-size: clamp(38px, 11vw, 76px); transition: color .3s, text-shadow .3s; }
@@ -611,10 +591,10 @@ body.menu-open .mm-links a:nth-child(6) { transition-delay: .42s; }
 .mm-links a:hover .mm-label { color: var(--cyan); text-shadow: var(--glow-signal); }
 .mm-links a:hover .mm-ja { color: var(--cyan); }
 .mm-foot { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;
-  position: relative; z-index: 1; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
-  text-transform: uppercase; color: var(--muted); padding-top: 14px; }
-.mm-foot .clock { color: var(--cyan); }
-.mm-coord { color: var(--cyan); }
+  position: relative; z-index: 1; font-size: var(--label-xs);
+  color: var(--muted); padding-top: 14px; }
+.mm-foot .clock { color: var(--cyan); font-family: var(--font-mono); font-size: var(--reading); }
+.mm-coord { color: var(--cyan); font-family: var(--font-mono); font-size: var(--reading); }
 @media (prefers-reduced-motion: reduce) {
   .mobile-menu { transition: opacity .2s, visibility 0s; transform: none; }
   .mm-links a { transition: none; }
@@ -639,8 +619,8 @@ body.menu-open .mm-links a:nth-child(6) { transition-delay: .42s; }
   display: flex; flex-direction: column; gap: 14px; align-items: flex-end;
   transition: opacity 1s var(--ease-out); mix-blend-mode: difference;
 }
-.scroll-hud a { display: flex; align-items: center; gap: 9px; font-family: var(--font-mono);
-  font-size: var(--step--2); letter-spacing: var(--track-10); color: var(--muted); text-transform: uppercase; }
+.scroll-hud a { display: flex; align-items: center; gap: 9px;
+  font-size: var(--label-xs); color: var(--muted); }
 .scroll-hud .tick { width: 18px; height: 1px; background: var(--muted); transition: .35s; }
 .scroll-hud .lbl { opacity: 0; transform: translateX(6px); transition: .35s; }
 .scroll-hud a:hover .lbl, .scroll-hud a.active .lbl { opacity: 1; transform: translateX(0); color: var(--cyan); }
@@ -673,9 +653,9 @@ main { position: relative; z-index: var(--z-content); transition: opacity 1s var
 section { position: relative; }
 .shell { width: var(--shell); margin: 0 auto; padding-inline: clamp(20px, 4vw, 40px); }
 
-.sec-label { display: flex; align-items: center; gap: 16px; font-family: var(--font-mono);
-  font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase; margin-bottom: clamp(32px, 5vw, 56px); }
-.sec-label .idx { color: var(--muted); }
+.sec-label { display: flex; align-items: center; gap: 12px;
+  font-size: var(--label); line-height: 1.12; margin-bottom: clamp(32px, 5vw, 56px); }   /* 1.12: the row is as high as it was at 12 px, so nothing under it moves (at Contact the buttons reveal within a few px of the window's foot) */
+.sec-label .idx { color: var(--muted); font-family: var(--font-mono); font-size: var(--reading); }
 .sec-label .txt { color: var(--cyan); }
 .sec-label .rule { flex: 1; height: 1px; background: var(--line-2); position: relative; overflow: hidden; }
 .sec-label .rule::after { content: ''; position: absolute; inset: 0; width: 40%;
@@ -727,12 +707,8 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
    ============================================================ */
 .hero { height: 100svh; min-height: 620px; position: relative; display: flex;
   flex-direction: column; justify-content: center; padding-inline: clamp(20px, 4vw, 40px); }
-.hero-kicker { font-family: var(--font-mono); text-transform: uppercase;
-  /* phase 1: 12 px at every width. Tracking eases below 1091 px so each letter
-     keeps the advance it had (1.1vw x 0.6 + 0.385vw); at 1091 px and up it is
-     the signature 0.35em, as before. */
-  letter-spacing: clamp(var(--track-label), calc(1.045vw - 7.2px), 0.35em);
-  font-size: var(--step--1); color: var(--cyan); margin-bottom: clamp(18px, 3vw, 30px);
+.hero-kicker {
+  font-size: var(--label-lead); color: var(--cyan); margin-bottom: clamp(18px, 3vw, 30px);
   text-shadow: var(--glow-signal); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .hero-kicker .bar { width: 46px; height: 1px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .hero h1 { min-height: 1.64em; /* v3.6f: two lines at line-height .82, held during the scramble */ font-weight: 200; letter-spacing: -0.035em; line-height: 0.82;
@@ -810,14 +786,14 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .hero-foot { position: absolute; bottom: clamp(22px, 4vw, 40px); left: clamp(20px, 4vw, 40px);
   right: clamp(20px, 4vw, 40px); display: flex; justify-content: flex-end; align-items: flex-end; gap: 16px; }
 .scroll-cue { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-  font-family: var(--font-mono); text-transform: uppercase; letter-spacing: var(--track-10);  /* phase 1: 0.25em at 9px -> 0.14em at 10px, so the line is no wider (it meets .sys-online at 360px) */
-  font-size: var(--step--2); color: var(--cyan); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  font-size: var(--label-xs); color: var(--cyan); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .scroll-cue .track { width: 1px; height: 40px; background: var(--line-1); position: relative; overflow: hidden; }
 .scroll-cue .track::after { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 14px;
   background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: cueDrop 2.2s var(--ease-io) infinite; }
 @keyframes cueDrop { 0% { transform: translateY(0); } 60%, 100% { transform: translateY(54px); } }
-.sys-online { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: var(--track-10); color: var(--amber);
+.sys-online { font-size: var(--label-xs); color: var(--amber);
   animation: flick 4s steps(1) infinite; }
+.sys-online::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; border-radius: 50%; background: var(--amber); box-shadow: var(--glow-event); }
 @keyframes flick { 0%,97%,100% { opacity: 0.9; } 98% { opacity: 0.2; } }
 
 /* glitch utility for hero variant C */
@@ -848,14 +824,13 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
   border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--event-wash);
 }
 .geo-kicker {
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
-  color: var(--muted); text-transform: uppercase;
+  font-size: var(--label);
+  color: var(--muted);
 }
 .geo-line {
-  font-family: var(--font-mono); font-size: clamp(18px, 2vw, 28px);
-  letter-spacing: 0.12em; color: var(--cyan); text-transform: uppercase;
-  text-shadow: var(--bloom-cyan);
-}
+  font-size: clamp(22px, 2.3vw, 32px);
+  letter-spacing: -0.01em; color: var(--cyan);
+  text-shadow: var(--bloom-cyan); font-weight: var(--wght-light); }
 .about-portrait { position: relative; aspect-ratio: 3 / 4; }
 /* v3.1 — same dim-at-rest treatment as the gallery tiles (duotone layer stays);
    hover restores the photograph. */
@@ -870,11 +845,8 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
   background: linear-gradient(160deg, var(--line-2), var(--signal-wash)); pointer-events: none; }
 .about-portrait .scanmask { position: absolute; inset: 0; pointer-events: none; opacity: 0.18;
   background: repeating-linear-gradient(0deg, transparent 0 3px, var(--void) 3px 4px); }
-.about-portrait .pcorner { position: absolute; width: 18px; height: 18px; border: 1px solid var(--cyan); }
-.about-portrait .pc1 { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
-.about-portrait .pc2 { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
-.about-portrait .ptag { position: absolute; bottom: 10px; left: 12px; font-family: var(--font-mono);
-  font-size: var(--step--1); letter-spacing: 0.1em; color: var(--cyan); text-shadow: var(--glow-signal); }
+.about-portrait .ptag { position: absolute; bottom: 10px; left: 12px;
+  font-size: var(--label-s); color: var(--cyan); text-shadow: var(--glow-signal); }
 .stat-row { display: flex; gap: clamp(20px, 4vw, 48px); margin-top: 36px; flex-wrap: wrap; }
 /* S12: in a tablet's two-column About (700 to 1023 px wide) the text column is 360 to 480 px, and the three stats broke
    two and one; there they stand three across, a label on two lines where it needs them */
@@ -892,10 +864,9 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
     linear-gradient(90deg, var(--graticule) 1px, transparent 1px);
   background-size: 34px 34px;
 }
-.stat { font-family: var(--font-mono); }
 .stat .n { font-weight: 400; font-size: clamp(34px, 4vw, 56px);
-  color: var(--cyan); line-height: 1; } /* composition L1: resting glow removed — mono stats read as crisp instrument output, one fewer bloom competing for the eye */
-.stat .l { font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+  color: var(--cyan); line-height: 1; font-family: var(--font-mono); } /* composition L1: resting glow removed — mono stats read as crisp instrument output, one fewer bloom competing for the eye */
+.stat .l { font-size: var(--label); color: var(--muted); margin-top: 8px; }
 /* v3.2k — sanctioned .readout pattern (P3 unit-triad deferral, first unit born):
    value + typographically-demoted unit; the unit never glows. */
 .readout { display: inline-flex; align-items: baseline; }
@@ -921,8 +892,8 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .work-grid { display: grid; grid-template-columns: 7fr 5fr; gap: clamp(16px, 3vw, 44px); align-items: baseline; }
 .proj-grid { display: grid; grid-template-columns: auto 7fr 4fr; gap: clamp(12px, 2.5vw, 44px); align-items: baseline; }
 .row-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.row-date { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); letter-spacing: var(--track-11); }
-.live-tag { font-family: var(--font-mono); font-size: var(--step--1); color: var(--amber);
+.row-date { font-family: var(--font-mono); font-size: var(--reading); color: var(--muted); }
+.live-tag { font-size: var(--label-s); color: var(--amber);
   text-shadow: var(--glow-event); display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--amber); border-radius: 2px; padding: 2px 7px; }
 .live-tag .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--amber);
@@ -946,13 +917,13 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .skill-group { margin-top: 18px; }
 .skill-group .tags { margin-top: 8px; }
 .skill-label {
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
-  color: var(--muted); text-transform: uppercase;
+  font-size: var(--label);
+  color: var(--muted);
 }
 
 .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
-.tag { font-family: var(--font-mono); font-size: var(--step--1); color: var(--cyan); border: 1px solid var(--line-2);
-  padding: 3px 8px; transition: .25s; }
+.tag { font-size: var(--label-s); color: var(--cyan); border: 1px solid var(--line-2);
+  padding: 3px 9px; transition: .25s; }
 .row:hover .tag, .row:focus-visible .tag { border-color: var(--line-3); }
 .tag:hover { border-color: var(--cyan); }
 .row-arrow { font-family: var(--font-mono); color: var(--cyan); display: inline-block;
@@ -1005,7 +976,7 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 /* v3.1f: the count gets its own clear line — at ~1440px it fit the headline's row with
    almost no slack and sat tight against the headline's right end. Basis-100% forces the
    wrap at every width; right-aligned to keep the HUD right-rail grammar. */
-.gallery-count { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); letter-spacing: var(--track-11);
+.gallery-count { font-size: var(--label); line-height: 1.12; color: var(--muted);
   flex-basis: 100%; text-align: right; }
 .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(10px, 1.4vw, 18px); }
 /* Composition lever 6+7: one cinematic letterbox break in the otherwise-uniform field —
@@ -1029,21 +1000,21 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
   .shot.feature, .gallery-grid .shot:last-child { grid-column: auto; aspect-ratio: 4 / 5; }
 }
 
-/* Motion L3 — boxed state-word: at each section lock one bracketed keyword snaps in at
+/* Motion L3 — boxed state-word: at each section lock one word in a box snaps in at
    the lower field, holds, then fades. Reuses the boot OK/LIVE keyword grammar at runtime
    as an outline box (the outline is the signal, never a filled chip). Transient, not idle;
    fired reduced-gated from effects.js (home excluded), so the field otherwise holds still. */
 .state-flash {
   position: fixed; left: 50%; bottom: 42px; transform: translateX(-50%);
   z-index: 180; pointer-events: none;
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.28em; text-transform: uppercase;
+  font-size: var(--label);
   color: var(--cyan); border: 1px solid var(--cyan); border-radius: 2px; padding: 6px 16px;
   box-shadow: var(--glow-signal); opacity: 0; visibility: hidden;
 }
 .state-flash.show { animation: stateFlash 1.9s var(--ease-out) forwards; }
 @keyframes stateFlash {
-  0%   { opacity: 0; visibility: visible; transform: translateX(-50%) translateY(7px); letter-spacing: 0.5em; }
-  12%  { opacity: 1; transform: translateX(-50%) translateY(0); letter-spacing: 0.28em; }
+  0%   { opacity: 0; visibility: visible; transform: translateX(-50%) translateY(7px); }
+  12%  { opacity: 1; transform: translateX(-50%) translateY(0); }
   70%  { opacity: 1; transform: translateX(-50%) translateY(0); }
   100% { opacity: 0; visibility: hidden; transform: translateX(-50%) translateY(0); }
 }
@@ -1065,7 +1036,7 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
   transition: opacity .3s; }
 .shot:hover .sweep, .shot:focus-visible .sweep { opacity: 1; animation: shotScan 1.4s linear infinite; }
 @keyframes shotScan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
-.shot .id { position: absolute; top: 8px; left: 10px; font-family: var(--font-mono); font-size: var(--step--2);
+.shot .id { position: absolute; top: 8px; left: 10px; font-family: var(--font-mono); font-size: var(--reading);
   color: var(--cyan); opacity: 0; transform: translateY(-4px); transition: .35s; text-shadow: var(--glow-signal); }
 .shot .plus { position: absolute; bottom: 8px; right: 10px; font-family: var(--font-mono); font-size: 13px;
   color: var(--cyan); opacity: 0; transition: .35s; }
@@ -1106,19 +1077,18 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .lb-img { max-height: 80vh; max-width: 92vw; width: auto; height: auto; object-fit: contain; border: 1px solid var(--line-2);
   box-shadow: 0 0 60px var(--scrim); transition: opacity .35s, transform .5s var(--ease-out); }
 .lb-img.swapping { opacity: 0; transform: scale(0.98); }
-.lb-corner { position: absolute; width: 30px; height: 30px; border: 1px solid var(--line-3); }
-.lb-meta { position: absolute; top: clamp(24px,4vw,48px); left: clamp(24px,4vw,48px); font-family: var(--font-mono);
-  font-size: var(--step--1); letter-spacing: 0.06em; color: var(--cyan); line-height: 1.7; }
+.lb-meta { position: absolute; top: clamp(24px,4vw,48px); left: clamp(24px,4vw,48px);
+  font-size: var(--label-s); color: var(--cyan); line-height: 1.45; }
 /* Q9 (audit 2.14): one line a span; a photograph without camera settings has no settings line (.lb-exif[hidden]) */
 .lb-meta > span { display: block; }
+.lb-meta > .lb-exif { font-family: var(--font-mono); font-size: var(--reading); }
 .lb-meta > .lb-exif[hidden] { display: none; }
-/* phase 1: 0.06em, not --track-label. The meta shares its rows with the photo's top
-   edge; beside a 3:2 photo at 1440x900 the gutter is 132 px and "SELECTED ARCHIVE" at
-   12 px / 0.14em is 142 px (it ran under the photo). At 0.06em it is 127 px. A photo
-   wider than about 1.9:1 covered it before phase 1 too: phase 8 owns the lightbox. */
-.lb-close { position: absolute; top: clamp(20px,3vw,40px); right: clamp(20px,3vw,40px); font-family: var(--font-mono);
-  font-size: var(--step--1); letter-spacing: var(--track-label); color: var(--muted); border: 1px solid var(--line-2); padding: 7px 13px;
-  cursor: none; transition: .25s; }
+/* The meta shares its rows with the photo's top edge: beside a 3:2 photo at 1440x900 the gutter is 132 px wide, and only
+   the first two lines stand above the photo. So the settings, the long line, stay second, the lines close together, and
+   "Selected archive" (105 px) fits the gutter. A photo wider than about 1.9:1 covers it. */
+.lb-close { position: absolute; top: clamp(20px,3vw,40px); right: clamp(20px,3vw,40px);
+  font-size: var(--label-s); color: var(--muted); border: 1px solid var(--line-2); padding: 7px 13px;
+  cursor: none; transition: .25s; z-index: 1; }   /* above the stage, which comes after it and took every press meant for it */
 .lb-close:hover { color: var(--amber); border-color: var(--amber); }
 .lb-strip { display: flex; gap: 8px; padding: 14px clamp(20px,4vw,48px) clamp(20px,4vw,40px); overflow-x: auto;
   justify-content: flex-start; }
@@ -1130,11 +1100,25 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
 .lb-thumb { width: 54px; height: 68px; flex: 0 0 auto; background-size: cover; background-position: center;
   border: 1px solid transparent; opacity: 0.4; filter: grayscale(80%); transition: .3s; cursor: none; }
 .lb-thumb.active { opacity: 1; border-color: var(--cyan); filter: grayscale(0%); box-shadow: var(--glow-signal); }
-.lb-nav { display: flex; align-items: center; justify-content: center; gap: 28px; font-family: var(--font-mono);
-  font-size: var(--step--1); letter-spacing: var(--track-label); padding-bottom: 6px; }
-.lb-nav button { color: var(--cyan); cursor: none; transition: .2s; letter-spacing: 0.14em; }
+/* 2026-12-25, a phone: the stage kept 80vh for the photograph and the strip was cut to what was left (under 45 of a
+   thumb's 68px, and less with a browser's bars). The strip keeps its height; the stage takes the rest, the same for every photograph, and
+   the photograph fits the stage. */
+@media (max-width: 820px) {
+  .lb-strip { flex: none; }
+  .lb-stage { min-height: 0; }
+  .lb-img { max-height: min(80vh, 100%); }
+}
+.lb-nav { display: flex; align-items: center; justify-content: center; gap: 28px;
+  font-size: var(--label-s); line-height: 1.2; padding-bottom: 6px; }   /* 1.2: as high as it was at 12 px, so the strip under it keeps its place */
+.lb-nav button { color: var(--cyan); cursor: none; transition: .2s; }
 .lb-nav button:hover { text-shadow: 0 0 12px var(--cyan); }
-.lb-nav .pos { color: var(--muted); }
+.lb-nav .pos { color: var(--muted); font-family: var(--font-mono); font-size: var(--reading); }
+/* The strip is shown whole or not at all (2026-12-25): js/app.js fitStrip() measures, and marks the viewer where it does not fit. Then the stage takes what
+   the buttons leave, the same for every photograph; the photograph keeps its 80vh. */
+.lightbox[data-nostrip] .lb-strip { display: none; }
+.lightbox[data-nostrip] .lb-stage { min-height: 0; }
+.lightbox[data-nostrip] .lb-img { max-height: min(80vh, 100%); }
+.lightbox[data-nostrip] .lb-nav { padding-bottom: 14px; }
 
 /* ============================================================
    CONTACT + footer
@@ -1148,20 +1132,21 @@ body.revealed .clip-reveal img, body.revealed .clip-reveal .media { transform: n
    address is JS-assembled (never in source); the copy tick is the amber event. */
 .signal-row { display: inline-flex; align-items: baseline; gap: 14px; margin-top: clamp(30px, 4vw, 48px);
   max-width: 100%; flex-wrap: wrap;
-  font-family: var(--font-mono); border: 1px solid var(--line-2); padding: 13px 20px; cursor: none;
+  border: 1px solid var(--line-2); padding: 13px 20px; cursor: none;
   transition: border-color .3s var(--ease-out), box-shadow .3s var(--ease-out); }
 .signal-row:hover, .signal-row:focus-visible { border-color: var(--cyan); box-shadow: var(--glow-signal); }
-.signal-row .signal-k { font-size: var(--step--2); letter-spacing: var(--track-10); color: var(--muted); text-transform: uppercase; }
+.signal-row .signal-k { font-size: var(--label-s); color: var(--muted); }
 .signal-row .signal-addr { min-width: 0; overflow-wrap: anywhere;
-  font-size: clamp(13px, 1.5vw, 16px); letter-spacing: var(--track-13); color: var(--cyan); }
-.signal-row .signal-tick { font-size: var(--step--1); letter-spacing: var(--track-label); color: var(--amber);
+  font-size: clamp(14px, 1.4vw, 16px); color: var(--cyan); font-family: var(--font-mono); }
+.signal-row .signal-off { display: block; font: 400 var(--label)/1.4 var(--font-display); color: var(--text-2); overflow-wrap: normal; text-align: left; text-wrap: balance; }   /* words, so plain; js/app.js puts the address in their place */
+.signal-row .signal-tick { font-size: var(--label-s); color: var(--amber);
   opacity: 0; transition: opacity .25s; }
 .signal-row.copied .signal-tick { opacity: 1; text-shadow: var(--glow-event); }
 
 @media (max-width: 400px) {
   .signal-row { display: grid; width: 100%; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
   .signal-row .signal-tick { grid-column: 2; }
-  .signal-row .signal-addr { font-size: 12px; letter-spacing: 0.05em; }
+  .signal-row .signal-addr { font-size: 12px; }
 }
 
 /* L5 — JP-as-content: in Japanese mode the headline moments own the frame in the
@@ -1182,7 +1167,8 @@ html[lang="ja"] .heading-xl {
   font-family: var(--font-ja-hero); font-weight: 700;
   letter-spacing: 0.02em; line-height: 1.1;
 }
-html[lang="ja"] .hero-kicker span { letter-spacing: 0.14em; }
+/* a little air between the Japanese letters of a label; the English words beside them take none */
+html[lang="ja"] :is(.nav-link, .hero-kicker span, .cta, .scroll-cue span, .sec-label .txt, .pc-kind, .pc-facts dt, .pc-more, .row-date, .gallery-count, .stat .l, .skill-label, .grp-label, .deck-reboot)[data-ja] { letter-spacing: 0.04em; }
 
 /* J1 (2026-11-28) — Japanese lines break between phrases, never inside a word.
    ja/index.html marks the phrases with <wbr> (tools/build-locale.mjs) and says
@@ -1227,19 +1213,19 @@ html[lang="ja"][data-phrased] .row-title {
   font-size: min(clamp(26px, 4.2vw, 56px), calc((100vw - 2 * clamp(20px, 4vw, 40px)) / 12.4));
 }
 .pills { display: flex; flex-wrap: wrap; gap: 14px; margin-top: clamp(36px, 5vw, 64px); }
-.pill { font-family: var(--font-mono); font-size: 13px; letter-spacing: var(--track-13); color: var(--cyan);
+.pill { font-size: var(--label); color: var(--cyan);
   border: 1px solid var(--line-2); border-radius: 75px; padding: 11px 24px;
   transition: color .3s var(--ease-out), border-color .3s var(--ease-out), box-shadow .3s var(--ease-out);
   position: relative; cursor: none; }
 .pill:hover { color: var(--cyan); border-color: var(--cyan); box-shadow: var(--glow-signal); }
 .footer { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;
   margin-top: clamp(72px, 12vw, 150px); border-top: 1px solid var(--line-1); padding-top: 22px;
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.footer .coord { color: var(--cyan); }
+  font-size: var(--label-s); color: var(--muted); }
+.footer .coord { color: var(--cyan); font-family: var(--font-mono); font-size: var(--reading); }
 /* Data credits: one quiet line under the footer row, at the smallest size that
-   carries information (--step--1, 12px), in the footer's muted colour. Sentence
+   carries information (--label-xs, 13 px), in the footer's muted colour. Sentence
    case and normal tracking, because it is read, not scanned. */
-.footer .footer-credit { flex-basis: 100%; text-transform: none; letter-spacing: 0.02em; line-height: 1.6; }
+.footer .footer-credit { flex-basis: 100%; line-height: 1.55; font-size: var(--label-xs); }
 
 /* ============================================================
    CONTROL DECK (HUD settings panel)
@@ -1255,29 +1241,20 @@ html[lang="ja"][data-phrased] .row-title {
   transition: opacity .3s var(--ease-out), transform .3s var(--ease-out), visibility 0s linear .3s; }
 .deck.open { transform: none; opacity: 1; pointer-events: auto; visibility: visible;
   transition: opacity .3s var(--ease-out), transform .3s var(--ease-out), visibility 0s; }
-.deck h2 { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase;
+.deck h2 { font-size: var(--label-s);
   color: var(--cyan); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
 .deck h2::before { content: '◆'; content: '◆' / ''; color: var(--muted); font-size: var(--step--2); }
-/* P8 — worn-hardware read: demote the flat full border to a faint bezel + add crisp
-   L-corner brackets (two opposite corners) and a header model-rail, so the deck reads
-   as an instrument, not a card. The lightbox stage already wears its combiner frame
-   via .lb-corner. Chrome stays crisp; the content layer is untouched. */
+/* P8 — the flat full border is a faint bezel, and the header carries a rule */
 .deck { border-color: var(--line-2); }
-.deck::before, .deck::after {
-  content: ''; position: absolute; width: 13px; height: 13px;
-  border: 0 solid var(--line-3); pointer-events: none;
-}
-.deck::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
-.deck::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
 .deck h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-2), transparent); }
 .deck .grp { margin-bottom: 16px; }
 .deck .grp:last-child { margin-bottom: 0; }
-.deck .grp > .grp-label { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
-  text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 8px; }
+.deck .grp > .grp-label { font-size: var(--label-s);
+  color: var(--muted); display: block; margin-bottom: 8px; }
 .seg { display: flex; gap: 5px; }
-.seg :is(button, a) { flex: 1; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em;
+.seg :is(button, a) { flex: 1; font-size: var(--label-s);
   color: var(--muted); border: 1px solid var(--line-2); padding: 7px 4px; cursor: none; transition: .2s;
-  text-transform: uppercase; }
+  }
 .seg :is(button, a):hover { color: var(--cyan); border-color: var(--line-3); }
 .seg :is(button, a).on { color: var(--cyan); background: transparent; border-color: var(--cyan); box-shadow: var(--glow-signal); }
 /* S1 (audit 2.2): the deck's language pair is two links between the pages, drawn as the segment's buttons */
@@ -1305,7 +1282,7 @@ html[lang="ja"][data-phrased] .row-title {
 
 /* skip link — first tab stop, visible only when focused */
 .skip-link { position: fixed; top: 10px; left: 10px; z-index: 9999;
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.1em; text-transform: uppercase;
+  font-size: var(--label-s);
   color: var(--cyan); background: var(--panel-solid); border: 1px solid var(--cyan);
   padding: 10px 16px; transform: translateY(-200%); transition: transform .2s; }
 .skip-link:focus { transform: none; }
@@ -1361,7 +1338,7 @@ html[data-motion="paused"] .scroll-cue .track::after { animation-play-state: pau
    work/projects/contact remain a readable dossier.
    ============================================================ */
 @media print {
-  #scene-root, .scene-atmosphere, .frame-hud, .state-flash,
+  #scene-root, .scene-atmosphere, .state-flash,
   .cursor, .cursor-dot, .cursor-label, .scroll-progress, .scroll-hud,
   .boot, .mobile-menu, .lightbox, .deck, .deck-open, .nav-burger,
   .lang-btn, .skip-link, .scroll-cue, .shot .sweep, .signal-tick { display: none !important; }
@@ -1478,9 +1455,9 @@ html:not(.cursor-on) :is(body, .boot-skip, .nav-burger, .mm-close, .shot, .lb-cl
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(22px, 3.5vw, 34px); }
 @media (max-width: 339.98px) { .hero-cta .cta { white-space: nowrap; } }
 .cta, .door-btn {
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
-  text-transform: uppercase; color: var(--void); background: var(--cyan);
-  border: 1px solid var(--cyan); padding: 12px 20px; transition: .25s;
+  font-size: var(--label);
+  color: var(--void); background: var(--cyan);
+  border: 1px solid var(--cyan); padding: 10px 20px; transition: .25s;
 }
 .cta:hover, .cta:focus-visible, .door-btn:hover, .door-btn:focus-visible { box-shadow: var(--bloom-cyan); }
 .cta-ghost, .door-btn { color: var(--cyan); background: transparent; border-color: var(--line-3); }
@@ -1507,19 +1484,14 @@ html:not(.cursor-on) :is(body, .boot-skip, .nav-burger, .mm-close, .shot, .lb-cl
 .signal-row:focus-visible { box-shadow: var(--glow-signal); }
 
 /* ---- 1. Top nav. Hover and focus light the label in the control colour with
-   neon brackets; amber brackets and the hot hairline mark the current section
-   only (it is "now"). Before this phase hover and current looked the same. ---- */
-.nav-link::before, .nav-link::after { color: var(--signal-ink); }
+   a glow; the hot hairline under it marks the current section only (it is "now"). ---- */
 .nav-link:hover, .nav-link:focus-visible { text-shadow: var(--glow-signal); }
-.nav-link.active::before, .nav-link.active::after { color: var(--amber); }
 .nav-link:active { color: var(--signal-ink); }
-/* The current-section hairline is a background, so both pseudo-elements stay
-   the brackets; 24px = the two brackets and their 4px margins. */
 .nav-link {
   background: linear-gradient(var(--signal-hot), var(--signal-hot)) center bottom / 0 1px no-repeat;
   transition: color .3s, background-size .3s var(--ease-out);
 }
-.nav-link.active { background-size: calc(100% - 24px) 1px; }
+.nav-link.active { background-size: 100% 1px; }
 /* The JST readout: the clock is a label, with the amber "now" dot of the approved
    nav. The dot hangs left of the text, so the block keeps its width (the nav row
    is tight between 821 and 900 px, see the phase-1 note above). */
@@ -1579,12 +1551,12 @@ html[data-scene="next"] #contact .pill:not(:hover, :active) { background: var(--
 [data-stagger] { counter-reset: row; }
 article.row { counter-increment: row; }
 article.row .row-meta::before {
-  content: '[ ' counter(row, decimal-leading-zero) ' ]';
-  content: '[ ' counter(row, decimal-leading-zero) ' ]' / '';
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-11);
+  content: counter(row, decimal-leading-zero);
+  content: counter(row, decimal-leading-zero) / '';
+  font-family: var(--font-mono); font-size: var(--reading);
   color: var(--muted); font-variant-numeric: tabular-nums slashed-zero; transition: color .35s;
 }
-/* S12 (audit 2.13): the index and the date never break inside ("[ 01 ]" and "Mar 2025 — Present" each wrapped at
+/* S12 (audit 2.13): the index and the date never break inside ("01" and "Mar 2025 — Present" each wrapped at
    320 px); where the line is too short for all three, the LIVE tag goes to a line of its own */
 .row-meta { flex-wrap: wrap; row-gap: 8px; }
 article.row .row-meta::before, .row-date { white-space: nowrap; }
@@ -1596,19 +1568,6 @@ a.row:active { background: var(--ink-3); }
 /* ---- 6. Gallery tile chrome: the approved viewfinder crop marks on hover and
    keyboard focus (a frame, never a closed box). Chrome only: the rest grade, the
    touch .lit logic and the lightbox are untouched. ---- */
-.shot::after {
-  content: ''; position: absolute; inset: 12px; pointer-events: none; opacity: 0; transition: opacity .3s;
-  background:
-    linear-gradient(var(--text-1), var(--text-1)) left top / 12px 1px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) left top / 1px 12px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) right top / 12px 1px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) right top / 1px 12px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) left bottom / 12px 1px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) left bottom / 1px 12px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) right bottom / 12px 1px no-repeat,
-    linear-gradient(var(--text-1), var(--text-1)) right bottom / 1px 12px no-repeat;
-}
-.shot:hover::after, .shot:focus-visible::after { opacity: 0.85; }
 
 /* ---- 9. The "Private work" row (the door to the invitation-only Work site).
    SHIPS DARK: index.html carries it with the `hidden` attribute; the owner turns it
@@ -1626,24 +1585,12 @@ a.row:active { background: var(--ink-3); }
 /* Under the job it belongs to (the owner's word, 2026-11-27): the door hangs from the row above, inside that row's
    own bottom space, and leaves the same space below, so the list still reads as three jobs. */
 .row + .door { margin-block: 0 clamp(26px, 3.4vw, 46px); }
-.door::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background:
-    linear-gradient(var(--line-3), var(--line-3)) left top / 12px 1px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) left top / 1px 12px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) right top / 12px 1px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) right top / 1px 12px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) left bottom / 12px 1px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) left bottom / 1px 12px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) right bottom / 12px 1px no-repeat,
-    linear-gradient(var(--line-3), var(--line-3)) right bottom / 1px 12px no-repeat;
-}
 .door-lock { display: grid; place-items: center; width: 52px; height: 52px; color: var(--cyan);
   box-shadow: inset 0 0 0 1px var(--line-3); transition: box-shadow .3s var(--ease-out), color .3s; }
 .door-lock svg { width: 24px; height: 24px; }
 .door-copy { display: grid; gap: 8px; min-width: 0; }
-.door-label { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label);
-  text-transform: uppercase; color: var(--signal-ink); }
+.door-label { font-size: var(--label-s);
+  color: var(--signal-ink); }
 .door-title { font-weight: 200; letter-spacing: -0.02em; line-height: 1.05;
   font-size: clamp(26px, 3vw, 40px); color: var(--fg); transition: text-shadow .35s; }
 .door-text { color: var(--text-2); max-width: 46ch; font-size: clamp(15px, 1.2vw, 18px); line-height: 1.55; }
@@ -1651,7 +1598,7 @@ a.row:active { background: var(--ink-3); }
 .door-actions { justify-self: end; display: grid; justify-items: stretch; gap: 6px; }
 .door-btn { white-space: nowrap; }
 .door-in { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 12px;
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase;
+  font-size: var(--label);
   white-space: nowrap; color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-3);
   text-underline-offset: 5px; transition: color .25s, text-decoration-color .25s; }
 .door-in:hover, .door-in:focus-visible { color: var(--cyan); text-decoration-color: var(--cyan); }
@@ -1669,17 +1616,16 @@ a.row:active { background: var(--ink-3); }
 /* ---- 10. Own live ads (t3b): three ads made for this site, between the Technical Producer row and the door.
    Each stands at its TRUE size (the iframe's width and height attributes; nothing here scales it) in the
    creative tile of the Work site (docs/rebuild/prototypes/language, "Creative tile"; work.css .wk-view): a
-   hairline frame with corner brackets, light falling on it from above and pooling on the floor under it, the
-   brackets heating while the ad runs. Captions: size, format, own work, the running light, replay.
+   hairline frame, light falling on it from above and pooling on the floor under it. Captions: size, format, own work, the running light, replay.
    Layout: from 1024 px the 970x250 has a line of its own and the 300x600 and 300x250 stand side by side with
    their captions beside them; below 1024 px the 970x250 is not shown (and, lazy and hidden, not loaded); on a
    phone the two stack with captions under them; under 340 px nothing fits at true size and the block is not
    shown. Where the shell is narrower than the wide frame (1024 to about 1080 px) the frame reaches into the
    shell's side padding, centred, rather than scale. ---- */
-.own-ads { --adt-pad: clamp(8px, 2vw, 12px); --adt-mark: 12px; --adt-btn: 28px;
+.own-ads { --adt-pad: clamp(8px, 2vw, 12px); --adt-btn: 28px;
   margin-block: 0 clamp(26px, 3.4vw, 46px); }
 .own-ads-label { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-5);
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase;
+  font-size: var(--label);
   color: var(--signal-ink); }
 .own-ads-label::before { content: ''; flex: none; width: 40px; height: 1px; background: var(--signal-hot); box-shadow: var(--glow-signal); }
 .own-ads-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-2), transparent); }
@@ -1692,38 +1638,24 @@ a.row:active { background: var(--ink-3); }
   box-shadow: inset 0 0 0 1px var(--line-2); transition: box-shadow var(--t-base) var(--ease-out); }
 .adt--wide .adt-view, .adt--wide .adt-cap { margin-left: min(0px, calc((100% - 970px - 2 * var(--adt-pad)) / 2)); }
 .adt-frame { display: block; border: 0; background: var(--ink-2); color-scheme: normal; }
-/* corner brackets */
-.adt-view::after { --mk: var(--line-3);
-  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background:
-    linear-gradient(var(--mk), var(--mk)) left top / var(--adt-mark) 1px no-repeat,
-    linear-gradient(var(--mk), var(--mk)) left top / 1px var(--adt-mark) no-repeat,
-    linear-gradient(var(--mk), var(--mk)) right top / var(--adt-mark) 1px no-repeat,
-    linear-gradient(var(--mk), var(--mk)) right top / 1px var(--adt-mark) no-repeat,
-    linear-gradient(var(--mk), var(--mk)) left bottom / var(--adt-mark) 1px no-repeat,
-    linear-gradient(var(--mk), var(--mk)) left bottom / 1px var(--adt-mark) no-repeat,
-    linear-gradient(var(--mk), var(--mk)) right bottom / var(--adt-mark) 1px no-repeat,
-    linear-gradient(var(--mk), var(--mk)) right bottom / 1px var(--adt-mark) no-repeat;
-  transition: filter var(--t-base) var(--ease-out); }
 /* the reflection: the frame's light pooled on the floor under it */
 .adt-view::before { content: ''; position: absolute; left: 4%; right: 4%; top: calc(100% + 1px); height: var(--s-4);
   pointer-events: none; opacity: 0.55; transition: opacity var(--t-base) var(--ease-out);
   background: radial-gradient(ellipse 50% 100% at 50% 0, color-mix(in srgb, var(--signal) 40%, transparent), transparent 78%); }
-.adt:has(.adt-state[data-state="running"]) .adt-view::after { --mk: var(--signal-ink); }
 .adt:hover .adt-view, .adt.is-focus .adt-view { box-shadow: inset 0 0 0 1px var(--line-3), var(--glow-signal); }
-.adt:hover .adt-view::after, .adt.is-focus .adt-view::after { --mk: var(--signal-hot); filter: drop-shadow(0 0 6px var(--signal)); }
 .adt:hover .adt-view::before, .adt.is-focus .adt-view::before { opacity: 1; }
 .adt.is-focus .adt-view { outline: 2px solid var(--signal); outline-offset: 3px; }
 
 /* caption: a row under the wide ad; a column beside the two side by side */
 .adt-cap { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4);
   min-height: var(--adt-btn); padding-right: calc(var(--adt-btn) + var(--s-2));
-  font-family: var(--font-mono); font-size: var(--step--1); line-height: 1.3; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: var(--label); line-height: 1.3;
   font-variant-numeric: tabular-nums slashed-zero; }
-.adt-size { color: var(--text-1); }
+.adt-size { color: var(--text-1); font-family: var(--font-mono); font-size: var(--reading); }
 .adt-fmt { color: var(--signal-ink); }
 .adt-own { color: var(--muted); }   /* S1 (audit 2.6): steps up with the lit sections, --text-3 elsewhere */
-.adt-state { display: inline-flex; align-items: center; gap: var(--s-2); letter-spacing: var(--track-label); color: var(--event-ink);
+.adt-state { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--event-ink);
+  min-width: calc(6px + var(--s-2) + 3.8em);   /* room for "Running" under "Paused" too: a pause moved the ad beside it 9px */
   transition: color var(--t-fast) var(--ease-out); }
 .adt-state::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--event); box-shadow: var(--glow-event); }
 .adt-off { display: none; }
@@ -1791,7 +1723,7 @@ html[data-scene="next"] .scene-levels { position: fixed; z-index: var(--z-scroll
 html[data-scene="next"] .scene-levels[data-axis="column"] { flex-direction: column; }
 html[data-scene="next"] .scene-levels button { min-width: 44px; min-height: 44px; padding: 0 10px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: var(--track-label); text-transform: uppercase;
+  font-size: var(--label-s);
   color: var(--muted); background: var(--panel-bed); border: 1px solid var(--line-2); cursor: pointer; touch-action: manipulation;
   transition: color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast); }
 html[data-scene="next"] .scene-levels button:hover { color: var(--signal-ink); border-color: var(--line-3); }
@@ -1802,11 +1734,13 @@ html[data-scene="next"] .scene-instrument { display: none; }
 
 /* The globe's labels: Tokyo's, the visitor's clock, the eye's, the photo places'. HOW THEY LOOK IS SET HERE and nowhere else (December 2026; js/scene/overlay.mjs
    says where each stands and whether it shows). Two lines each: a name, and what it says. The scene writes the words in small letters ("New York time",
-   "You: 07:00"); the capitals are this rule's. */
+   "You: 07:00"), and they are shown so. */
 html[data-scene="next"] [data-scene-label] { padding: 5px 9px 6px; white-space: nowrap;
-  font-family: var(--font-mono); font-size: var(--step--1); line-height: 1.35; letter-spacing: var(--track-label); text-transform: uppercase; font-variant-ligatures: none;
+  font-size: var(--label-xs); line-height: 1.35; font-variant-ligatures: none;
   color: var(--signal-ink); background: var(--panel-bed); border: 1px solid var(--line-2); }
 html[data-scene="next"] [data-scene-label] span { display: block; }
+/* the second line of these three is a clock: a reading */
+html[data-scene="next"] :is([data-scene-label="tokyo"], [data-scene-label="you"], [data-scene-label="city"]) span + span { font-family: var(--font-mono); font-size: 0.75rem; }
 html[data-scene="next"] [data-scene-label][data-tone="event"] span + span { color: var(--event-ink); }
 html[data-scene="next"] [data-scene-label][data-focus] { outline: 2px solid var(--signal); outline-offset: 2px; }
 /* Tokyo's and the visitor's have no box: the letters stand on the dark sea. Their shade cannot be seen there; it is for the minutes in which the sun's
@@ -1816,9 +1750,13 @@ html[data-scene="next"] [data-scene-label][data-bare] { padding-left: 2px; borde
 html[data-scene="next"] [data-scene-label="you"][data-bare] { padding: 0; }
 html[data-scene="next"] [data-scene-label][data-fades] { transition: opacity .2s, visibility .2s; }
 html[data-scene="next"] [data-scene-leader] { height: 1px; background: var(--line-2); }   /* the short line from Tokyo's point to its label */
+/* The city pointed at (js/scene/pointed.mjs): a small ring on the light that is meant, and from it a line one can follow over the lit land. */
+html[data-scene="next"] [data-scene-leader="city"] { background: linear-gradient(90deg, transparent 5px, var(--signal-ink) 5px); box-shadow: 0 0 3px var(--void); }
+html[data-scene="next"] [data-scene-leader="city"]::before { content: ''; position: absolute; left: -5px; top: -5px; width: 11px; height: 11px; box-sizing: border-box;
+  border: 1px solid var(--signal-ink); border-radius: 50%; box-shadow: 0 0 3px var(--void), inset 0 0 3px var(--void); }
 
-/* The status line under the hero says what the eye says ("NIGHT OVER TOKYO", js/scene/next.mjs), which is
-   longer than SYS//ONLINE: on narrow screens it wraps right-aligned instead of running into the centred scroll
+/* The status line under the hero says what the eye says ("Night over Tokyo", js/scene/next.mjs), which is
+   longer than "Online": on narrow screens it wraps right-aligned instead of running into the centred scroll
    cue (half of whose "Scroll to explore", about 63 px, plus a gap stands right of the centre). Where it fits on
    one line this changes nothing. */
 html[data-scene="next"] .sys-online { max-width: calc(50% - 72px); text-align: right; }
@@ -1936,8 +1874,8 @@ html[data-scene="next"] {
   html[data-scene="next"] .hero-foot { position: relative; left: auto; right: auto; bottom: auto;
     margin-top: auto; padding-top: var(--stage-gap-m); min-height: calc(64px + var(--stage-gap-m)); }
   /* the level buttons stand right of the disc (controls.mjs places them), 12 px clear of the ring's glow: their
-     words keep the label tracking, the padding gives way (each stays at least 44 px wide) */
-  html[data-scene="next"] .scene-levels button { padding-inline: 2px; }
+     padding gives way to the words (each stays at least 44 px wide) */
+  html[data-scene="next"] .scene-levels button { padding-inline: 2px; font-size: var(--label-xs); }
 }
 @media (min-width: 700px) and (orientation: portrait) {
   html[data-scene="next"] .scene-levels button { padding-inline: 10px; }

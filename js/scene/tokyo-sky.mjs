@@ -67,7 +67,7 @@ export function createSky({ THREE, U, premul, additive, FRAG, GLSL, phone = fals
   { const o = []; kinds.forEach((k, i) => (isH(k) ? helicopter : airliner)(o, i));
     mesh(geom(o, [['position', 3], ['aN', 3], ['aPart', 1], ['aCraft', 1]]), { uniforms: uC, vertexShader: GLSL + POSE + /* glsl */`attribute vec3 aN; attribute float aPart, aCraft; varying vec3 vP, vN; varying float vT, vPart, vId;
       void main(){ int i = int(aCraft + 0.5); vec4 A = uAt[i], T = uTo[i]; gl_Position = OFF; if (A.w < 0.01) return; vec3 q = position; float fat = clamp(A.w * 0.55, 1.0, 1.9); if (aPart < 0.5) q.yz *= fat; else if (aPart < 1.5) q.x *= mix(1.0, 1.5, fat - 1.0); else if (aPart > 3.5) q.yz *= mix(1.0, 1.35, fat - 1.0);   // drawn large it is drawn sturdier, or a far plane is a hair
-        vP = A.xyz + turn(q * A.w, T); vN = turn(aN, T); vPart = aPart; vId = aCraft; vec3 c = camOf(vP); if (c.z < NEAR_M) return; vT = length(c); gl_Position = clipOfDev(devOf(c), c.z); }`,
+        vP = A.xyz + turn(q * A.w, T); vN = turn(aN, T); vPart = aPart; vId = aCraft; vec3 c = camOf(vP); vT = length(c); gl_Position = clipOfDev(devOf(c), c.z); }`,
     fragmentShader: FRAG + /* glsl */`varying vec3 vP, vN; varying float vT, vPart, vId;
       void main(){ vec3 n = normalize(vN); float h = h2(vec2(vId, 3.7)), k = floor(vPart + 0.1);
         vec3 tail = h < 0.35 ? vec3(0.10, 0.22, 0.52) : h < 0.7 ? vec3(0.66, 0.09, 0.10) : vec3(0.16, 0.42, 0.36);
@@ -78,23 +78,24 @@ export function createSky({ THREE, U, premul, additive, FRAG, GLSL, phone = fals
   /* the rotors: a disc of blur with two blades in it */
   { const o = []; kinds.forEach((k, i) => { if (isH(k)) for (let j = 0; j < 20; j++) { const a = (j / 20) * 2 * Math.PI, b = ((j + 1) / 20) * 2 * Math.PI; for (const [x, y] of [[0, 0], [Math.cos(a), Math.sin(a)], [Math.cos(b), Math.sin(b)]]) o.push(x * 6.2, y * 6.2, 2.75, x, y, i); } });
     mesh(geom(o, [['position', 3], ['aQ', 2], ['aCraft', 1]]), { uniforms: uC, side: THREE.DoubleSide, vertexShader: GLSL + POSE + /* glsl */`attribute vec2 aQ; attribute float aCraft; varying vec2 vQ;
-      void main(){ int i = int(aCraft + 0.5); vec4 A = uAt[i]; gl_Position = OFF; if (A.w < 0.01) return; vQ = aQ; vec3 c = camOf(A.xyz + turn(position * A.w, uTo[i])); if (c.z < NEAR_M) return; gl_Position = clipOfDev(devOf(c), c.z); }`,
+      void main(){ int i = int(aCraft + 0.5); vec4 A = uAt[i]; gl_Position = OFF; if (A.w < 0.01) return; vQ = aQ; vec3 c = camOf(A.xyz + turn(position * A.w, uTo[i])); gl_Position = clipOfDev(devOf(c), c.z); }`,
     fragmentShader: FRAG + /* glsl */`varying vec2 vQ;
       void main(){ float r = length(vQ), a = atan(vQ.y, vQ.x) - (uStill > 0.5 ? 0.6 : uClock * 21.0), blade = pow(abs(cos(a)), 60.0); float k = (0.16 + 0.55 * blade) * (1.0 - smoothstep(0.94, 1.0, r)); if (k < 0.004) discard;
         gl_FragColor = vec4(lin(vec3(0.20, 0.21, 0.23) * (uAmb + uSunCol * uSunK * 0.5)) * k, k); }`, depthWrite: false, depthTest: true, ...premul }, 5.4465); }
-  /* the lamps: red on the left tip, green on the right, white strobes, a red beacon, landing lights that shine forward */
-  { const o = [], L = (i, p, c, mode, px) => o.push(...p, ...c, mode, px, i, (i * 0.37) % 1), RED = [2.6, 0.10, 0.05], GREEN = [0.10, 2.3, 0.55], WHITE = [3.0, 3.0, 3.1], LAND = [4.2, 3.9, 3.3];
+  /* the lamps, points of light and not glows (until December 2026 each craft had five to seven soft ones, which ran together into orbs over the skyline): an
+     airliner's landing light, shining forward, its red and green wing tips and one white flash; a helicopter's red beacon and tail light. The high jet has none. */
+  { const o = [], L = (i, p, c, mode, px) => o.push(...p, ...c, mode, px, i, (i * 0.37) % 1), RED = [1.5, 0.06, 0.03], GREEN = [0.06, 1.2, 0.30], WHITE = [2.0, 2.0, 2.1], LAND = [3.2, 3.0, 2.5];
     kinds.forEach((k, i) => {
-      if (isH(k)) { L(i, [0.4, 1.3, 0], RED, 0, 1.5); L(i, [0.4, -1.3, 0], GREEN, 0, 1.5); L(i, [-0.4, 0, -1.2], RED, 2, 2.4); L(i, [-9.4, 0, 2.9], WHITE, 1, 2.4); L(i, [5, 0, -0.6], LAND, 3, 2.2); return; }
-      L(i, [-5, 30, 1.8], RED, 0, 1.6); L(i, [-5, -30, 1.8], GREEN, 0, 1.6); L(i, [-6, 30, 1.8], WHITE, 1, 2.6); L(i, [-6, -30, 1.8], WHITE, 1, 2.6); L(i, [0, 0, 3.2], RED, 2, 2.0);
-      if (k !== 'jet') { L(i, [32, 1.9, -1.5], LAND, 3, 2.5); L(i, [32, -1.9, -1.5], LAND, 3, 2.5); }
+      if (k === 'jet') return;
+      if (isH(k)) { L(i, [-0.4, 0, -1.2], RED, 2, 1.3); L(i, [-9.4, 0, 2.9], WHITE, 1, 1.1); return; }
+      L(i, [-5, 30, 1.8], RED, 0, 1.0); L(i, [-5, -30, 1.8], GREEN, 0, 1.0); L(i, [-30, 0, 2], WHITE, 1, 1.2); L(i, [32, 0, -1.5], LAND, 3, 1.7);
     });
     const m = new THREE.Points(geom(o, [['position', 3], ['aC', 3], ['aMode', 1], ['aPx', 1], ['aCraft', 1], ['aPh', 1]]), new THREE.ShaderMaterial({ uniforms: uC, vertexShader: GLSL + POSE + /* glsl */`attribute vec3 aC; attribute float aMode, aPx, aCraft, aPh; varying vec3 vC;
         void main(){ int i = int(aCraft + 0.5); vec4 A = uAt[i], T = uTo[i]; gl_PointSize = 0.0; gl_Position = OFF; if (A.w < 0.01) return; vec3 p = A.xyz + turn(position * A.w, T), c = camOf(p); if (c.z < NEAR_M) return;
           float nt = 1.0 - smoothstep(0.35, 0.85, uDay), t = uClock + aPh * 3.0, on = 1.0;
           if (aMode > 0.5 && aMode < 1.5) on = uStill > 0.5 ? 0.55 : step(0.93, fract(t * 0.85)) + step(0.93, fract(t * 0.85 + 0.14)); else if (aMode > 1.5 && aMode < 2.5) on = uStill > 0.5 ? 0.8 : smoothstep(0.55, 0.95, sin(t * 5.0)); else if (aMode > 2.5) { vec3 e = normalize(uCamPos - bend(p)); on = pow(max(dot(e, turn(vec3(1.0, 0.0, -0.05), T)), 0.0), 1.4); nt = max(nt, 0.10); }
-          vC = aC * on * nt; if (on * nt < 0.01) return; gl_PointSize = uDpr * aPx * mix(0.55, 1.0, nt) * (1.0 + 0.8 * clamp(1500.0 / c.z, 0.0, 1.0)) * RING_K * 2.05 * lensSwell(c); gl_Position = clipOfDev(devOf(c), c.z - 6.0); }`,
-      fragmentShader: FRAG + /* glsl */`varying vec3 vC; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0, g = exp(-r * r * 9.0) + 0.10 * exp(-r * r * 2.2) * (1.0 - r), k = max(g, 0.0); if (k < 0.004) discard; gl_FragColor = vec4(vC * k, 0.0); }`, depthWrite: false, depthTest: true, ...additive }));
+          vC = aC * on * nt; if (on * nt < 0.01) return; gl_PointSize = uDpr * aPx * mix(0.55, 1.0, nt) * (1.0 + 0.5 * clamp(1500.0 / c.z, 0.0, 1.0)) * RING_K * 2.05; gl_Position = clipOfDev(devOf(c), c.z - 6.0); }`,
+      fragmentShader: FRAG + /* glsl */`varying vec3 vC; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0, k = exp(-r * r * 9.0) * (1.0 - r * r); if (k < 0.004) discard; gl_FragColor = vec4(vC * k, 0.0); }`, depthWrite: false, depthTest: true, ...additive }));
     m.frustumCulled = false; m.renderOrder = 5.448; meshes.push(m); }
   /* the trail: a strip on the sky from the jet back to where it came in, two lines that spread into one */
   { const v = [], S = 64; for (let i = 0; i < S; i++) for (const [e, s] of [[i, -1], [i + 1, -1], [i + 1, 1], [i, -1], [i + 1, 1], [i, 1]]) v.push(e / S, s, 0); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));

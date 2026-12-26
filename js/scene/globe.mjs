@@ -595,14 +595,16 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     g.setAttribute('aT', new THREE.Float32BufferAttribute(tt, 1));
     g.setIndex(idx);
     arcMat = new THREE.ShaderMaterial({
-      uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uZoom'), uDraw: { value: 0 }, uHeadK: { value: 0 }, cEvent: col(C.event), cEventHot: col(C.eventHot) },
+      uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uRes', 'uDpr'), uDraw: { value: 0 }, uHeadK: { value: 0 }, cEvent: col(C.event), cEventHot: col(C.eventHot) },
       vertexShader: /* glsl */`
-        attribute vec3 aNext; attribute float aSide; attribute float aT; uniform float uZoom;
+        attribute vec3 aNext; attribute float aSide; attribute float aT; uniform vec2 uRes; uniform float uDpr;
         varying float vSide; varying float vT;
         void main(){
           vec3 w = (modelMatrix * vec4(position, 1.0)).xyz, wn = (modelMatrix * vec4(aNext, 1.0)).xyz;
           vec3 tg = normalize(wn - w); vec3 sd = normalize(cross(tg, normalize(cameraPosition - w)));
-          w += sd * aSide * 0.0042 * mix(1.0, 0.3, uZoom);
+          /* as wide as at the Earth's own size and never wider on the screen (3 css px): the camera comes down close by the line, and set in Earth radii alone it swelled into a bar across the ring */
+          float px = 2.0 * uDpr * -(viewMatrix * vec4(w, 1.0)).z / (projectionMatrix[1][1] * uRes.y);   // a css px here, in Earth radii
+          w += sd * aSide * min(0.0042, 1.5 * px);
           vSide = aSide; vT = aT;
           gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,

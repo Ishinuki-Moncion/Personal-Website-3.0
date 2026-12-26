@@ -20,7 +20,7 @@
 
   /* ---- 3. LINES. Neon; three strengths. ---- */
   --line-1: rgb(57 240 255 / 0.10);   /* structure: grids, long rules */
-  --line-2: rgb(57 240 255 / 0.22);   /* frames, brackets, dividers */
+  --line-2: rgb(57 240 255 / 0.22);   /* frames, dividers */
   --line-3: rgb(57 240 255 / 0.46);   /* the one emphasised edge in view */
   --line-quiet: rgb(170 195 215 / 0.14);  /* inside long body copy only (tables, case-study prose) */
 
@@ -87,6 +87,14 @@
   --step-2: clamp(1.6rem, 1.3rem + 1.4vw, 2.5rem);      /* row titles */
   --step-3: clamp(2.6rem, 1.6rem + 4.6vw, 5.5rem);      /* section titles */
   --step-4: clamp(3.6rem, 1.2rem + 11vw, 10rem);        /* the name */
+  /* the labels (the owner's type, 2026-12-25). A WORD IS PLAIN: the page's own face, small letters, no added spacing.
+     A READING KEEPS THE MONO FACE (a clock, a date, a count, a measure): --font-mono at --reading, no capitals added. */
+  --label-lead: 1rem;       /* 16  the line over the name */
+  --label: 0.9375rem;       /* 15  what is read, and what is pressed to move around */
+  --label-s: 0.875rem;      /* 14  where room is short */
+  --label-xs: 0.8125rem;    /* 13  marginal words */
+  --label-map: 0.75rem;     /* 12  place names on the maps */
+  --reading: 0.8125rem;     /* 13  mono figures stand as high as 14 px of the page's face */
   --wght-hair: 220; --wght-light: 320; --wght-body: 420; --wght-strong: 620;
   --track-display: -0.035em; --track-title: -0.02em; --track-label: 0.14em;
   --measure: 62ch;

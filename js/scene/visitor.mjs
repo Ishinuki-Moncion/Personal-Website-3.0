@@ -19,7 +19,8 @@ export const clockIn = (zone, now = new Date()) => now.toLocaleTimeString('en-GB
    until something really lies under the words. */
 const GAP = 8, RIM_AIR = 12, RIM_FAR = 90, CLEAR = 12, ENOUGH = 5;
 const PLACES = [['rim', CLEAR], ['city', CLEAR], ['beside', CLEAR], ['beside', ENOUGH], ['under', ENOUGH], ['line', CLEAR], ['line', ENOUGH], ['over', ENOUGH], ['city', 1], ['beside', 1], ['under', 1], ['line', 1], ['over', 1]];
-const meet = (a, b, m) => a.x < b.x + b.w + m && a.x + a.w > b.x - m && a.y < b.y + b.h + m && a.y + a.h > b.y - m;
+/** Whether two boxes { x, y, w, h } are nearer to each other than m px. */
+export const meet = (a, b, m) => a.x < b.x + b.w + m && a.x + a.w > b.x - m && a.y < b.y + b.h + m && a.y + a.h > b.y - m;
 const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** The reach of a drawn path in one direction (k: 'x' or 'y') where it passes between two values of the other: [least, most]. */
 function reach(path, k, from, to) {
@@ -83,7 +84,8 @@ export function isFree(kind, b, v, m = ENOUGH) {
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) if (v.land(b.x - l + (b.w + 2 * l) * i / nx, b.y - l + (b.h + 2 * l) * j / ny)) return false;
   return true;
 }
-function crosses(path, b, n) {
+/** Whether a drawn path ([{ x, y }]) comes within n px of a box. */
+export function crosses(path, b, n) {
   for (let i = 1; i < path.length; i++) for (let k = 0; k <= 4; k++) {
     const p = path[i - 1], q = path[i], x = p.x + (q.x - p.x) * k / 4, y = p.y + (q.y - p.y) * k / 4;
     if (x > b.x - n && x < b.x + b.w + n && y > b.y - n && y < b.y + b.h + n) return true;

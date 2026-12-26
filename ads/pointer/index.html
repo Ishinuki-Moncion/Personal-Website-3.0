@@ -90,6 +90,8 @@ a { color: inherit; text-decoration: none; }
 .cta:focus-visible { outline-color: var(--signal-hot); outline-offset: 3px; }
 .cta span { transition: transform .35s var(--ease-out); }
 .cta:hover span, .cta:focus-visible span { transform: translateX(4px); }
+/* a finger gets 44px: the button stays 42px tall as drawn */
+@media (pointer: coarse) { .cta::after { content: ''; position: absolute; inset: -1px 0; } }
 
 /* ---------- motion ---------- */
 /* with nobody pointing, the light drifts on its own (a wrapper moves; the light keeps its own place in it) */
