@@ -1,17 +1,27 @@
-# The cloud map for the site's Earth (images/live/clouds.json). Live since 2026-11-28.
+# The cloud map for the site's Earth (images/live/clouds.json). Live since 2026-11-28; in this form since December 2026.
 #
-# What it does: every 3 hours it fetches the world cloud map, checks it, shrinks it to a small grey picture,
-# writes it into images/live/clouds.json and publishes THAT ONE FILE. The owner allowed this on 2026-11-28
-# ("Yes, timed job"): the public site may update this one file by itself; everything else still waits for his word.
+# What it does: every hour it asks EUMETSAT's map service for the time of its newest picture of the world's clouds (one
+# small request). When that is newer than the picture the site holds, it fetches it, checks it, gives it the look the
+# site's cloud lines were tuned on, shrinks it to a small grey picture, writes it into images/live/clouds.json and
+# publishes THAT ONE FILE. When EUMETSAT is behind, silent or sends a bad picture, NOAA's satellite mosaic stands in,
+# every three hours. The owner allowed the timed job on 2026-11-28 ("Yes, timed job": the public site may update this
+# one file by itself; everything else still waits for his word) and chose these two sources and the alarm on 2026-12-26.
 #
-# The site never serves the downloaded bytes: the picture is decoded and re-encoded here first.
-# If the fetch fails or a check fails, nothing is published and the site's own 9-hour age rule hides the clouds.
-# Source: https://github.com/matteason/live-cloud-maps (free to use; credit "Contains modified EUMETSAT data").
+# THE ALARM: the run FAILS, every time while it lasts, when the picture is older than the nine hours the site shows
+# and no source gave a newer one. It goes by the copy the SITE serves, not only by the repository's: a push whose build
+# of the site did not happen is the same fault. GitHub then tells the repository's owner. Once a day it also fails when
+# EUMETSAT has given nothing for three days and only the backup serves. A picture that comes again unchanged under a
+# new time is not taken for new. (The job of November read a third party's ready picture; that stood still for three
+# days and every run said "success".)
+#
+# The site never serves fetched bytes: every picture is decoded and encoded again by the script.
+# Sources: EUMETSAT (CC BY 4.0; "contains modified EUMETSAT data" stands in the site's footer) and NOAA (public).
+# The script (.github/scripts/clouds-refresh.py) and its tests are kept in the site's source repository, tools/clouds/.
 name: Cloud map
 
 on:
   schedule:
-    - cron: '43 */3 * * *'   # the source refreshes every 3 hours; off the top of the hour. Moved from 17 to 43 on 2026-11-29: no scheduled run had fired in 8 hours, and a change to this line makes GitHub register the schedule again
+    - cron: '23 * * * *'   # every hour. GitHub skips many timed runs (10 of 24 ran in three days of December 2026), and a run that finds nothing new costs one small request
   workflow_dispatch:
 
 permissions:
@@ -25,55 +35,55 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10   # the script itself spends at most two and a half minutes asking the network
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           ref: main
 
-      - name: Fetch, check and shrink the cloud map
+      - name: The picture library, if this machine does not carry it
         run: |
-          set -euo pipefail
-          # the picture tools, if this runner image does not carry them
-          command -v convert >/dev/null && command -v identify >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
-          src="https://clouds.matteason.co.uk/images/1024x512/clouds.jpg"
-          tmp="$(mktemp -d)"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-               --max-time 60 --max-filesize 2000000 --retry 2 -o "$tmp/in.jpg" "$src"
-          # it must be the 1024 x 512 JPEG we expect
-          test "$(identify -format '%m %w %h' "$tmp/in.jpg[0]")" = "JPEG 1024 512"
-          convert "$tmp/in.jpg[0]" -resize '256x128!' -colorspace Gray -strip -quality 60 "$tmp/out.jpg"
-          size="$(stat -c %s "$tmp/out.jpg")"
-          test "$size" -gt 1500
-          test "$size" -lt 40000
-          # not blank: the mean brightness is between 3% and 97%
-          mean="$(identify -format '%[fx:int(mean*100)]' "$tmp/out.jpg")"
-          test "$mean" -ge 3
-          test "$mean" -le 97
-          new="$(base64 -w0 "$tmp/out.jpg")"
-          old=""
-          if [ -f images/live/clouds.json ]; then old="$(jq -r '.jpg // ""' images/live/clouds.json)"; fi
-          if [ "$new" = "$old" ]; then
-            echo "The picture has not changed; the file keeps its time."
-            exit 0
-          fi
-          mkdir -p images/live
-          jq -n --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg jpg "$new" \
-             '{v: 1, t: $t, w: 256, h: 128, jpg: $jpg}' > images/live/clouds.json
+          pil() { sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil; }
+          python3 -c "import PIL" 2>/dev/null || pil || { sleep 20; pil; }
+
+      - name: Fetch, check and store the cloud map
+        id: refresh
+        run: |
+          # where the site serves the file: https://<owner, in small letters>.github.io/<repository>/...
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          site="https://${owner}.github.io/${GITHUB_REPOSITORY#*/}/images/live/clouds.json"
+          python3 .github/scripts/clouds-refresh.py images/live/clouds.json --live "$site" --exit-zero
 
       - name: Publish that one file
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ steps.refresh.outputs.rebuild }}
         run: |
           set -euo pipefail
+          bot() { git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" "$@"; }
+          # a push made with this token may not start a build of the site by itself: ask for one
+          build() { gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent || echo "::warning::The request for a build of the site was refused; the push may have started one."; }
           git add images/live/clouds.json
           # nothing else may have changed in the checkout
           other="$(git status --porcelain | grep -v '^[AM]  images/live/clouds.json$' || true)"
           if [ -n "$other" ]; then echo "Unexpected changes:"; echo "$other"; exit 1; fi
-          if git diff --cached --quiet; then echo "Nothing to publish."; exit 0; fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "clouds: the world cloud map at $(jq -r .t images/live/clouds.json)"
-          git push origin HEAD:main
-          # a push made with this token may not start a Pages build by itself: ask for one
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent || echo "The build request was refused; the push may have started one."
+          if git diff --cached --quiet; then
+            echo "Nothing to publish."
+            # the site still serves an older file than the repository holds: its last build did not happen
+            if [ "${REBUILD:-0}" = "1" ]; then echo "Asking for a build of the site again."; build; fi
+            exit 0
+          fi
+          bot commit -m "clouds: the world's clouds of $(jq -r .o images/live/clouds.json), from $(jq -r .src images/live/clouds.json)"
+          # a release of the site may have been pushed since the checkout: take it in and try once more
+          if ! git push origin HEAD:main; then
+            bot pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          build
+
+      - name: The alarm
+        if: always() && steps.refresh.outputs.alarm == '1'
+        run: |
+          echo "This run ends as a failure on purpose: the error above says why."
+          exit 1
