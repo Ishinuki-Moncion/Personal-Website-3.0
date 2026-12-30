@@ -6,8 +6,6 @@
 <title>Tokyo Data Globe — Ishinuki Daikie</title>
 <meta name="description" content="A small three.js test bench: a globe of land-only points, a pulsing Tokyo marker and a self-drawing arc. It has no build step, so the scene is the only variable." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-data-globe/" />
-<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
-     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Daikie.Work" />
@@ -24,13 +22,10 @@
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<!-- the head picture early: it is the first thing on the page -->
 <link rel="preload" href="../../images/case/tokyo-data-globe.avif" as="image" type="image/avif" fetchpriority="high" />
-<link rel="stylesheet" href="../../css/site.css?v=3.60" />
-<link rel="stylesheet" href="../../css/case.css?v=11" />
-<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
-     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
-     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<link rel="stylesheet" href="../../css/site.css?v=3.61" />
+<link rel="stylesheet" href="../../css/case.css?v=12" />
+<noscript><style>.tc :is(h1, .packet-kicker, .packet-summary), .tc-credits { animation: none; }</style></noscript>
 <script id="case-lang">
 (function () {
   var ja = false;
@@ -38,11 +33,12 @@
     var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
     var r = document.referrer ? new URL(document.referrer) : null;
     if (r && r.origin === location.origin) {
+      document.documentElement.classList.add('within');
       if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
       else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
     } else if (r) sessionStorage.removeItem('case.lang');
     ja = sessionStorage.getItem('case.lang') === 'ja';
-  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  } catch (e) {  }
   if (ja) document.documentElement.setAttribute('data-from', 'ja');
 })();
 </script>
@@ -102,10 +98,14 @@
 
 <main class="packet" id="packet-main">
   <article>
-    <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 06</span><span class="packet-kicker-text">Scene and interaction case study</span></p>
-      <h1>Tokyo Data Globe</h1>
-      <p class="packet-summary">A globe of light points that shows only land, with an arc that draws itself from Dallas to Tokyo. Plain three.js, no build step.</p>
+    <header class="packet-intro tc" style="--light: url('data:image/webp;base64,UklGRigAAABXRUJQVlA4IBwAAABQAQCdASoQAAoAAkA4JaQABAAAAP77B5xEl4AA'); --crop: 62% 50%">
+      <div class="tc-pic" aria-hidden="true"><picture><source type="image/avif" srcset="../../images/case/tokyo-data-globe.avif" /><img src="../../images/case/tokyo-data-globe.jpg" width="1600" height="1000" alt="" decoding="sync" fetchpriority="high" /></picture></div>
+      <div class="tc-words">
+        <p class="packet-kicker"><span class="packet-idx" translate="no">Case 06</span><span class="f-state" data-lit="1"><i class="f-lamp" aria-hidden="true"></i>Live demo</span><span class="f-date">2026</span></p>
+        <h1 style="--air: 0.022">Tokyo Data Globe</h1>
+        <p class="packet-summary">A globe of light points that shows only land, with an arc that draws itself from Dallas to Tokyo. Plain three.js, no build step.</p>
+      </div>
+      <dl class="tc-credits"><div><dt>Role</dt><dd>Design and orchestration</dd></div><div><dt>Stack</dt><dd>JavaScript&nbsp;· three.js&nbsp;· GLSL&nbsp;· Natural Earth</dd></div><div><dt>Measured</dt><dd>Land map: a 384 × 192 grid</dd></div></dl>
     </header>
     <div class="packet-top">
     <section class="packet-brief" aria-labelledby="brief-title">
@@ -116,14 +116,12 @@
     <figure class="packet-media packet-shot">
       <picture>
         <source type="image/avif" srcset="../../images/case/tokyo-data-globe.avif" />
-        <img src="../../images/case/tokyo-data-globe.jpg" width="1600" height="1000" alt="The Tokyo Data Globe demo: a sphere of cyan points that shows only land, crossed by a thin ring, with an orange arc rising over the top of the globe on its way from Dallas to Tokyo." decoding="async" fetchpriority="high" />
+        <img src="../../images/case/tokyo-data-globe.jpg" width="1600" height="1000" alt="The Tokyo Data Globe demo: a sphere of cyan points that shows only land, crossed by a thin ring, with an orange arc rising over the top of the globe on its way from Dallas to Tokyo." loading="lazy" decoding="async" />
       </picture>
       <figcaption>The public demo a few seconds after it opens, with the arc still drawing itself. <a class="packet-inline-link" href="https://ishinuki-moncion.github.io/tokyo-data-globe/" rel="noopener" target="_blank">Open the live demo ↗<span class="sr-only"> (opens in a new tab)</span></a></figcaption>
     </figure>
     </div>
 
-    <!-- the contents: one row that stays under the header while the page is read (the script at the foot lights the
-         section being read; without scripting it is a plain row of links) -->
     <nav class="packet-contents" aria-label="Sections of this page">
       <ol>
         <li><a href="#why-a-separate-test-bench">Why</a></li>
@@ -131,15 +129,10 @@
         <li><a href="#motion-that-costs-nothing-per-frame">Motion</a></li>
         <li><a href="#when-the-browser-stops-cooperating">When things fail</a></li>
       </ol>
+      <i class="scale" aria-hidden="true"><i class="scale-needle"></i></i>
     </nav>
 
     <div class="packet-col">
-    <dl class="packet-meta">
-      <div><dt>Period</dt><dd>2026</dd></div>
-      <div><dt>Role</dt><dd>Design and orchestration.</dd></div>
-      <div><dt>Stack</dt><dd>JavaScript · three.js · GLSL · Natural Earth data</dd></div>
-    </dl>
-
     <p class="packet-links">
           <a class="packet-link" href="https://github.com/Ishinuki-Moncion/tokyo-data-globe" rel="noopener" target="_blank">Repository ↗</a>
           <a class="packet-link" href="https://ishinuki-moncion.github.io/tokyo-data-globe/" rel="noopener" target="_blank">Live demo ↗</a>
@@ -147,32 +140,31 @@
 
 
       <section class="packet-section" id="why-a-separate-test-bench">
-        <h2>Why a separate test bench</h2>
+        <h2><span class="ch-no" aria-hidden="true">1</span><span class="ch-name" style="--air: 0.035">Why a separate test bench</span></h2>
         <p>The globe is the centrepiece of the portfolio, which makes it the worst place to experiment. This repository lets me change the scene on its own, with no page animation, scroll effects or startup sequence in the way.</p>
         <p>It runs from any static web server with no build step, so the scene is the only thing that changes.</p>
       </section>
 
       <section class="packet-section" id="an-earth-made-only-of-land">
-        <h2>An Earth made only of land</h2>
+        <h2><span class="ch-no" aria-hidden="true">2</span><span class="ch-name" style="--air: 0.03">An Earth made only of land</span></h2>
         <p>The globe is a cloud of points. A land map built from Natural Earth's 1:110m land outlines decides which points to keep.</p>
         <p>The map is a 384×192 grid of land and sea, stored in the source code and decoded once at startup.</p>
         <p>So the coastlines are easy to recognise, and the oceans stay truly empty. The shape reads as coastline.</p>
       </section>
 
       <section class="packet-section" id="motion-that-costs-nothing-per-frame">
-        <h2>Motion that costs nothing per frame</h2>
+        <h2><span class="ch-no" aria-hidden="true">3</span><span class="ch-name" style="--air: 0.091">Motion that costs nothing per frame</span></h2>
         <p>The GPU computes the points' gentle pulse from a single time value. Nothing is uploaded each frame, there is no per-point work on the CPU, and the cost does not grow with the number of points.</p>
         <p>The Dallas-to-Tokyo arc is a curve along the globe's surface between the two cities. It appears by drawing a little more of the same shape each frame, and the shape is never rebuilt.</p>
         <p>Its speed follows real time, so it moves the same at any frame rate.</p>
       </section>
 
       <section class="packet-section" id="when-the-browser-stops-cooperating">
-        <h2>When the browser stops cooperating</h2>
+        <h2><span class="ch-no" aria-hidden="true">4</span><span class="ch-name" style="--air: 0.035">When the browser stops cooperating</span></h2>
         <p>The animation pauses when the tab is hidden and resumes without starting twice. If the browser loses the 3D context, the page handles it and does not freeze.</p>
         <p>With reduced motion on, the globe shows one still frame that tells the same story: Tokyo turned toward the viewer, and the arc fully drawn.</p>
       </section>
 
-    <!-- what is and is not claimed: part of every study. It stood before the first section, in amber, until 2026-12-23. -->
     <aside class="packet-evidence">
       <h2>What this page shows, and what it leaves out</h2>
       <p>Public repository with a live demo. The scene is one readable file on purpose, and the README points each setting to the line that controls it.</p>
@@ -180,15 +172,14 @@
     </div>
   </article>
 
+  <section class="end-credits" aria-label="Credits"><dl class="ec"><div><dt>Design and orchestration</dt><dd>Ishinuki Daikie</dd></div><div><dt>Land outlines</dt><dd>Natural Earth</dd></div><div><dt>3D</dt><dd>three.js</dd></div><div><dt>Period</dt><dd>2026</dd></div><div><dt>Stack</dt><dd>JavaScript, three.js, GLSL, Natural Earth data</dd></div></dl></section>
+
   <nav class="packet-pager" aria-label="More case studies">
-    <a class="pager-link pager-prev" href="../daikie-work/" rel="prev">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/daikie-work-thumb.avif" /><img src="../../images/case/daikie-work-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 05</span><span class="pager-title">Daikie.Work</span></span>
+    <a class="pager-link pager-next tc-drawn tc-chapters" href="../tokyo-apartment-hunt/" rel="next">
+      <span class="tc-pic" aria-hidden="true"><span class="tc-chapters"><span><i>1</i>The problem is repetition</span><span><i>2</i>A local tool, on purpose</span><span><i>3</i>Two languages, each rendered whole</span><span><i>4</i>Comparing, and watching change</span></span></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 07</span><span class="pager-title" style="--air: 0.022">Tokyo Apartment Hunt</span></span>
     </a>
-    <a class="pager-link pager-next" href="../tokyo-apartment-hunt/" rel="next">
-      <span class="pager-shot pager-shot--none" aria-hidden="true"></span>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 07</span><span class="pager-title">Tokyo Apartment Hunt</span></span>
-    </a>
+    <a class="pager-link pager-prev" href="../daikie-work/" rel="prev"><span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 05</span><span class="pager-title" style="--air: 0.091">Daikie.Work</span></span></a>
   </nav>
 
   <p class="packet-foot">
@@ -201,19 +192,15 @@
   <div class="footer">
     <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
     <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
-    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
-         the sources' own and the licence text is a legal string. -->
     <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
   </div>
 </footer>
 <script>
-/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
 if (document.documentElement.getAttribute('data-from') === 'ja') {
   [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
 }
 </script>
 <script>
-/* The contents row lights the section being read and, on a phone, brings its name into view. */
 (function () {
   var row = document.querySelector('.packet-contents ol'), links = [].slice.call(row.querySelectorAll('a')), at = -1, queued = false;
   var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
@@ -232,5 +219,6 @@ if (document.documentElement.getAttribute('data-from') === 'ja') {
   mark();
 })();
 </script>
+<script type="module" src="../../js/case.mjs?v=1"></script>
 </body>
 </html>

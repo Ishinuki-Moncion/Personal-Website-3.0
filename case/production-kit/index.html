@@ -6,8 +6,6 @@
 <title>Production Kit — House Rules for an AI — Ishinuki Daikie</title>
 <meta name="description" content="How a team's production rules became a kit that an AI can follow and code can check. One test decided how much of it the AI needs to read." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/production-kit/" />
-<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
-     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Daikie.Work" />
@@ -24,11 +22,9 @@
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<link rel="stylesheet" href="../../css/site.css?v=3.60" />
-<link rel="stylesheet" href="../../css/case.css?v=11" />
-<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
-     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
-     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<link rel="stylesheet" href="../../css/site.css?v=3.61" />
+<link rel="stylesheet" href="../../css/case.css?v=12" />
+<noscript><style>.tc :is(h1, .packet-kicker, .packet-summary), .tc-credits { animation: none; }</style></noscript>
 <script id="case-lang">
 (function () {
   var ja = false;
@@ -36,11 +32,12 @@
     var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
     var r = document.referrer ? new URL(document.referrer) : null;
     if (r && r.origin === location.origin) {
+      document.documentElement.classList.add('within');
       if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
       else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
     } else if (r) sessionStorage.removeItem('case.lang');
     ja = sessionStorage.getItem('case.lang') === 'ja';
-  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  } catch (e) {  }
   if (ja) document.documentElement.setAttribute('data-from', 'ja');
 })();
 </script>
@@ -100,15 +97,19 @@
 
 <main class="packet" id="packet-main">
   <article>
-    <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 03</span><span class="packet-kicker-text">Practice case study — SeenThis Japan, Tokyo</span></p>
-      <h1>Production Kit — House Rules for an AI</h1>
-      <p class="packet-summary">The team's production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it.</p>
+    <header class="packet-intro tc tc-drawn tc-ad" style="--light: url('data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAABQAgCdASoQAAoAAkA4JbACdAEUr+VeSr+UwgAA/voHDt7zZEdYWJmyUUoTOTmkxtoVBVoP/nQ2WINw0V6try9MQ28Ci/nhSc/tmy5f+fQ2aV2SmDUAAA==')">
+      <div class="tc-pic" aria-hidden="true"><span class="tc-ad"><img src="../../images/case/cards/own-ad-300x250.jpg" width="300" height="250" alt="" decoding="async" /><i class="tc-ad-w">300</i><i class="tc-ad-h">250</i></span></div>
+      <div class="tc-words">
+        <p class="packet-kicker"><span class="packet-idx" translate="no">Case 03</span><span class="f-state" data-lit="1"><i class="f-lamp" aria-hidden="true"></i>Maintained</span><span class="f-date">2026</span></p>
+        <h1 style="--air: 0.091">Production Kit&nbsp;— House Rules for an AI</h1>
+        <p class="packet-summary">The team's production rules, rewritten so an AI can follow them and code can check them. Night-Shift Studio runs on it.</p>
+      </div>
+      <dl class="tc-credits"><div><dt>Role</dt><dd>Maintainer</dd></div><div><dt>Stack</dt><dd>Agent Skills&nbsp;· <span class="nb">Claude Code</span>&nbsp;· Python&nbsp;· Markdown</dd></div></dl>
     </header>
     <div class="packet-top">
     <section class="packet-brief" aria-labelledby="brief-title">
       <h2 id="brief-title">In thirty seconds</h2>
-      <dl class="brief-lines"><div><dt>My part</dt><dd>I maintain the kit. I designed and specified the changes described here, and built them with Claude Code.</dd></div><div><dt>What it holds</dt><dd>The hard rules, a page for each ad format with starter code, the design values, a quality checklist and the delivery rules.</dd></div><div><dt>The gate</dt><dd>An automatic check reads a finished build and passes or blocks it.</dd></div><div><dt>Tested first</dt><dd>Fresh AI sessions built the same orders with more or less of the kit. One page of rules fixed most of the faults, so I shipped that page.</dd></div></dl>
+      <dl class="brief-lines"><div><dt>My part</dt><dd>I maintain the kit. I designed and specified the changes described here.</dd></div><div><dt>What it holds</dt><dd>The hard rules, a page for each ad format with starter code, the design values, a quality checklist and the delivery rules.</dd></div><div><dt>The gate</dt><dd>An automatic check reads a finished build and passes or blocks it.</dd></div><div><dt>Tested first</dt><dd>Fresh AI sessions built the same orders with more or less of the kit. One page of rules fixed most of the faults, so I shipped that page.</dd></div></dl>
     </section>
     <figure class="packet-media packet-diagram">
       <div class="packet-diagram-art">
@@ -148,8 +149,6 @@
     </figure>
     </div>
 
-    <!-- the contents: one row that stays under the header while the page is read (the script at the foot lights the
-         section being read; without scripting it is a plain row of links) -->
     <nav class="packet-contents" aria-label="Sections of this page">
       <ol>
         <li><a href="#why-an-ai-needs-the-rules-written-down">Why write rules down</a></li>
@@ -159,40 +158,35 @@
         <li><a href="#keeping-up-with-a-fast-changing-tool">Keeping up</a></li>
         <li><a href="#how-it-fits-with-night-shift-studio">With Night-Shift</a></li>
       </ol>
+      <i class="scale" aria-hidden="true"><i class="scale-needle"></i></i>
     </nav>
 
     <div class="packet-col">
-    <dl class="packet-meta">
-      <div><dt>Period</dt><dd>2026</dd></div>
-      <div><dt>Role</dt><dd>I maintain the kit (2026). I designed and specified the changes described here, and built them with Claude Code.</dd></div>
-      <div><dt>Stack</dt><dd>Agent Skills · Claude Code · Python · Markdown</dd></div>
-    </dl>
-
     <p class="packet-links">
           <a class="packet-link" href="../night-shift-studio/">Related: Night-Shift Studio, the pipeline that runs on it →</a>
         </p>
 
 
       <section class="packet-section" id="why-an-ai-needs-the-rules-written-down">
-        <h2>Why an AI needs the rules written down</h2>
+        <h2><span class="ch-no" aria-hidden="true">1</span><span class="ch-name" style="--air: 0.035">Why an AI needs the rules written down</span></h2>
         <p>Every production team has rules that live in people's heads. What the ad platform rejects. How a click must be wired. What a format needs before it can ship. A new colleague learns them over months.</p>
         <p>An AI starts from nothing every time you open a new conversation with it. So the rules have to be written down, for a reader that follows them literally and cannot ask what you meant.</p>
       </section>
 
       <section class="packet-section" id="what-the-kit-holds">
-        <h2>What the kit holds</h2>
+        <h2><span class="ch-no" aria-hidden="true">2</span><span class="ch-name" style="--air: 0.035">What the kit holds</span></h2>
         <p>The kit is a set of documents that an AI agent loads when a task needs them. An agent is an AI that uses tools to carry out a task step by step. It holds the hard rules, one page per ad format with starter code, the design values, a quality checklist and the delivery rules.</p>
         <p>Every rule has a stable ID. Other tools cite the ID instead of copying the words, and a test fails when a cited rule no longer exists. A rule copied into three places becomes three rules that drift apart.</p>
       </section>
 
       <section class="packet-section" id="code-checks-what-code-can-check">
-        <h2>Code checks what code can check</h2>
+        <h2><span class="ch-no" aria-hidden="true">3</span><span class="ch-name" style="--air: 0.062">Code checks what code can check</span></h2>
         <p>Some rules can be checked by code, so they are. A gate, which is an automatic check, reads a finished build and passes or blocks it. The other rules stay as written guidance.</p>
         <p>Keeping the two apart keeps the gate honest, because it only claims what it actually tests. It also keeps the written rules short enough to read.</p>
       </section>
 
       <section class="packet-section" id="a-test-before-building-on-something-new">
-        <h2>A test before building on something new</h2>
+        <h2><span class="ch-no" aria-hidden="true">4</span><span class="ch-name" style="--air: 0.03">A test before building on something new</span></h2>
         <p>The company's ad editor gained an AI connector: a way for an AI to build ads directly inside the editor. The obvious move was to load the whole kit into every session that used it. I tested that idea first.</p>
         <p>Fresh AI sessions built the same orders. They differed in one thing only: what they had beside the connector. That was nothing, one page of rules, a trimmed kit, or the full kit. I timed and scored every run.</p>
         <p>The result changed the plan. With the connector alone, the AI repeated the same faults every time. One page of rules fixed most of them at almost no extra cost. The full kit did not make a better first draft. It added proof: a checked build and a record.</p>
@@ -200,18 +194,17 @@
       </section>
 
       <section class="packet-section" id="keeping-up-with-a-fast-changing-tool">
-        <h2>Keeping up with a fast-changing tool</h2>
+        <h2><span class="ch-no" aria-hidden="true">5</span><span class="ch-name" style="--air: 0.091">Keeping up with a fast-changing tool</span></h2>
         <p>The connector changed its document format several times in one week. A written description of it would have gone stale before anyone noticed.</p>
         <p>So the kit keeps a dated record of how the connector works. Before it builds, an AI session compares that record with the live connector. If they disagree, the session says so instead of building on old information.</p>
       </section>
 
       <section class="packet-section" id="how-it-fits-with-night-shift-studio">
-        <h2>How it fits with Night-Shift Studio</h2>
+        <h2><span class="ch-no" aria-hidden="true">6</span><span class="ch-name" style="--air: 0.091">How it fits with Night-Shift Studio</span></h2>
         <p>The kit is one half of a system. It holds the rules. Night-Shift Studio is the overnight pipeline that follows them, and the team's daytime tools read the same kit.</p>
         <p>Each Night-Shift release is paired with a kit release. A rule changes in one place, and every tool picks up the change in a planned release.</p>
       </section>
 
-    <!-- what is and is not claimed: part of every study. It stood before the first section, in amber, until 2026-12-23. -->
     <aside class="packet-evidence">
       <h2>What this page shows, and what it leaves out</h2>
       <p>The kit belongs to SeenThis AB and its source is private. So this page describes how the kit works. It quotes no rules, names no client, brand, campaign or colleague, and claims no figures.</p>
@@ -219,15 +212,14 @@
     </div>
   </article>
 
+  <section class="end-credits" aria-label="Credits"><dl class="ec"><div><dt>Maintained by</dt><dd>Ishinuki Daikie</dd></div><div><dt>Changes designed and specified by</dt><dd>Ishinuki Daikie</dd></div><div><dt>The kit belongs to</dt><dd>SeenThis AB</dd></div><div><dt>Period</dt><dd>2026</dd></div><div><dt>Stack</dt><dd>Agent Skills, <span class="nb">Claude Code</span>, Python, Markdown</dd></div></dl></section>
+
   <nav class="packet-pager" aria-label="More case studies">
-    <a class="pager-link pager-prev" href="../night-shift-studio/" rel="prev">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/night-shift-studio-thumb.avif" /><img src="../../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 02</span><span class="pager-title">Night-Shift Studio</span></span>
+    <a class="pager-link pager-next" href="../open-web-production/" rel="next" data-head="case/heads/open-web-production.avif" data-crop="46% 50%">
+      <span class="tc-pic" style="--light: url('data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAQAgCdASoQAAoAAkA4JYwC7AERHxnmUR0AAP7+JQ+rAwiqGPFxVLCqzwWtLWX/Il50AA=='); --crop: 46% 50%" aria-hidden="true"><picture><source type="image/avif" srcset="../../images/case/heads/open-web-production.avif" /><img src="../../images/gallery-02.jpg" width="1920" height="1080" alt="" loading="lazy" decoding="async" /></picture></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 04</span><span class="pager-title" style="--air: 0.062">Open-Web Campaign Production</span></span>
     </a>
-    <a class="pager-link pager-next" href="../open-web-production/" rel="next">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/open-web-production-thumb.avif" /><img src="../../images/case/open-web-production-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 04</span><span class="pager-title">Open-Web Campaign Production</span></span>
-    </a>
+    <a class="pager-link pager-prev" href="../night-shift-studio/" rel="prev"><span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 02</span><span class="pager-title" style="--air: 0.091">Night-Shift Studio</span></span></a>
   </nav>
 
   <p class="packet-foot">
@@ -240,19 +232,15 @@
   <div class="footer">
     <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
     <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
-    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
-         the sources' own and the licence text is a legal string. -->
     <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
   </div>
 </footer>
 <script>
-/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
 if (document.documentElement.getAttribute('data-from') === 'ja') {
   [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
 }
 </script>
 <script>
-/* The contents row lights the section being read and, on a phone, brings its name into view. */
 (function () {
   var row = document.querySelector('.packet-contents ol'), links = [].slice.call(row.querySelectorAll('a')), at = -1, queued = false;
   var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
@@ -271,5 +259,6 @@ if (document.documentElement.getAttribute('data-from') === 'ja') {
   mark();
 })();
 </script>
+<script type="module" src="../../js/case.mjs?v=1"></script>
 </body>
 </html>

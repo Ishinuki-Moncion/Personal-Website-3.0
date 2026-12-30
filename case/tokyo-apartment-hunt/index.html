@@ -6,8 +6,6 @@
 <title>Tokyo Apartment Hunt — Ishinuki Daikie</title>
 <meta name="description" content="A personal search tool that runs on a schedule, with a Japanese and English interface. It runs only on my own computer, with no hosting and no account." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/tokyo-apartment-hunt/" />
-<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
-     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Daikie.Work" />
@@ -24,11 +22,9 @@
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<link rel="stylesheet" href="../../css/site.css?v=3.60" />
-<link rel="stylesheet" href="../../css/case.css?v=11" />
-<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
-     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
-     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<link rel="stylesheet" href="../../css/site.css?v=3.61" />
+<link rel="stylesheet" href="../../css/case.css?v=12" />
+<noscript><style>.tc :is(h1, .packet-kicker, .packet-summary), .tc-credits { animation: none; }</style></noscript>
 <script id="case-lang">
 (function () {
   var ja = false;
@@ -36,11 +32,12 @@
     var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
     var r = document.referrer ? new URL(document.referrer) : null;
     if (r && r.origin === location.origin) {
+      document.documentElement.classList.add('within');
       if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
       else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
     } else if (r) sessionStorage.removeItem('case.lang');
     ja = sessionStorage.getItem('case.lang') === 'ja';
-  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  } catch (e) {  }
   if (ja) document.documentElement.setAttribute('data-from', 'ja');
 })();
 </script>
@@ -100,10 +97,14 @@
 
 <main class="packet" id="packet-main">
   <article>
-    <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 07</span><span class="packet-kicker-text">Engineering case study — personal tool</span></p>
-      <h1>Tokyo Apartment Hunt</h1>
-      <p class="packet-summary">An apartment search that runs itself on a schedule. My only jobs are to adjust the criteria and read the results.</p>
+    <header class="packet-intro tc tc-drawn tc-chapters">
+      <div class="tc-pic" aria-hidden="true"><span class="tc-chapters"><span><i>1</i>The problem is repetition</span><span><i>2</i>A local tool, on purpose</span><span><i>3</i>Two languages, each rendered whole</span><span><i>4</i>Comparing, and watching change</span></span></div>
+      <div class="tc-words">
+        <p class="packet-kicker"><span class="packet-idx" translate="no">Case 07</span><span class="f-state" data-lit="0"><i class="f-lamp" aria-hidden="true"></i>Private</span><span class="f-date">2026</span></p>
+        <h1 style="--air: 0.022">Tokyo Apartment Hunt</h1>
+        <p class="packet-summary">An apartment search that runs itself on a schedule. My only jobs are to adjust the criteria and read the results.</p>
+      </div>
+      <dl class="tc-credits"><div><dt>Role</dt><dd>Designed, specified</dd></div><div><dt>Stack</dt><dd>Python&nbsp;· Server-rendered HTML&nbsp;· Scheduled</dd></div></dl>
     </header>
     <div class="packet-top">
     <section class="packet-brief" aria-labelledby="brief-title">
@@ -113,8 +114,6 @@
 
     </div>
 
-    <!-- the contents: one row that stays under the header while the page is read (the script at the foot lights the
-         section being read; without scripting it is a plain row of links) -->
     <nav class="packet-contents" aria-label="Sections of this page">
       <ol>
         <li><a href="#the-problem-is-repetition">The problem</a></li>
@@ -122,46 +121,40 @@
         <li><a href="#two-languages-each-rendered-whole">Two languages</a></li>
         <li><a href="#comparing-and-watching-change">Watching change</a></li>
       </ol>
+      <i class="scale" aria-hidden="true"><i class="scale-needle"></i></i>
     </nav>
 
     <div class="packet-col">
-    <dl class="packet-meta">
-      <div><dt>Period</dt><dd>2026</dd></div>
-      <div><dt>Role</dt><dd>I designed and specified it, and built it with Claude Code.</dd></div>
-      <div><dt>Stack</dt><dd>Python · Server-rendered HTML · Scheduled automation</dd></div>
-    </dl>
-
 
 
 
       <section class="packet-section" id="the-problem-is-repetition">
-        <h2>The problem is repetition</h2>
+        <h2><span class="ch-no" aria-hidden="true">1</span><span class="ch-name" style="--air: 0.022">The problem is repetition</span></h2>
         <p>Finding an apartment in Tokyo on a fixed budget, in certain wards, near certain stations, is not a hard search. It is the same search, every day, for weeks.</p>
         <p>The cost is remembering to run it, and noticing what changed since yesterday.</p>
         <p>So the goal was to take me out of the repetition but keep me in the decision. A scheduled run does the whole search and produces a summary. Adjusting the criteria and reading the results is all that is left for me.</p>
       </section>
 
       <section class="packet-section" id="a-local-tool-on-purpose">
-        <h2>A local tool, on purpose</h2>
+        <h2><span class="ch-no" aria-hidden="true">2</span><span class="ch-name" style="--air: 0.03">A local tool, on purpose</span></h2>
         <p>It runs on one computer for one person. There is no hosting, no account, and no data leaves the laptop. For a search about where someone will live, that is the right default.</p>
         <p>You start it by double-clicking a launcher that opens a browser page. If the usual port is taken, the local server picks a free one.</p>
         <p>It shuts itself down a few minutes after the last tab closes, but never during a run. Software on your own computer should not need remembering or a manual shutdown.</p>
       </section>
 
       <section class="packet-section" id="two-languages-each-rendered-whole">
-        <h2>Two languages, each rendered whole</h2>
+        <h2><span class="ch-no" aria-hidden="true">3</span><span class="ch-name" style="--air: 0.022">Two languages, each rendered whole</span></h2>
         <p>The interface is in Japanese and English, and it remembers your choice. The server renders each page in the chosen language. It does not ship both and switch in the browser, and it does not use machine translation.</p>
         <p>That matters for housing. Japanese listing terms are precise: deposit and key money, the guarantor arrangement, the stove type, the move-in window. Where a term is a term, it stays in Japanese in both versions.</p>
       </section>
 
       <section class="packet-section" id="comparing-and-watching-change">
-        <h2>Comparing, and watching change</h2>
+        <h2><span class="ch-no" aria-hidden="true">4</span><span class="ch-name" style="--air: 0.062">Comparing, and watching change</span></h2>
         <p>Results appear in a filterable table that remembers what you have seen, so a dismissed listing stays dismissed.</p>
         <p>Favourites open side by side, grouped by what decides these choices: cost, commute and location, and the property itself. That includes details that are easy to miss until move-in.</p>
         <p>Every run is kept, so the tool also shows how prices and availability move over time. One run shows what is on the market. The history shows whether waiting is working.</p>
       </section>
 
-    <!-- what is and is not claimed: part of every study. It stood before the first section, in amber, until 2026-12-23. -->
     <aside class="packet-evidence">
       <h2>What this page shows, and what it leaves out</h2>
       <p>Built for my own apartment search in Tokyo. The repository is private. This page describes no listing, price, address or source website. The design is the part worth writing down.</p>
@@ -169,15 +162,14 @@
     </div>
   </article>
 
+  <section class="end-credits" aria-label="Credits"><dl class="ec"><div><dt>Designed and specified by</dt><dd>Ishinuki Daikie</dd></div><div><dt>Period</dt><dd>2026</dd></div><div><dt>Stack</dt><dd>Python, Server-rendered HTML, Scheduled automation</dd></div></dl></section>
+
   <nav class="packet-pager" aria-label="More case studies">
-    <a class="pager-link pager-prev" href="../tokyo-data-globe/" rel="prev">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/tokyo-data-globe-thumb.avif" /><img src="../../images/case/tokyo-data-globe-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 06</span><span class="pager-title">Tokyo Data Globe</span></span>
+    <a class="pager-link pager-next" href="../local-ai-studio/" rel="next" data-head="case/heads/local-ai-studio.avif" data-crop="62% 50%">
+      <span class="tc-pic" style="--light: url('data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAQAgCdASoQAAoAAkA4JQBOj+ADM5y4Pt8AAP7vo08IBCG5pPanBxbBLmHXC42S2TctXMTg+m0TzMPnG35w740MPbgAAA=='); --crop: 62% 50%" aria-hidden="true"><picture><source type="image/avif" srcset="../../images/case/heads/local-ai-studio.avif" /><img src="../../images/case/local-ai-studio/share.jpg" width="1200" height="630" alt="" loading="lazy" decoding="async" /></picture></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 01</span><span class="pager-title" style="--air: 0.091">Local AI Studio</span></span>
     </a>
-    <a class="pager-link pager-next" href="../local-ai-studio/" rel="next">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/local-ai-studio-thumb.avif" /><img src="../../images/case/local-ai-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 01</span><span class="pager-title">Local AI Studio</span></span>
-    </a>
+    <a class="pager-link pager-prev" href="../tokyo-data-globe/" rel="prev"><span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 06</span><span class="pager-title" style="--air: 0.022">Tokyo Data Globe</span></span></a>
   </nav>
 
   <p class="packet-foot">
@@ -190,19 +182,15 @@
   <div class="footer">
     <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
     <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
-    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
-         the sources' own and the licence text is a legal string. -->
     <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
   </div>
 </footer>
 <script>
-/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
 if (document.documentElement.getAttribute('data-from') === 'ja') {
   [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
 }
 </script>
 <script>
-/* The contents row lights the section being read and, on a phone, brings its name into view. */
 (function () {
   var row = document.querySelector('.packet-contents ol'), links = [].slice.call(row.querySelectorAll('a')), at = -1, queued = false;
   var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
@@ -221,5 +209,6 @@ if (document.documentElement.getAttribute('data-from') === 'ja') {
   mark();
 })();
 </script>
+<script type="module" src="../../js/case.mjs?v=1"></script>
 </body>
 </html>

@@ -1,38 +1,13 @@
-/* T7: the small time and weather control at the Tokyo level ("just a little interaction"). A real range over the 24
- * hours of Tokyo's day (5-minute steps) with five marks (dawn, day, dusk, evening, night: today's times for the Sun's
- * heights the level names, tokyo-light.mjs), three weather buttons and LIVE (Tokyo's real time again). It writes the
- * same state ?time= and ?weather= set (the address is replaced, not pushed; LIVE drops ?time=) and calls onChange at
- * once.
- *
- * PLAY THE DAY, the small button beside LIVE: one press runs Tokyo's 24 hours in DAY_S seconds and ends where it began
- * (LIVE, or the hour that was set); a second press, or any other choice of a time, stops it at the hour on show. The hours
- * round sunrise and sunset pass slowly, deep night fast (dayPace). It runs on the scene's own clock, so pausing the page's
- * motion holds it. Under reduced motion, or with the motion paused, nothing runs: each press goes on to the next of the
- * five marks.
- *
- * Placement: under the level buttons' instrument on the right; where that column is not there (a narrow or portrait
- * window that is not a phone), centred under the ring. On a phone, and in a window too low for the panel (until December
- * 2026 the weather buttons lay below its edge there), it is one button (TIME) under the level buttons that opens a solid
- * panel; Escape in the panel closes it and gives the focus back to the button. Hidden (so out of the Tab
- * order) whenever the level is not shown, and with the scene's context lost. A press on it never reaches the globe's
- * own drag (the controls listen on the window: the press stops here). The site's HUD language: thin cyan lines, mono
- * caps, the site's tokens and its one focus ring; the styles are injected here (one <style>), so css/site.css is
- * untouched.
- *
- * Words: English, or Japanese on the Japanese page (document.documentElement.lang 'ja'). The Japanese labels are not
- * in the page's subset font (its guard reads index.html and ja/index.html only), so on that page the control's words
- * are drawn in the system's Japanese face (JA_FONT); its clock keeps the mono face. */
-import { phaseOf, sunElevationJST } from './tokyo-light.mjs?v=4';
+import { phaseOf, sunElevationJST } from './tokyo-light.mjs?v=5';
 
-/** Every visible or spoken string, by the page's language (the Japanese: short labels, for a native read). */
 export const WORDS = {
   en: {
-    dawn: 'Dawn', day: 'Day', dusk: 'Dusk', evening: 'Evening', night: 'Night', clear: 'Clear', cloud: 'Cloud', rain: 'Rain',
+    dawn: 'Dawn', day: 'Day', dusk: 'Dusk', evening: 'Evening', night: 'Night', clear: 'Clear', cloud: 'Cloud', rain: 'Rain', snow: 'Snow',
     group: 'Time and weather in Tokyo', toggle: 'Time', toggleOpen: 'Close', range: 'Time of day in Tokyo', marks: 'Times of day',
     weather: 'Weather', live: 'Live', liveLong: 'Live: Tokyo now', liveSpoken: 'live', play: 'Play the day', stop: 'Stop the day', next: 'Next time of day', sep: ', ',
   },
   ja: {
-    dawn: '夜明け', day: '昼', dusk: '夕方', evening: '宵', night: '夜', clear: '晴れ', cloud: '曇り', rain: '雨',
+    dawn: '夜明け', day: '昼', dusk: '夕方', evening: '宵', night: '夜', clear: '晴れ', cloud: '曇り', rain: '雨', snow: '雪',
     group: '東京の時刻と天気', toggle: '時刻', toggleOpen: '閉じる', range: '東京の時刻', marks: '時間帯',
     weather: '天気', live: 'ライブ', liveLong: 'ライブ：いまの東京', liveSpoken: 'ライブ', play: '一日を再生', stop: '停止', next: '次の時間帯', sep: '、',
   },
@@ -40,21 +15,16 @@ export const WORDS = {
 export const langOf = (l = document.documentElement.lang) => (/^ja\b/i.test(l || '') ? 'ja' : 'en');
 export const MARKS = ['dawn', 'day', 'dusk', 'evening', 'night'];
 export const WEATHER_UI = ['clear', 'cloud', 'rain'];
-/** The Japanese page's face for the control's words (the system's; no glyphs added to the site's subset). */
 export const JA_FONT = 'system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif';
 const pad2 = n => String(n).padStart(2, '0');
 export const clock = h => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440; return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`; };
 export { phaseOf };
-/** Today's hours for the marks: dawn and dusk at 3 degrees up, evening at 6 under, day 12:00, night 21:00. */
 export function markHours(date = new Date()) {
   const at = (el, am) => { let best = null, bd = Infinity; for (let i = 0; i <= 1440; i += 5) { const h = i / 60; if (am ? h > 12 : h < 12) continue; const d = Math.abs(sunElevationJST(h, date) - el); if (d < bd) { bd = d; best = h; } } return best; };
   return { dawn: at(3, true), day: 12, dusk: at(3, false), evening: at(-6, false), night: 21 };
 }
 
-/** How long the day plays (seconds). */
 export const DAY_S = 20;
-/** The day's pace from the hour h0: u (0..1 of the play) to the hours gone by (0..24). The hour round sunrise and sunset passes
-    about eight times slower than deep night: in December two thirds of a day are dark, and at an even pace it stood still. */
 export function dayPace(h0, date = new Date()) {
   const N = 288, c = [0];
   for (let i = 0; i < N; i++) { const el = sunElevationJST((h0 + (i + 0.5) / 12) % 24, date); c.push(c[i] + 0.30 + 2.3 * Math.exp(-(((el + 1) / 8) ** 2)) + (el > 0 ? 0.45 : 0)); }
@@ -112,9 +82,7 @@ const CSS = `
 }
 `;
 
-/** onPick(): the visitor has picked another hour or weather (a mark, the weather, LIVE, the slider let go): once, and never for a picking that
-    changes nothing, for the slider on its way, or for the playing day. */
-export function createTimeUI({ look, phone = false, lang = langOf(), onChange = () => {}, onPick = () => {}, still = () => false }) {
+export function createTimeUI({ look, weathers = WEATHER_UI, phone = false, lang = langOf(), onChange = () => {}, onPick = () => {}, still = () => false }) {
   if (!document.getElementById('t7-time-style')) {
     const st = document.createElement('style'); st.id = 't7-time-style'; st.textContent = CSS; document.head.appendChild(st);
   }
@@ -129,7 +97,7 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
   root.hidden = true;
   const el = (tag, props = {}, kids = []) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'text') e.textContent = v; else if (k.startsWith('aria') || k === 'role' || k === 'for' || k === 'title') e.setAttribute(k.replace(/^aria([A-Z])/, (_, c) => `aria-${c.toLowerCase()}`), v); else e[k] = v; } kids.forEach(c => e.appendChild(c)); return e; };
   const panel = el('div', { className: 't7-time-panel', id: 't7-time-panel' });
-  let low = false, tall = 0;   // low: the panel is folded into its button for want of room; tall: its height, measured once
+  let low = false, tall = 0;
   const toggle = el('button', { type: 'button', className: 't7-toggle', text: T.toggle, ariaExpanded: 'false', ariaControls: panel.id });
   const setOpen = (open, focusBack = false) => {
     if (!(phone || low) || panel.hidden === !open) return;
@@ -138,36 +106,29 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
     place();
     if (focusBack) toggle.focus();
   };
-  // Escape closes the open panel and gives the focus back to its button; the level stays. Heard wherever the focus is: Safari gives a pressed button none
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false, true); } };
-  if (phone) root.appendChild(toggle);   // elsewhere it comes and goes with the room (place)
+  if (phone) root.appendChild(toggle);
   panel.hidden = phone;
   toggle.addEventListener('click', () => setOpen(panel.hidden));
-  // in a low window it lies over the level buttons: when the focus goes on to them, it closes, so that nothing with the focus is covered
   root.addEventListener('focusout', e => { if (low && e.relatedTarget && !root.contains(e.relatedTarget)) setOpen(false); });
-  /* T14 (inspection 2026-11-29): an <output> is a polite live region, and LIVE rewrites it on a 10 s tick: a screen
-     reader announced the time every minute. The slider's aria-valuetext already says it when asked. */
   const out = el('output', { htmlFor: 't7-time-range', ariaLive: 'off' });
   const phaseEl = el('span');
   const read = el('div', { className: 't7-read' }, [out, phaseEl]);
   const liveB = el('button', { type: 'button', text: T.live, ariaLabel: T.liveLong, ariaPressed: 'false' });
-  const playB = el('button', { type: 'button', className: 't7-play' });   // its name says what a press does now (play, stop, next): no pressed state beside it
+  const playB = el('button', { type: 'button', className: 't7-play' });
   { const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 9 10'); svg.setAttribute('aria-hidden', 'true'); svg.appendChild(document.createElementNS(NS, 'path')); playB.appendChild(svg); }
-  let playing = null;   // { h: the hour it began at, t: seconds played, back: the state's own time before it, at: its pace }
+  let playing = null;
   let face = '';
-  /** Asked every frame, written only when it changes. */
   const playFace = () => {
     const f = playing ? 'stop' : still() ? 'next' : 'play'; if (f === face) return; face = f;
     playB.querySelector('path').setAttribute('d', playing ? FACE.stop : FACE.play); playB.toggleAttribute('data-on', !!playing); playB.setAttribute('aria-label', T[f]);
   };
-  /** The day stops where it is (nothing is written to the address until the visitor chooses, or it has come round). */
   const stopDay = () => { if (!playing) return; playing = null; playFace(); };
   playB.addEventListener('click', () => {
     if (still()) { const h = state.time ?? hourNow(); setTime(MARKS.map(k => marks[k]).find(m => m > h + 0.05) ?? marks.dawn); playFace(); return; }
     if (playing) { stopDay(); writeURL(); return; }
     const h = state.time ?? hourNow(); playing = { h, t: 0, back: state.time, at: dayPace(h) }; playFace();
   });
-  /** One step of the playing day (the scene's own clock). */
   function playOn(dt) {
     if (!playing) return;
     if (still()) { stopDay(); return; }
@@ -182,11 +143,10 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
   const markG = el('div', { className: 't7-group', role: 'group', ariaLabel: T.marks });
   const markB = MARKS.map(k => { const b = el('button', { type: 'button', text: T[k], ariaPressed: 'false' }); b.dataset.mark = k; markG.appendChild(b); b.addEventListener('click', () => { stopDay(); setTime(marks[k]); picked(); }); return b; });
   const wxG = el('div', { className: 't7-group', role: 'group', ariaLabel: T.weather });
-  const wxB = WEATHER_UI.map(k => { const b = el('button', { type: 'button', text: T[k], ariaPressed: 'false' }); b.dataset.weather = k; wxG.appendChild(b); b.addEventListener('click', () => { state.weather = k; commit(); picked(); }); return b; });
+  const wxB = weathers.map(k => { const b = el('button', { type: 'button', text: T[k], ariaPressed: 'false' }); b.dataset.weather = k; wxG.appendChild(b); b.addEventListener('click', () => { state.weather = k; commit(); picked(); }); return b; });
   panel.append(el('div', { className: 't7-head' }, [read, el('div', { className: 't7-two' }, [playB, liveB])]), track, el('div', { className: 't7-row2' }, [markG, wxG]));
   root.appendChild(panel);
   document.body.appendChild(root);
-  // a press here is the control's: the globe's drag (window listeners) never sees it
   for (const ev of ['pointerdown', 'dblclick']) root.addEventListener(ev, e => e.stopPropagation());
 
   const hourNow = () => ((Date.now() / 3600000 + 9) % 24 + 24) % 24;
@@ -207,14 +167,8 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
       if (state.time == null) u.searchParams.delete('time'); else u.searchParams.set('time', (Math.round(state.time * 100) / 100).toString());
       u.searchParams.set('weather', state.weather);
       history.replaceState(history.state, '', u);
-    } catch { /* a sandboxed frame: the state still applies */ }
+    } catch {  }
   }
-  /* why.time: the visitor chose a time (a mark, the slider or LIVE), not only the weather (next.mjs lets an explicit
-     ?sun= go then) */
-  /* T11 (inspection 2026-11-29): a drag of the slider fires `input` at every five-minute step (up to 288 a drag), and
-     Safari refuses history.replaceState past 100 calls in 30 s (the catch hid it: a shared link could carry an earlier
-     time). The slider's steps write the address once it is let go (`change`), or a short while after the last step;
-     everything else writes it at once. */
   const URL_WAIT_MS = 400;
   let urlTimer = 0;
   const flushURL = () => { if (urlTimer) { clearTimeout(urlTimer); urlTimer = 0; writeURL(); } };
@@ -232,8 +186,6 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
   function picked() { const now = chosen(); if (now !== last) { last = now; onPick(); } }
   render(); playFace();
 
-  /* T1 (inspection 2026-11-29): the layout handed in each frame is the globe's own object, changed in place; keeping it
-     compared it with itself, so the control never followed the ring after a rotate or a resize. A copy is kept. */
   let lastLayout = null, shown = false, liveTick = 0;
   function place(L = lastLayout) {
     if (!L) return;
@@ -241,15 +193,15 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
     const { cx, cy, r } = L;
     if (phone) {
       const lv = document.querySelector('.scene-levels'), b = lv && lv.style.visibility !== 'hidden' ? lv.getBoundingClientRect() : null;
-      const x = b && b.width ? b.left : Math.min(innerWidth - 56, cx + r - 44), y = b && b.height ? b.bottom + 8 : cy + r + 10;
+      const side = !(b && b.width) && innerWidth - cx - r >= 72, x = b && b.width ? b.left : side ? innerWidth - 12 - (toggle.offsetWidth || 48) : Math.min(innerWidth - 56, cx + r - 44), y = b && b.height ? b.bottom + 8 : side ? cy - 22 : cy + r + 10;
       root.style.left = `${Math.round(x)}px`; root.style.top = `${Math.round(y)}px`;
-      panel.style.top = `${Math.round(Math.min(innerHeight - 300, y + 52))}px`;
+      panel.style.top = `${Math.round(Math.min(innerHeight - 300, side ? cy + r + 10 : y + 52))}px`;
       return;
     }
     if (matchMedia('(min-width: 700px) and (min-aspect-ratio: 1/1)').matches) {
       const under = gap => { root.style.top = `calc(var(--inst-top) + var(--inst-h) + ${gap}px)`; };
       root.style.left = 'auto'; root.style.right = 'var(--inst-right)'; under(12);
-      if (!root.hidden) {   // 12 px under the level buttons, or as little as 2 where that lets the whole panel stand; where it cannot, it folds
+      if (!root.hidden) {
         if (!tall) { const was = panel.hidden; panel.hidden = false; tall = panel.offsetHeight; panel.hidden = was; }
         const room = innerHeight - (root.getBoundingClientRect().top - 12) - tall, fold = room < 2;
         if (!fold && room < 16) under(Math.max(2, room - 4));
@@ -264,10 +216,7 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
   }
   return {
     root, state, marks, lang,
-    /** Every frame: shown at the Tokyo level only (k: the level's strength there; landed: 0 to 1, how far the visitor has landed there), placed by the ring. Hidden, the
-        phone's panel closes (the focus, if it was inside, goes back to the page). */
     update(on, k, landed, layout, dt = 0) {
-      /* the level is left: its hour as it was, once the city is out of sight (put back at the press, the light jumped from dawn to night in one picture, the city in full view) */
       if (playing && !on && k < 0.004) { state.time = playing.back; stopDay(); render(); onChange({ ...state }, { time: true }); }
       const vis = on && k > 0.5 && landed > 0.01;
       if (vis !== shown) { shown = vis; if (!vis) setOpen(false); root.hidden = !vis; if (vis) place(layout); }
@@ -280,7 +229,6 @@ export function createTimeUI({ look, phone = false, lang = langOf(), onChange = 
       }
     },
     set(look2) { state.time = look2.time ?? null; state.weather = look2.weather || state.weather; render(); },
-    /** For the read-out (__sceneDebug().city.control). */
     debug: () => ({ playing: playing ? +(playing.t / DAY_S).toFixed(3) : null, shown, open: shown && !panel.hidden, phone, low, lang, live: state.time == null, time: state.time, weather: state.weather, label: out.textContent, phase: phaseEl.textContent }),
   };
 }

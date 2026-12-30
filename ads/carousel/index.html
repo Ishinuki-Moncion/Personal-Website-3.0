@@ -5,18 +5,12 @@
 <meta name="viewport" content="width=970, height=250" />
 <meta name="robots" content="noindex" />
 <title>Ishinuki Daikie: 970×250 carousel</title>
-<!-- A 970 x 250 carousel ad: a film window (three of the owner's photographs, cross-fading with a slow push-in)
-     and three cards that advance by themselves and by the arrows and dots. Shown on the home page in a frame.
-     The resting state is the finished still: everything below works with scripting off. Motion is CSS
-     (transform and opacity); the script holds state only. The page that holds the ad says when it may run
-     (postMessage); opened on its own, it runs at once. -->
 <style>
 @font-face { font-family: 'Hanken Grotesk'; font-style: normal; font-weight: 100 900; font-display: swap;
   src: url('../../fonts/hanken-grotesk-latin.woff2') format('woff2'); }
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 800; font-display: swap;
   src: url('../../fonts/jetbrains-mono-latin.woff2') format('woff2'); }
 :root {
-  /* the site's tokens (css/site.css :root), copied verbatim */
   --ink-1: #05060a; --ink-2: #0a0c12; --ink-3: #10131b; --ink-4: #181c26;
   --text-1: #eef2f5; --text-2: #aab5bf; --text-3: #7d8994;
   --line-1: rgb(57 240 255 / 0.10); --line-2: rgb(57 240 255 / 0.22); --line-3: rgb(57 240 255 / 0.46);
@@ -35,10 +29,9 @@
   --track-label: 0.14em;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
-  /* this ad */
   --film-w: 410px;
-  --dwell: 6.5s;          /* one card */
-  --fade: 1.4s;           /* the film's cross-fade */
+  --dwell: 6.5s;
+  --fade: 1.4s;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 970px; height: 250px; overflow: hidden; background: var(--ink-1); }
@@ -47,7 +40,6 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
-/* ---------- the film ---------- */
 .film { position: absolute; left: 0; top: 0; width: var(--film-w); height: 250px; overflow: hidden; background: var(--ink-2); }
 .shot { position: absolute; inset: 0; opacity: 0; transition: opacity var(--fade) var(--ease-io); }
 .shot.on { opacity: 1; }
@@ -56,14 +48,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .shot:nth-child(1) { --o: 38% 62%; }
 .shot:nth-child(2) { --o: 70% 60%; }
 .shot:nth-child(3) { --o: 56% 40%; }
-/* the grade: a stop of night over every photograph, and the film dissolving into the panel on its right */
 .film::after { content: ''; position: absolute; inset: 0; pointer-events: none;
   background:
     linear-gradient(90deg, transparent 52%, rgb(5 6 10 / 0.55) 80%, var(--ink-1) 100%),
     radial-gradient(115% 80% at 0% 100%, rgb(5 6 10 / 0.92) 0%, rgb(5 6 10 / 0.62) 42%, transparent 78%),
     linear-gradient(0deg, rgb(5 6 10 / 0.7) 0%, rgb(5 6 10 / 0.1) 50%, transparent 70%),
     radial-gradient(120% 90% at 30% 40%, transparent 50%, rgb(5 6 10 / 0.4) 100%); }
-/* the glass: one neutral streak, as on the site's scene glass */
 .glass { position: absolute; left: 0; top: 0; width: var(--film-w); height: 250px; overflow: hidden; pointer-events: none; z-index: 2; }
 .glass::before { content: ''; position: absolute; top: -40%; left: -30%; width: 22%; height: 180%;
   background: linear-gradient(90deg, transparent, var(--glass-sheen) 45%, rgb(233 241 244 / 0.11) 50%, var(--glass-sheen) 55%, transparent);
@@ -77,19 +67,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .rec { position: absolute; left: 24px; top: 20px; z-index: 3; display: flex; align-items: center; gap: 8px;
   font: 500 var(--step--1)/1 var(--font-mono); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--event-ink); }
 .rec::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--event); box-shadow: var(--glow-event); }
-/* the seam: a hairline of light between the film and the panel */
 .seam { position: absolute; left: calc(var(--film-w) - 1px); top: 0; width: 1px; height: 250px; z-index: 3;
   background: linear-gradient(180deg, transparent, var(--line-3) 30%, var(--signal-hot) 50%, var(--line-3) 70%, transparent);
   box-shadow: 0 0 12px rgb(57 240 255 / 0.35); }
 
-/* ---------- the panel ---------- */
 .panel { position: absolute; left: var(--film-w); top: 0; right: 0; height: 250px; overflow: hidden;
   background:
     radial-gradient(70% 120% at 0% 50%, rgb(57 240 255 / 0.07), transparent 70%),
     linear-gradient(var(--graticule) 1px, transparent 1px) 0 0 / 28px 28px,
     linear-gradient(90deg, var(--graticule) 1px, transparent 1px) 0 0 / 28px 28px,
     var(--ink-1); }
-/* the floor: the panel stands on a wet floor; the light of its edge pools there */
 .panel::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--line-3), var(--line-1) 80%); }
 .panel::before { content: ''; position: absolute; left: -10%; right: 30%; bottom: -30px; height: 60px; pointer-events: none;
   background: radial-gradient(50% 50% at 30% 50%, rgb(57 240 255 / 0.12), transparent 75%); }
@@ -110,10 +97,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cta:hover, .cta:focus-visible { color: var(--signal-hot); background: var(--signal-wash); box-shadow: inset 0 0 0 1px var(--signal), var(--bloom-signal); }
 .cta span { transition: transform .35s var(--ease-out); }
 .cta:hover span, .cta:focus-visible span { transform: translateX(4px); }
-/* hidden cards keep their links out of reach */
 .card:not(.on) .cta { visibility: hidden; }
 
-/* the next card's photograph, through glass, standing on a wet floor (its reflection under it) */
 .peek { position: absolute; left: 400px; top: 26px; width: 136px; height: 140px; pointer-events: none; }
 .peek-win, .peek-refl { position: absolute; left: 0; width: 136px; overflow: hidden; }
 .peek-win { top: 0; height: 140px; box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -135,7 +120,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .peek-floor { position: absolute; left: -12px; right: -12px; top: 140px; height: 1px;
   background: linear-gradient(90deg, transparent, var(--line-3), transparent); box-shadow: 0 0 10px rgb(57 240 255 / 0.4); }
 
-/* controls: previous, the three dots (each with its timer), next */
 .controls { position: absolute; left: 196px; bottom: 22px; display: flex; align-items: center; gap: 0; }
 .arrow { display: grid; place-items: center; width: 40px; height: 40px; color: var(--text-2); transition: color .2s, box-shadow .2s, background-color .2s; }
 .arrow:hover, .arrow:focus-visible { color: var(--signal-hot); background: var(--signal-wash); box-shadow: inset 0 0 0 1px var(--line-3); }
@@ -148,24 +132,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .dot[aria-current="true"] i::after { transform: scaleX(1); }
 .dot:hover i { background: var(--line-3); }
 
-/* ---------- motion (only with the script, only while the page lets it run, never under reduced motion) ---------- */
 .motion .shot.on img { animation: push calc(var(--dwell) + var(--fade)) linear forwards; }
 @keyframes push { from { transform: scale(1.04); } to { transform: scale(1.13); } }
 .motion.ran .glass::before { animation: sweep 9s var(--ease-io) 1.2s infinite; }
 @keyframes sweep { 0% { transform: translateX(0) rotate(18deg); } 38%, 100% { transform: translateX(720%) rotate(18deg); } }
 .motion.ran .rec::before { animation: blink 2s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.35; transform: scale(0.7); } }
-/* the timer is the active dot's own fill: when it is full the next card comes */
 .motion.auto .dot[aria-current="true"] i::after { transform: scaleX(0); animation: fill var(--dwell) linear forwards; }
 @keyframes fill { to { transform: scaleX(1); } }
-/* the title catches light as it arrives */
 .motion .card.on .title::after { content: ''; position: absolute; inset: -6px -40px; pointer-events: none;
   background: linear-gradient(100deg, transparent 35%, rgb(180 247 255 / 0.16) 50%, transparent 65%);
   transform: translateX(-60%); opacity: 0; animation: catch 1.6s var(--ease-out) .45s forwards; }
 @keyframes catch { 0% { transform: translateX(-60%); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateX(60%); opacity: 0; } }
-/* a hand on the ad holds the timer (WCAG 2.2.2) */
 .motion.auto .panel:hover .dot i::after, .motion.auto .panel:focus-within .dot i::after { animation-play-state: paused; }
-/* paused by the page: everything holds where it is */
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
 </style>
 </head>
@@ -249,13 +228,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     }
     settle();
   }
-  /* the timer: the active dot's fill ends, the next card comes; two rounds, then it rests on the first */
   document.querySelector('.dots').addEventListener('animationend', function (e) {
     if (e.animationName !== 'fill' || !root.classList.contains('auto')) return;
     if (now === cards.length - 1 && ++rounds >= 2) { root.classList.remove('auto'); show(0); return; }
     show(now + 1);
   });
-  /* a hand on the controls ends the self-advance for good */
   function manual(i) { root.classList.remove('auto'); show(i); }
   document.querySelectorAll('.arrow').forEach(function (b) {
     b.addEventListener('click', function () { manual(now + Number(b.getAttribute('data-step'))); });
@@ -263,7 +240,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   dots.forEach(function (d) {
     d.addEventListener('click', function () { manual(Number(d.getAttribute('data-to'))); });
   });
-  /* the page that holds the ad moves itself to the section (it keeps its own address and language) */
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-go]');
     if (!a || !embedded) return;

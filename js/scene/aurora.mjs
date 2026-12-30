@@ -1,45 +1,23 @@
-/* EB2, the aurora (the owner chose look a of the EB1 trial, 2026-11-28): two auroral ovals round the geomagnetic poles.
-   On at the Earth on the tiers that load the detail, after the first frame (next.mjs; never on lite; ?aurora=0 turns it
-   off for the tab). Its pure parts (where the ovals lie, when they can be seen) are aurora-math.mjs.
-   Where: each oval is an offset circle round its geomagnetic pole (north 80.7N 72.7W, south 80.7S 107.3E), its centre
-   pushed OVAL_SHIFT toward the night side, so the band sits about 23 degrees from the pole at midnight and 17 at noon;
-   a slow fold wanders the line by a degree or so.
-   When: only where the ground under it is dark, by the globe's own sun (object space): gone with the sun 1 degree below
-   the horizon, full from 8 degrees below it; strongest round local midnight.
-   Look: seen from orbit the oval is a soft glow ribbon (on a shell at RIB_R) with the rays as fine streaks across it;
-   at the limb, curtains stand from BASE_R to TOP_R Earth radii with their rays, a soft hem and a ragged top, pale
-   oxygen green with a faint violet only at the very top. Screen blended like the globe's other large layers (it can
-   lift the dark, never push a lit pixel to white); depth tested against the body, so the far side is hidden.
-   It hangs from the globe's earth group (it turns with the Earth and the cursor follow), uses the globe's uniforms
-   (uReveal, the lens, the draw set's fade, uExposure), and fades out between zoom 1.6 and 2.6. Motion: the rays drift
-   along the oval and the curtain breathes (tens of seconds); under reduced motion the clock is not advanced.
-   One mesh, one draw call; update() writes three numbers, no allocation. */
 import * as THREE from 'three';
-import { GLSL_GLOBE } from './globe.mjs?v=11';
+import { GLSL_GLOBE } from './globe.mjs?v=13';
 import { OVAL_R, OVAL_SHIFT, DARK_FULL, DARK_GONE, poleVec, ovalFrame, ovalPoint, darkness } from './aurora-math.mjs?v=1';
 
-const SEG = 720;                       // segments round each oval
-const BASE_R = 1.012, TOP_R = 1.09;    // the curtain's foot and top, Earth radii
-/* R6 (the orchestrator's review): seen from above the curtains collapse to a line, so the oval is also a soft glow
-   ribbon on a shell at RIB_R, RIB_HALF degrees either side of the line (a 6-8 degree band at half strength), with the
-   rays as fine streaks across it (along the magnetic meridians). The curtains carry the height at the limb. */
+const SEG = 720;
+const BASE_R = 1.012, TOP_R = 1.09;
 const RIB_R = 1.02, RIB_HALF = 7.5, RIB_ROWS = 6;
-const RIB_GAIN = 0.18;                 // the ribbon's strength (linear light, before the roll-off)
-const TOP_MIX = 1.0;                   // how far the curtain's very top goes to the look's top colour
+const RIB_GAIN = 0.18;
+const TOP_MIX = 1.0;
 export const ZOOM_IN = 1.6, ZOOM_OUT = 2.6;
-const SMALL_K = 1.7, SMALL_PX = 120, FULL_PX = 240;   // the curtain stands SMALL_K times taller on an Earth SMALL_PX css px in radius
+const SMALL_K = 1.7, SMALL_PX = 120, FULL_PX = 240;
 const lin = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 const sinDeg = d => Math.sin(d * Math.PI / 180);
 
-/* The look (EB1 look a): hem (the lower edge), mid and top colours, the overall gain and the desaturation. */
-const LOOK = { hem: '#6dffb0', mid: '#9ce8cc', top: '#8e98e6', gain: 1.0, desat: 0.2 };
+const LOOK = { hem: '#6dffb0', mid: '#9ce8cc', top: '#8e98e6', gain: 0.5, desat: 0.2 };
 
 export function createAurora({ globe, still = false }) {
   const G = globe.U, L = LOOK;
   const geo = new THREE.BufferGeometry();
   {
-    /* position: x = angle round the oval (0 = midnight), y = the curtain's 0 foot | 1 top, or the ribbon's -1 poleward
-       edge .. 1 equatorward edge; z = which oval (0 north, 1 south) + 2 for the ribbon. One mesh, one draw call. */
     const pos = [], idx = [];
     let base = 0;
     for (let kind = 0; kind < 2; kind++) for (let o = 0; o < 2; o++) {
@@ -57,14 +35,14 @@ export function createAurora({ globe, still = false }) {
   const pole = which => new THREE.Vector3(...poleVec(which));
   const U = {
     uLens: G.uLens, uFade: G.uFade, uExposure: G.uExposure, uReveal: G.uReveal, uDpr: G.uDpr, uObjPx: G.uObjPx,
-    uSunO: { value: globe.sun },                       // object space, the globe's own (setSun writes it in place)
+    uSunO: { value: globe.sun },
     uPoleN: { value: pole(0) }, uPoleS: { value: pole(1) },
     uT: { value: 0 }, uZoomK: { value: 1 },
     cHem: { value: lin(L.hem) }, cMid: { value: lin(L.mid) }, cTop: { value: lin(L.top) }, uGain: { value: L.gain }, uDesat: { value: L.desat },
   };
   const m = new THREE.ShaderMaterial({
     uniforms: U,
-    vertexShader: /* glsl */`
+    vertexShader: `
       uniform vec3 uSunO, uPoleN, uPoleS; uniform float uT, uReveal, uObjPx, uDpr;
       varying float vA; varying float vH; varying float vDark; varying float vSide; varying float vEdge; varying float vRev; varying float vSmall;
       varying float vKind; varying float vUp;
@@ -107,7 +85,7 @@ export function createAurora({ globe, still = false }) {
         vRev = smoothstep(0.0, 1.0, clamp((g.y - edge) / 0.45, 0.0, 1.0));
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
-    fragmentShader: GLSL_GLOBE + /* glsl */`
+    fragmentShader: GLSL_GLOBE + `
       uniform vec3 cHem, cMid, cTop; uniform float uT, uReveal, uZoomK, uGain, uDpr, uDesat;
       varying float vA; varying float vH; varying float vDark; varying float vSide; varying float vEdge; varying float vRev; varying float vSmall;
       varying float vKind; varying float vUp;
@@ -170,12 +148,10 @@ export function createAurora({ globe, still = false }) {
   });
   const mesh = new THREE.Mesh(geo, m);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 4.5;          // after the atmosphere, before the markers and the lines
+  mesh.renderOrder = 4.5;
   globe.earth.add(mesh);
 
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  /* For the read-out (never per frame): how much of the oval the viewer can see is under a dark sky, 0..1. The two
-     ovals' centre lines, sampled; a sample counts where its ground faces the camera. */
   const N = 180, wp = new THREE.Vector3(), cam = new THREE.Vector3();
   function dark() {
     let seen = 0, sum = 0;

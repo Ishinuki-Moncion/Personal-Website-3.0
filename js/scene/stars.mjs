@@ -1,40 +1,12 @@
-/* The real night sky (design 14.3): the naked-eye stars (from the HYG database, CC BY-SA 4.0: data/SOURCES.md)
-   where they stand at the scene's clock,
-   in the frame of the sun and the land.
-
-   - Positions: each star is stored as its equatorial direction (latitude = Dec, longitude = RA, through the
-     scene's latLonToXYZ formula). One 3x3 per frame takes it to the screen: the sidereal turn (longitude minus
-     GMST, so the star stands over the point of the Earth it really stands over; sky-math.mjs), then the Earth's
-     REST pose (Japan facing the viewer), then the camera. Rotation only: the stars are at infinity (w = 0), so
-     the zoom's dolly never moves or grows them, and no mouse parallax.
-   - The sky belongs to the room, not to the globe: it does not turn when the Earth turns. As first built it
-     followed the Earth's own pose, so the idle sway swung every star about 58 px each way all the time, and a
-     drag or a change of section swept the whole sky across the copy (the owner, 2026-11-26: "should the stars
-     move around so much like the background. I feel like its too distracting"). Now only the clock moves it:
-     15 degrees an hour: about four pixels a minute at the edge of a 1440 px screen (measured), less nearer the middle.
-   - The sky is seen through a wider lens than the Earth (SKY_FOV): through the Earth's own 22-degree lens the
-     288 first-view stars would be five on screen. The axis is the disc's centre, as for the globe.
-   - Brightness and size follow V magnitude, compressed (sky-math magToSize, magToAlpha); colour follows B-V
-     between the scene's cool and warm tokens (bvToColor). No twinkle, no idle motion.
-   - FEWER AND FINER (the owner's pick R5, 24 December 2026): drawn true to the sky, the few bright ones clearly bright and the many faint ones a
-     point of light; hardly any behind the hero's words and the header (setCopy), and a few faint images in the still water (setWater). How many of
-     them, and how bright: LOOK.room (look.mjs).
-   - Hidden behind the disc while it is opaque (the Earth or the ring's dark body); dimmed in the ring's glare
-     (a third of the disc's radius outside its edge, faint stars first); hidden below the floor's horizon.
-   - One draw call, and one for the images in the water, from the same points. (A Milky Way band was built and removed in the F1 review: at 4 percent it could not be
-     seen, and at 10 it still could not, yet it lifted the sky enough to fail the contrast gate on a nav link.)
-   - The 288 brightest are in the first view (a static import); the rest load after the first frame (loadRest). */
 import * as THREE from 'three';
 import { decodeStarsBright } from './data/stars-bright.mjs?v=1';
 import { gmstDeg, latLonToVec, magToSize, magToAlpha, bvToColor, DEG } from './sky-math.mjs?v=1';
-import { LOOK, num } from './look.mjs?v=2';
+import { LOOK, num } from './look.mjs?v=4';
 
-export const SKY_FOV = 62;                 // degrees, vertical (the live site's starfield lens)
-const FADE_S = 1.5;                        // the rest fades in over this long, by the clock (not by frames)
-/* Named stars of the bright table (sorted by V, ties by HR), for the debug state and the tests. */
+export const SKY_FOV = 62;
+const FADE_S = 1.5;
 export const NAMED = { sirius: 0, vega: 4, rigel: 6, betelgeuse: 9 };
 
-/** { pos, col, aux } arrays for a decoded table: equatorial direction, display colour, [diameter css px, strength, group]. */
 function bake(t, n, group) {
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), aux = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -46,7 +18,7 @@ function bake(t, n, group) {
   return { pos, col, aux };
 }
 
-export const GLSL_SKY = /* glsl */`
+export const GLSL_SKY = `
   uniform mat3 uR; uniform mat4 uP; uniform vec2 uRes; uniform vec4 uDisc; uniform float uHorizon, uReveal;
   // TRIAL (the stars answer the camera's travel): uMove = how far forward the camera has gone, as a share of a
   // star's distance from the vanishing point; uVP = the floor's vanishing point (ndc), where the camera is heading
@@ -62,9 +34,8 @@ export const GLSL_SKY = /* glsl */`
   float aboveFloor(vec2 px){ return smoothstep(uHorizon - 2.0, uHorizon + 8.0, px.y); }
 `;
 
-/** rest: the Earth's rest pose { spin, tilt } (globe.hero()); the sky is seen as if the Earth always stood so. */
 export function createStars({ restCount = 0, earth, camera, uReveal, rest = { spin: 0, tilt: 0 } }) {
-  const bright = decodeStarsBright(), wanted = Math.round((bright.ra.length + restCount) * LOOK.room.stars);   // the tables run from the brightest down
+  const bright = decodeStarsBright(), wanted = Math.round((bright.ra.length + restCount) * LOOK.room.stars);
   const brightN = Math.min(bright.ra.length, wanted);
   let data = bake(bright, brightN, 0);
   const R = new THREE.Matrix3();
@@ -73,12 +44,12 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
     uR: { value: R }, uP: { value: P }, uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 },
     uDisc: { value: new THREE.Vector4(0, 0, 1, 0) }, uHorizon: { value: 0 }, uReveal, uRestA: { value: 0 },
     uMove: { value: 0 }, uVP: { value: new THREE.Vector2(0, 0) },
-    uCopy: { value: new THREE.Vector3(0, 0, 0) },   // the words' place, device px, y up: its right edge, its top, its bottom (its left is the page's)
-    uWater: { value: 0 },                          // how much of the sky the water gives back (0: none)
+    uCopy: { value: new THREE.Vector3(0, 0, 0) },
+    uWater: { value: 0 },
   };
   const material = water => new THREE.ShaderMaterial({
     uniforms: U, defines: water ? { WATER: 1 } : {},
-    vertexShader: GLSL_SKY + /* glsl */`
+    vertexShader: GLSL_SKY + `
       attribute vec3 aCol; attribute vec3 aAux;
       uniform float uDpr, uRestA, uWater; uniform vec3 uCopy;
       varying vec3 vCol; varying float vA, vSpike, vScale;
@@ -110,7 +81,7 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
         gl_PointSize = (c.w > 0.0 && a > 0.004) ? max(3.0, mix(1.45, 5.2, pow(bright, 0.9)) * uDpr * vScale) : 0.0;   // never under 3 device px
         gl_Position = c.w > 0.0 ? vec4(ndc, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
-    fragmentShader: /* glsl */`
+    fragmentShader: `
       varying vec3 vCol; varying float vA, vSpike, vScale;
       void main(){
         vec2 pc = gl_PointCoord - 0.5;
@@ -137,51 +108,37 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
     return g;
   };
   const points = (g, m) => { const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 1; return p; };
-  const mesh = points(geoOf(data), material(false)), water = points(mesh.geometry, material(true)); water.visible = false;   // the images in the water: the same points
+  const mesh = points(geoOf(data), material(false)), water = points(mesh.geometry, material(true)); water.visible = false;
   let count = brightN;
 
-  // ---------------------------------------------------------------- the lens and the frame
   const cam = new THREE.PerspectiveCamera(SKY_FOV, 1, 0.1, 10);
   const L = { w: 1, h: 1, dpr: 1 };
-  /** The viewport (css px), the device pixel ratio and the disc's centre (css px): the sky's axis. */
   function resize(w, h, dpr, cx, cy) {
     Object.assign(L, { w, h, dpr });
     cam.aspect = w / h; cam.updateProjectionMatrix();
     const sx = (cx / w) * 2 - 1, sy = 1 - (cy / h) * 2;
-    cam.projectionMatrix.elements[8] = -sx; cam.projectionMatrix.elements[9] = -sy;   // off-axis, as the globe
+    cam.projectionMatrix.elements[8] = -sx; cam.projectionMatrix.elements[9] = -sy;
     P.copy(cam.projectionMatrix);
     U.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr)); U.uDpr.value = dpr;
   }
-  /** cx, cy, r in css px (y down); cover 0..1: how much of the disc is opaque (the Earth or the ring's body). */
   function setDisc(cx, cy, r, h, dpr, cover) { U.uDisc.value.set(cx * dpr, (h - cy) * dpr, r * dpr, cover); }
-  /** The words' place on the hero, css px of the page's height h: its right edge (Infinity: the whole width), its top and its bottom. */
   function setCopy(right, top, bottom, h, dpr) { U.uCopy.value.set(Math.min(right, 1e5) * dpr, (h - top) * dpr, (h - bottom) * dpr); }
-  /** How much of the sky the still water gives back, 0..1 (none on a phone: no room). */
   function setWater(k) { U.uWater.value = k; water.visible = k > 0.02; }
-  /** The floor's horizon, as a share of the height from the top. */
   function setHorizon(horizon, h, dpr) { U.uHorizon.value = (1 - horizon) * h * dpr; }
 
   const sid = new THREE.Matrix3(), e3 = new THREE.Matrix3(), v3m = new THREE.Matrix3(), m4 = new THREE.Matrix4();
   let gmst = 0, restA = 0, fadeFrames = 0, fadeT0 = 0, fadeFrom = null, restState = restCount > 0 ? 'waiting' : 'none';
-  /* The Earth's rest pose as a rotation: the tilt about x, then the spin about y (globe.mjs: tiltGroup.rotation.x,
-     earth.rotation.y). debug().restError checks it against the Earth's own matrix when the Earth is at rest. */
   const eRest = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationX(rest.tilt).multiply(new THREE.Matrix4().makeRotationY(rest.spin)));
-  /** Recompose the frame from the clock (the Earth's pose plays no part); advance the rest's fade. */
   function update(dt) {
     gmst = gmstDeg(Date.now());
-    /* C9: siderealRows(gmst) written in place (that function returns four new arrays, and .flat() a fifth, a frame) */
     const c = Math.cos(gmst * DEG), s = Math.sin(gmst * DEG);
     sid.set(c, 0, -s, 0, 1, 0, s, 0, c);
     v3m.setFromMatrix4(m4.extractRotation(camera.matrixWorldInverse));
     R.multiplyMatrices(v3m, eRest).multiply(sid);
-    /* By the clock: the scene's step is capped at 50 ms a frame, so on a slow renderer a fade counted in steps
-       took as long as thirty of its frames (the test browser draws in software: over 15 s, and the test failed). */
     if (restState === 'loaded' && restA < 1) { restA = Math.min(1, (performance.now() - fadeT0) / (FADE_S * 1000)); if (restA < 1) fadeFrames++; }
     U.uRestA.value = restA;
   }
 
-  /** Load the fainter stars (after the first frame). reduced: land at full strength, no fade. onLanded is called
-      once they are in (the still frame redraws then). A failure keeps the bright stars and logs nothing. */
   async function loadRest({ reduced = false, onLanded = () => {} } = {}) {
     if (restState !== 'waiting') return;
     restState = 'loading';
@@ -206,15 +163,13 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
     }
   }
 
-  // ---------------------------------------------------------------- for the debug state and the tests
   const tv = new THREE.Vector3(), t4 = new THREE.Vector4();
-  /** A star's screen position (css px, y down) through the frame the shader uses; front: in front of the lens. */
   function screenOf(i) {
     tv.set(data.pos[i * 3], data.pos[i * 3 + 1], data.pos[i * 3 + 2]).applyMatrix3(R);
     t4.set(tv.x, tv.y, tv.z, 0).applyMatrix4(P);
     if (t4.w <= 0) return { x: null, y: null, front: false };
     const near = 0.25 + 0.75 * Math.min(1, Math.max(0, (data.aux[i * 3] - 2.2) / 4.8)), k = 1 + U.uMove.value * near, vp = U.uVP.value;
-    const nx = vp.x + (t4.x / t4.w - vp.x) * k, ny = vp.y + (t4.y / t4.w - vp.y) * k;   // as the shader
+    const nx = vp.x + (t4.x / t4.w - vp.x) * k, ny = vp.y + (t4.y / t4.w - vp.y) * k;
     return { x: +((nx * 0.5 + 0.5) * L.w).toFixed(2), y: +((0.5 - ny * 0.5) * L.h).toFixed(2), front: true };
   }
   function debug() {
@@ -222,7 +177,6 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
     for (const [name, i] of Object.entries(NAMED)) named[name] = { i, ra: +(bright.ra[i] / DEG).toFixed(4), dec: +(bright.dec[i] / DEG).toFixed(4), size: +data.aux[i * 3].toFixed(3), ...screenOf(i) };
     const sample = [];
     for (let i = 0; i < count; i += Math.max(1, Math.floor(count / 40))) { const s = screenOf(i); sample.push([s.x, s.y]); }
-    /* the stars in the open sky: on screen, off the opaque disc, above the floor (brightest first) */
     const dk = U.uDisc.value, dpr = L.dpr, open = [];
     for (let i = 0; i < count; i++) {
       const s = screenOf(i);
@@ -233,7 +187,6 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
     }
     return {
       count, bright: brightN, rest: count - brightN, restState, restA: +restA.toFixed(3), fadeFrames, fadeFrom,
-      /* how far the Earth's rotation is from the rest pose the sky is drawn for (0 when the Earth is at rest) */
       restError: (() => { e3.setFromMatrix4(m4.extractRotation(earth.matrixWorld)); let d = 0; for (let i = 0; i < 9; i++) d = Math.max(d, Math.abs(e3.elements[i] - eRest.elements[i])); return +d.toFixed(6); })(),
       fov: SKY_FOV, gmst: +gmst.toFixed(4), move: +U.uMove.value.toFixed(5), vp: [+U.uVP.value.x.toFixed(3), +U.uVP.value.y.toFixed(3)],
       frame: R.elements.map(v => +v.toFixed(6)), named, sample,
@@ -244,7 +197,6 @@ export function createStars({ restCount = 0, earth, camera, uReveal, rest = { sp
 
   return {
     mesh, water, U, resize, setDisc, setHorizon, setCopy, setWater, update, loadRest, debug,
-    /** TRIAL: g, the camera's forward travel as the stars see it; vx, vy, the floor's vanishing point in ndc. */
     setMove(g, vx, vy) { U.uMove.value = g; U.uVP.value.set(vx, vy); },
     get count() { return count; },
   };

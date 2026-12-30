@@ -1,18 +1,7 @@
-/* The live clouds' data rule (clouds.mjs draws them; next.mjs loads them). Pure: no DOM, no three.js, so the unit
-   tests run it in Node.
-   The file (images/live/clouds.json, refreshed by a timed job every 3 hours):
-     { "v": 1, "t": "<ISO time the picture was fetched, UTC>", "w": W, "h": H, "jpg": "<base64 JPEG, equirectangular, white = cloud>" }
-   A file older than MAX_AGE_H by the visitor's clock is stale: never show old weather as today's. A file from the
-   future by more than FUTURE_SLACK_H (a wrong clock on either side) is treated as fresh only within that slack. */
 export const MAX_AGE_H = 9;
 export const FUTURE_SLACK_H = 1;
 export const CLOUDS_URL = 'images/live/clouds.json';
 
-/**
- * Read a parsed clouds file at `now` (ms since the epoch).
- * Returns { state: 'on' | 'stale' | 'missing', t, ageH, w, h, jpg, reason }. 'missing' covers a malformed file too.
- * ignoreAge (sceneDebug only): an old file still reads 'on' (renders, tests).
- */
 export function readClouds(doc, now, { ignoreAge = false } = {}) {
   const miss = reason => ({ state: 'missing', t: null, ageH: null, w: 0, h: 0, jpg: null, reason });
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return miss('not an object');

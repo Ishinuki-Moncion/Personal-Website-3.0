@@ -1,16 +1,10 @@
-/* The Tokyo level where the city itself is not drawn (the lite tier, or a device that cannot draw to a half-float picture): a
- * STILL of the level's own opening view, for the hour it is in Tokyo now, laid in the ring where the hologram stood in before.
- * Five pictures were taken from the level itself (images/still/, tools/build-tokyo-still.mjs); a visitor
- * fetches one, when TOKYO is asked for, never before. AVIF, else JPEG; a picture that does not come changes nothing: the
- * hologram goes on standing in, silently. */
 import * as THREE from 'three';
-import { phaseOf } from './tokyo-light.mjs?v=4';
+import { phaseOf } from './tokyo-light.mjs?v=5';
 
 export const stillURL = (name, ext) => new URL(`../../images/still/tokyo-${name}.${ext}`, import.meta.url).href;
 
 const load = url => new Promise((resolve, reject) => { const img = new Image(); img.decoding = 'async'; img.onload = () => (img.decode ? img.decode().then(() => resolve(img), () => resolve(img)) : resolve(img)); img.onerror = () => reject(new Error('still')); img.src = url; });
 
-/** { mesh, name, setFade(a), fade() }: one quad in the ring, under the rim's light. */
 export async function createTokyoStill({ U, hour, order = 5.4 }) {
   const name = phaseOf(hour); let img;
   try { img = await load(stillURL(name, 'avif')); } catch { img = await load(stillURL(name, 'jpg')); }

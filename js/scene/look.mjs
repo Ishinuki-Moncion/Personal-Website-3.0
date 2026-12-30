@@ -1,44 +1,78 @@
-/* THE LOOK, in one place: the owner's pick of five on 24 December 2026, "The mix". A quiet dark room with one thing on still water; the ring drawn as
- * an exact thing; and a film's light in Tokyo's night, nowhere else. The ring's cyan is the page's one light: the floor is black and cyan at every hour.
- *
- * These are the values to tune. What they do is in the shaders that read them: weather.mjs (the room, the water, the ring), stars.mjs, and for Tokyo
- * tokyo-film.mjs and tokyo-relight.mjs. After a change make the stills again: tools/build-scene-still.mjs and tools/build-tokyo-still.mjs.
- * A colour is light, linear [r, g, b], since most of these lie far under what a hex can name. A strength is 0 for none. Pure: no three.js, no DOM. */
 export const LOOK = {
   room: {
-    water: [0.0007, 0.0010, 0.0014],      // the still water's own colour: nearly black
-    footLight: 1,                         // the ring's light on the water, round its foot
-    swell: 0.8,                           // how much the still water moves
-    grid: 0,                              // the lines on the floor under the water: none. 1 brings them back as they were
+    water: [0.0007, 0.0010, 0.0014],
+    footLight: 1,
+    swell: 0.8,
+    grid: 0,
     gridColor: [0.102, 0.880, 1.0],
-    haze: [0.050, 0.212, 0.314],          // the haze along the horizon
-    lowSky: [0.030, 0.105, 0.170],        // the faint light that stands over it, and under it in the water
-    stars: 1,                             // how many of the sky's stars: a share of them, the brightest first
-    starLight: 0.85,                      // how bright they are
+    haze: [0.050, 0.212, 0.314],
+    lowSky: [0.030, 0.105, 0.170],
+    stars: 1,
+    starLight: 0.85,
   },
   ring: {
-    line: 0.8,                            // the ring's line: half its width, css px
-    haze: 0.5,                            // the haze and the glow round it: 1 is what they were before the mix
-    edge: 8,                              // a second, finer edge this far outside the line, css px
-    edgeLight: 0.95,                      // its strength; 0: no second edge
+    line: 0.55,
+    light: 1.55,
+    fall: 0.06,
+    glow: 0.08,
+    haze: 0.5,
+    air: [0.0230, 0.8496, 0.9360],
+    water: [0.30, 0.19],
+    edge: 8,
+    edgeLight: 0.21,
+    japan: [0.45, 0.55],
   },
   tokyo: {
-    sun: [4, 14],                         // the film's light is whole while the Sun stands under the first height (degrees), and gone over the second
-    morning: [10, 0],                     // before noon it leaves earlier: whole until the Sun is the first height under the horizon, gone at the second, so dawn is cool and clear where dusk is amber
-    lamp: [2.05, 0.76, 0.15],             // a dim lamp: deep amber
-    lampBright: [1.42, 0.98, 0.56],       // a bright one: paler
-    ownColours: 0.58,                     // how much of the city's own colours is left in what is lit
-    dark: [0.42, 1.02, 1.14],             // what is not lit: teal
-    smoke: [0.300, 0.098, 0.019],         // the smoke, lit by the city, thicker with the distance
-    smokeK: 0.36,                         // how thick it is at the horizon
-    sky: [0.097, 0.031, 0.006],           // the same smoke low in the clear night's sky
-    bloom: 0.08,                          // how much more the lights glow
-    blueHour: [6, 13],                    // the evening's deep blue sky stays until the Sun is the first height under the horizon (degrees), and has gone into the smoke at the second
+    sun: [4, 14],
+    morning: [10, 0],
+    lamp: [2.05, 0.76, 0.15],
+    lampBright: [1.42, 0.98, 0.56],
+    ownColours: 0.58,
+    dark: [0.42, 1.02, 1.14],
+    smoke: [0.300, 0.098, 0.019],
+    smokeK: 0.36,
+    sky: [0.097, 0.031, 0.006],
+    bloom: 0.08,
+    blueHour: [6, 13],
   },
 };
 
-/** The same values in a shader's words. */
 export const num = v => v.toFixed(5), vec3 = a => `vec3(${a.map(num).join(', ')})`;
 
-/** How much of the film's light Tokyo has with the Sun el degrees high, 0..1. */
+export const ringAt = (k, [line, halo] = LOOK.ring.japan) => { const t = Math.min(1, Math.max(0, k || 0)); return [1 + (line - 1) * t, 1 + (halo - 1) * t]; };
+
 export function filmLight(el, [whole, gone] = LOOK.tokyo.sun) { const t = Math.min(1, Math.max(0, (gone - el) / (gone - whole))); return t * t * (3 - 2 * t); }
+
+export const AMBER = {
+  lights: ['#ec8422', '#ffce78'],
+  haze: '#be5c1a',
+  around: '#083036',
+  smoke: '#d6681e',
+  ring: '#dde5e1',
+};
+export const EARTH = {
+  black: '#020a0d',
+  white: '#eef2f1',
+  coast: '#e6eded',
+  land: ['#0b1315', '#9ba3a1'],
+  sea: ['#192629', '#4d5b5d'],
+  orbit: '#6c8689',
+  air: ['#60d6f0', '#e2e9ea', '#8f9fa3'],
+  cities: ['#ff9c2a', '#ffc766', '#fff3de'],
+  over: [0.20, 0.55, 0.60, 0.92],
+  sparks: ['#ffab34', '#ffefcf'],
+};
+export const AMBER_HOURS = { evening: [6, 12], morning: [12, 6.5] };
+export function amberNight(el, dawn = false) { const [a, b] = dawn ? [AMBER_HOURS.morning[1], AMBER_HOURS.morning[0]] : AMBER_HOURS.evening, t = Math.min(1, Math.max(0, (-el - a) / (b - a))); return t * t * (3 - 2 * t); }
+const even = hex => { const c = lin(hex), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return c.map(v => v / l); };
+export const amberFilm = () => ({
+  lamp: even(AMBER.lights[0]), lampBright: even(AMBER.lights[1]), dark: even(AMBER.around), smoke: lin(AMBER.smoke),
+  own: 0.16, cool: 0.38,
+  haze: [[0.62, 19], [0.045, 6]], air: 0.34, smokeK: 0.30, behind: [0.42, 7.5],
+  sky: { zen: [0.008, 0.026, 0.034], mid: [0.030, 0.046, 0.050], hor: [0.200, 0.110, 0.060], amb: [0.070, 0.135, 0.155], limb: [0.40, 0.19, 0.08] },
+  deck: { zen: [0.056, 0.049, 0.043], mid: [0.088, 0.066, 0.050], hor: [0.230, 0.140, 0.085], amb: [0.090, 0.135, 0.150], limb: [0.30, 0.17, 0.09] },
+});
+export const lin = hex => [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; });
+const soft = a => `color-mix(in srgb, ${AMBER.ring} ${a}%, transparent)`;
+export const OVER = { '--signal': AMBER.ring, '--signal-ink': AMBER.ring, '--line-2': soft(22), '--line-3': soft(46) };
+export const litGL = hex => vec3(lin(hex)), shownGL = hex => vec3([1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));

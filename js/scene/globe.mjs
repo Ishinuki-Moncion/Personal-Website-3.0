@@ -1,75 +1,40 @@
-/* The next scene's globe: an additive cyan hologram (D11), ported from docs/rebuild/prototypes/globe/.
-   Meshes, in draw order: body (graticule + limb; writes depth so the far side of every line and
-   marker is hidden) · land dots · atmosphere · surface markers · ticks and Tokyo pillar · arc ·
-   halo sprites · Tokyo halo rings · orbit ring. Everything that moves is a uniform: no per-frame
-   buffer uploads and no per-frame allocations.
-   The arc and the Tokyo pulse fire when the Earth assembles (the arrival), never on a timer.
-   Step 1b: city lights from Natural Earth (data/cities.mjs), relief from a baked mask (data/relief-mask.mjs),
-   the photo places as open "about here" circles (data/places.mjs AREAS: no pins, no ticks), the Tokyo
-   core capped at amber, and turnTo() for the eye and the place buttons.
-   Step 2 (the journey, story.mjs): the pose can be driven (drive, setPose, poseFor), the camera can come
-   closer (setZoom: the Japan and Tokyo stand-ins), seen through the ring as through a lens (uLens), and the
-   whole draw set fades (uFade) for the cross-fade between levels; baseCamera keeps the orbit view for the eye.
-   Step F1a (design 14.1, 14.2): the Earth at higher fidelity. The first view is unchanged in data (the coarse mask,
-   the city table); after it, setDetail() swaps in the fine dots (detail.mjs), night lights from the two images,
-   the coastline, the ocean's glint and coastal lift, cross-faded over DETAIL_S. Japan faces the viewer at rest
-   (a slow sway, no full idle turn). Tokyo's ring, bracket and pillar are gone: Tokyo is one small point.
-   December 2026 (the owner: "Build all of it"): the ball is dark glass, not light alone (GLASS); one sun for land and sea (GLINT);
-   the night picture is the cities' light, the dots its sparks; and fewer lines: no net over the globe, the eye's footprint (one
-   thin circle round Japan, drawn with the coasts in one line mesh) only while JAPAN is pointed at, the orbit as the satellite's
-   own trail, the coasts a third quieter. */
 import * as THREE from 'three';
 import { makeLandLookup } from './data/land-mask.mjs?v=1';
 import { makeReliefLookup } from './data/relief-mask.mjs?v=1';
 import { TOKYO, DALLAS, AREAS, latLonToXYZ, xyzToLatLon } from './data/places.mjs?v=2';
 import { sunSubpoint } from './sky-math.mjs?v=1';
-import { spring, springStep, springSet } from './spring.mjs?v=1';   // M3
+import { AIR_GLSL, AIR_STRENGTH, HAZE, HAZE_GLSL, airAt, riseAt } from './air.mjs?v=2';
+import { FRONT, GLSL_FRONT, frontAt } from './front.mjs?v=1';
+import { GLSL_ROUND, placeUnder, roundAt } from './round.mjs?v=1';
+import { ORBIT_TILT } from './satellite.mjs?v=2';
+import { spring, springStep, springSet } from './spring.mjs?v=1';
+import { AMBER, EARTH, litGL, shownGL } from './look.mjs?v=4';
 
 const DEG = Math.PI / 180;
-export const INTRO_S = 1.2;            // the Earth assembles inside the ring over this long
-export const ORBIT_R = 1.45;           // the orbit ring's radius (Earth radii); the eye rides it
-const ARC_START = 0.55, ARC_DUR = 1.6;  // after the assembly starts
+export const INTRO_S = 1.2;
+export const ORBIT_R = 1.45;
+const ARC_START = 0.55, ARC_DUR = 1.6;
 const PULSE_AT = 0.75;
-/* City lights: each place lights the land dots within (CITY_KM + CITY_KM_W * weight) km of it, by
-   (CITY_I + (1 - CITY_I) * weight) at its centre, falling off as (1 - d/R)^3; a dot glows 1 - exp(-CITY_GAIN * sum).
-   Tuned so the Tokyo-Osaka belt reads as one belt on the rich tier (its dots 0.45-0.97, inland Honshu 0.2-0.3). */
+export const RUN = { calm: [0.5, 1.4], japan: 0.6, tokyo: 0.8, wait: 1.6, first: 0.9, tail: 0.06 };
 const CITY_KM = 90, CITY_KM_W = 180, CITY_I = 0.2, CITY_GAIN = 3.0;
-/* F1a. JAPAN: the footprint's centre and the rest pose's target. FOOT_DEG: the footprint's angular radius (about
-   150 css px across at orbit on 1440 x 900; it frames Hokkaido to Okinawa). DETAIL_S: the detail's cross-fade. */
 export const JAPAN = { lat: 36.6, lon: 137.6 };
 export const FOOT_DEG = 14;
 export const DETAIL_S = 1.2;
-const TOKYO_MARK = 0.0085, MARK_Q = 2.4;     // Tokyo's point: disc radius (Earth radii) and its quad's reach
-const LIGHT_GAIN = 7.0;                     // night lights: glow = 1 - exp(-gain * linear light)
-/* The Japan tile's three dot sets open on sp, the css px between neighbouring tile cells: the near set over NEAR_OPEN,
-   the zoom-only set over ZOOM_OPEN (smoothstep edges); the far set always stands. The dot shader and
-   __sceneDebug().detail.tile read the same numbers. */
+const TOKYO_MARK = 0.0085, MARK_Q = 2.4;
+const LIGHT_GAIN = 7.0;
 export const TILE_NEAR_OPEN = [0.62, 1.2], TILE_ZOOM_OPEN = [1.2, 2.4];
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const glf = v => v.toFixed(2);
-/* ONE SUN (December 2026; the owner: "Build all of it"). The land brightens under the sun and falls away to the night, a dot in the
-   light a little larger than one in the shade; the sea has one small clean highlight. GLINT: its three lobes, [the power, the
-   strength]: a hot core about 5 css px in radius, the light round it, and a breath of it on the water (as first built the
-   patch and the sheen were wide and grey: a smudge, not the sun).
-   TWILIGHT, the day and night line in amber, a quarter quieter than it was: its strength on the sea and on the land's dots, and its
-   width in the sine of the sun's height, on both alike. (Two things were tried in November and came out on the renders: a wider halo
-   at the edge, which thickened the ring, and a warm tint where the line meets the edge, which read pink-white.) */
-export const GLINT = { core: [1100, 0.80], patch: [170, 0.15], sheen: [30, 0.016] }, TWILIGHT = { sea: 0.012, land: 0.44, width: 0.034 };
-/* DARK GLASS (December 2026): the ball hides the room behind it, and its sea stays darker than its land at every hour. GLASS: the sea's
-   own dark by night (linear rgb), how much of it the day adds, and what the glass gathers at its edge. */
-export const GLASS = { deep: [0.0011, 0.0046, 0.0082], night: 0.45, day: 1.0, rim: [0.0030, 0.036, 0.050] };
-const SWAY_SPIN = 8 * Math.PI / 180, SWAY_TILT = 2.5 * Math.PI / 180, SWAY_S = 32;   // the idle sway round the rest pose
-const IDLE_MAX = (2 * Math.PI) / 180;       // rad/s: the idle never moves faster than the old full turn did
-/* MAX blending: the small Tokyo pieces (markers, pillar, halo sprites) were additive and stacked into a
-   neutral-white core over the hot city dots (measured 254,255,255). Blended by MAX they can light the
-   dark around a dot but never push a hot core past its own amber (#ffd9a0 at most). */
+export const GLINT = { core: [1100, 0.80], patch: [170, 0.15], sheen: [30, 0.016] }, TWILIGHT = { sea: 0.0022, land: 0.44, width: 0.034 };
+export const GLASS = { day: [0.0004, 0.0008, 0.0009], rim: [0.0016, 0.0036, 0.0042] };
+export const ENGRAVED = { step: 0.65, least: 3.8, ink: 0.158, tone: 0.014, dusk: 0.55 };
+const SWAY_SPIN = 8 * Math.PI / 180, SWAY_TILT = 2.5 * Math.PI / 180, SWAY_S = 32;
+const IDLE_MAX = (2 * Math.PI) / 180;
 const maxBlend = m => Object.assign(m, { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation });
 
-/* Colours: hex is sRGB, THREE.Color converts to linear; shaders compress, then encode sRGB by hand.
-   Hot cores stay in hue (no neutral-white state). */
 const lin = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
 
-const GLSL_COMMON = /* glsl */`
+const GLSL_COMMON = `
 uniform float uExposure;
 // hue-preserving roll-off: compress by the brightest channel, so a hot cyan stays cyan
 vec3 tonemap(vec3 c){ c = max(c, 0.0); float m = max(max(c.r, c.g), c.b); return m > 1e-5 ? c * ((1.0 - exp(-m * uExposure)) / m) : c; }
@@ -80,10 +45,7 @@ float sphereVis(vec3 cam, vec3 p){
   return smoothstep(0.985, 1.003, length(cam + d * t));
 }
 `;
-/* Fragment shaders only (gl_FragCoord). Step 2: below orbit the Earth is seen through the ring, as through a
-   lens, so nothing of the zoomed globe is drawn past the ring's disc (uLens: centre and radius in device px,
-   w = how much the lens is on, 0 at orbit). uFade is this draw set's share of the cross-fade between levels. */
-export const GLSL_GLOBE = GLSL_COMMON + /* glsl */`
+export const GLSL_GLOBE = GLSL_COMMON + `
 uniform vec4 uLens; uniform float uFade;
 // GP1 (glow.mjs): a material compiled with GLOW writes its light alone, linear, into the glow's source, whose texel is
 // uGlowPx device px; uGlowGain is that mesh's share
@@ -93,82 +55,90 @@ uniform float uGlowPx, uGlowGain;
 #else
 #define FRAG_XY gl_FragCoord.xy
 #endif
-float globeK(){
+float lensK(){
   float d = length(FRAG_XY - uLens.xy);
-  return mix(1.0, 1.0 - smoothstep(uLens.z - 1.5, uLens.z + 0.5, d), uLens.w) * uFade;
+  return mix(1.0, 1.0 - smoothstep(uLens.z - 1.5, uLens.z + 0.5, d), uLens.w);
 }
+float globeK(){ return lensK() * uFade; }
+/* THE HOLOGRAM'S SHARE, for the ball, its dots, its coasts and its air: on the way to the map of Japan the material changes behind a front that runs out from Tokyo (front.mjs; the map draws the change). While
+   the map is there the hologram stands whole before it and is gone behind it, so nothing cross-fades; without the map (uFront.w 0 or less) it has its share as everything has. The line, the marks and the
+   orbit keep their own fade. */
+${GLSL_FRONT}${GLSL_ROUND}float holoK(){ return uFront.w > 0.0 ? lensK() * uFront.w * (1.0 - onMap(FRAG_XY)) : globeK(); }
 // 1 on the ball, 0 off it, smooth over a pixel and a half: its edge is the ring's radius at every level (placeCamera)
 float ballCover(){ return smoothstep(-0.8, 0.8, uLens.z - length(FRAG_XY - uLens.xy)); }
 `;
 
-/** footDim: how much the land outside the footprint dims (0 = none: the lite tier keeps today's Earth). from: { lat, lon }, where the
-    amber line to Tokyo starts: the visitor's city (visitor.mjs); none: Dallas, the owner's own route. */
+const PLAIN = 1.9999;
+export const lensAt = (u, [, n, N]) => (u >= 1 || n > PLAIN ? u : Math.sin(n * Math.atan(Math.tan(Math.asin(N) / n) * u / (1 + Math.sqrt(1 - u * u)))) / N);
+export const GLSL_BENT = `
+uniform vec4 uLens; uniform vec3 uRound; uniform vec2 uRes;
+float lensAt(float u){ return u >= 1.0 ? u : sin(uRound.y * atan(tan(asin(uRound.z) / uRound.y) * u / (1.0 + sqrt(1.0 - u * u)))) / uRound.z; }
+/* how much larger the lens makes what stands at c (1: there is none) */
+float swell(vec4 c){ if (uRound.y > ${PLAIN} || c.w <= 0.0) return 1.0; float u = max(length((c.xy / c.w - 2.0 * uLens.xy / uRes + 1.0) / (2.0 * uLens.z / uRes)), 1e-6); return lensAt(u) / u; }
+vec4 bent(vec4 c){
+  if (uRound.y > ${PLAIN} || c.w <= 0.0) return c;
+  vec2 k = 2.0 * uLens.z / uRes, o = 2.0 * uLens.xy / uRes - 1.0, q = (c.xy / c.w - o) / k; float u = max(length(q), 1e-6);
+  return vec4((o + q * (lensAt(u) / u) * k) * c.w, c.zw);
+}
+`;
+
 export function createGlobe({ candidates, sunHour = null, footDim = 0, from = null }) {
   const START = from ?? DALLAS;
   const C = {
-    ice: lin('#9fe9f7'), teal: lin('#0e5f6e'), deep: lin('#6fb7ff'),
-    signal: lin('#39f0ff'), signalHot: lin('#b4f7ff'), event: lin('#ff9e2c'), eventHot: lin('#ffd9a0'),
+    ice: lin(EARTH.white), teal: lin('#343f42'), deep: lin(AMBER.around),
+    signal: lin(EARTH.coast), signalHot: lin(EARTH.white), event: lin('#ff9e2c'), eventHot: lin('#ffd9a0'), orbit: lin(EARTH.orbit),
+    spark: lin(EARTH.sparks[0]), sparkHot: lin(EARTH.sparks[1]),
   };
   const col = v => ({ value: v });
-  // every globe material shares the lens and the draw set's fade
-  const pick = (obj, ...keys) => { const o = { uLens: obj.uLens, uFade: obj.uFade }; for (const k of keys) o[k] = obj[k]; return o; };
+  const pick = (obj, ...keys) => { const o = { uLens: obj.uLens, uFade: obj.uFade, uRound: obj.uRound, uRes: obj.uRes }; for (const k of keys) o[k] = obj[k]; return o; };
 
   const U = {
     uLens: { value: new THREE.Vector4(0, 0, 1e5, 0) }, uFade: { value: 1 },
-    uDotK: { value: 1 },                                // dot size compensation below orbit (1 at orbit)
-    uMarkK: { value: 1 },                               // the Tokyo marks' size compensation below orbit (1 at orbit)
+    uDotK: { value: 1 },
+    uMarkK: { value: 1 },
     uTime: { value: 0 }, uReveal: { value: 0 }, uExposure: { value: 1.45 },
     uSun: { value: new THREE.Vector3(1, 0, 0) },
     uHover: { value: -1 },
-    uFocus: { value: new THREE.Vector4(0, 1, 0, 0) },   // xyz object-space unit vector, w = acquired (0|1)
-    uPulse0: { value: -100 },                           // clock time of the last Tokyo pulse trigger
+    uFocus: { value: new THREE.Vector4(0, 1, 0, 0) },
+    uPulse0: { value: -100 }, uRings: { value: 2 },
     uDpr: { value: 1 },
     uRes: { value: new THREE.Vector2(1, 1) },
     uZoom: { value: 0 },
-    uPx: { value: 1 / 300 },                            // object units per css px at the globe (1 / disc radius)
-    // F1a
-    uObjPx: { value: 300 },                             // device px per object unit on the facing surface (disc radius x dpr x zoom)
-    uFootN: { value: new THREE.Vector3(...latLonToXYZ(JAPAN.lat, JAPAN.lon)) },   // the footprint's centre (object space)
-    uFootK: { value: new THREE.Vector3(Math.cos(FOOT_DEG * DEG), Math.cos(3 * FOOT_DEG * DEG), footDim) },   // full inside, falls off to 3x, dim
-    uFootA: { value: 1 },                               // the footprint circle's place: 1 at orbit, 0 below it
-    uFootP: { value: 0 },                               // and whether it is drawn: 1 while JAPAN is pointed at (point), 0 else
-    uEyeA: { value: 0 },                                // where the satellite is on its orbit (eye.mjs): the orbit is its trail
-    uOcean: { value: 0 },                               // the ocean's glint and coastal lift (0 until the detail lands)
+    uPx: { value: 1 / 300 },
+    uObjPx: { value: 300 },
+    uFootN: { value: new THREE.Vector3(...latLonToXYZ(JAPAN.lat, JAPAN.lon)) },
+    uFootK: { value: new THREE.Vector3(Math.cos(FOOT_DEG * DEG), Math.cos(3 * FOOT_DEG * DEG), footDim) },
+    uFootA: { value: 1 },
+    uFootP: { value: 0 },
+    uEyeA: { value: 0 },
+    uRise: { value: new THREE.Vector3(1, 0, 0) },
+    uAirK: { value: 1 },
+    uHazeK: { value: 1 },
+    uFront: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uWords: { value: new THREE.Vector4() },
+    uOcean: { value: 0 },
+    uRound: { value: new THREE.Vector3(1, 2, 1) },
   };
-  /* Placeholders until the detail lands: the shaders sample them from the first frame (one program per material
-     kind, so the swap compiles nothing). */
   const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
   const TX = { land: { value: blank() }, lightsW: { value: blank() }, lightsJ: { value: blank() } };
 
   const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
-  const root = new THREE.Group();        // added to the scene: follow group + orbit ring
-  /* T2a: the cursor follow (next.mjs, FOLLOW_*): a small turn about the screen's own axes, on top of the story's
-     pose and outside it (pose() and the story never see it). The orbit ring and the eye hang from root, so they
-     stay where they are; the stars never read the Earth's pose. */
+  const root = new THREE.Group();
   const followGroup = new THREE.Group();
-  const tiltGroup = new THREE.Group();   // X tilt (north toward the viewer)
-  const earth = new THREE.Group();       // Y spin; every globe mesh lives in object (earth) space
+  const tiltGroup = new THREE.Group();
+  const earth = new THREE.Group();
   tiltGroup.add(earth); followGroup.add(tiltGroup); root.add(followGroup);
   const meshes = [];
-  /* screen: the study drew the globe in its own canvas and screen-blended the rain (with the ring and the
-     floor) over it. The meshes that cross the ring and the floor reflections (body, dots, atmosphere,
-     orbit) are screen-blended over the backdrop here, src * (1 - dst) + dst, so a hot cyan over a hot
-     amber does not add up to white; the small Tokyo pieces (markers, ticks, arc, sprites, halo rings)
-     stay additive, as they were among themselves in the study. Measured against the study's still
-     frame: mean |diff| 0.39/255 (all additive: 0.67), neutral-white pixels 145 (study 146; all additive 203). */
   const add = (mesh, order, { parent = earth, screen = false } = {}) => {
     mesh.frustumCulled = false; mesh.renderOrder = order; parent.add(mesh); meshes.push(mesh);
     if (screen) Object.assign(mesh.material, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor });
     return mesh;
   };
 
-  // ---------------------------------------------------------------- body: a ball of dark glass, the sun on its sea, the cities' light
-  /* It is drawn OVER the room, not added to it: what stands behind it (the floor, the horizon, the projector's beam) does not show
-     through. What it gave up by that it brings itself: the void under its light, as the backdrop lays it, and the dither. */
   const v3l = a => `vec3(${a.map(v => v.toFixed(4)).join(', ')})`, lobe = ([p, k]) => `pow(sp, ${p.toFixed(1)}) * ${k.toFixed(3)}`;
   const bodyMat = new THREE.ShaderMaterial({
-    uniforms: { ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uOcean'), uLand: TX.land, uLightsW: TX.lightsW, uLightsJ: TX.lightsJ, cSignal: col(C.signal), cIce: col(C.ice), cEvent: col(C.event), cEventHot: col(C.eventHot) },
-    vertexShader: /* glsl */`
+    uniforms: { ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uOcean', 'uFront'), uLand: TX.land, uLightsW: TX.lightsW, uLightsJ: TX.lightsJ, cSignal: col(C.signal), cIce: col(C.ice), cEvent: col(C.event), cEventHot: col(C.eventHot) },
+    vertexShader: `
       varying vec3 vW; varying vec3 vN; varying vec3 vO;
       void main(){
         vO = position;
@@ -176,61 +146,71 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         vW = w.xyz; vN = normalize(mat3(modelMatrix) * position);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: GLSL_GLOBE + /* glsl */`
-      uniform vec3 uSun, cSignal, cIce, cEvent, cEventHot; uniform float uReveal, uOcean; uniform sampler2D uLand, uLightsW, uLightsJ;
+    fragmentShader: GLSL_GLOBE + `
+      uniform vec3 uSun, cSignal, cIce, cEvent, cEventHot; uniform float uReveal, uOcean; uniform sampler2D uLand, uLightsW, uLightsJ; uniform mat4 modelMatrix;
       varying vec3 vW; varying vec3 vN; varying vec3 vO;
-      const vec3 VOID = vec3(0.0196, 0.0235, 0.0392);   // --void, display space (weather.mjs VOID_D)
+      const vec3 VOID = ${shownGL(EARTH.black)};   // the ball's own black, display space
       void main(){
-        vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW);
+        vec3 n, v, o;
+        if (uRound.y > ${PLAIN}) { n = normalize(vN); v = normalize(cameraPosition - vW); o = normalize(vO); }
+        else { vec2 q = (FRAG_XY - uLens.xy) / uLens.z; n = placeUnder(q); v = eyeOver(q, n); o = n * mat3(modelMatrix); }   // the rounder view: which place stands under this pixel, and seen from where
         float ndl = dot(n, uSun); float ndv = clamp(dot(n, v), 0.0, 1.0);
         float day = smoothstep(-0.10, 0.65, ndl), lit = smoothstep(-0.12, 0.75, ndl);
         float term = exp(-pow(ndl / 0.32, 2.0));                 // the limb is brightest toward the terminator
         // the glass: nearly black, a little lighter by day and at its edge
-        vec3 c = (${v3l(GLASS.deep)} * (${GLASS.night.toFixed(2)} + ${GLASS.day.toFixed(2)} * lit) + ${v3l(GLASS.rim)} * pow(1.0 - ndv, 3.2) * (0.16 + 1.15 * lit)) * uReveal;
-        // hologram: a thin cyan edge, weighted to the silhouette
-        c += cSignal * (0.025 + 0.10 * day + 0.12 * term) * pow(1.0 - ndv, 10.0) * uReveal;
+        vec3 c = (${v3l(GLASS.day)} * lit + ${v3l(GLASS.rim)} * pow(1.0 - ndv, 3.2) * (0.16 + 1.15 * lit)) * uReveal;
+        // a breath of light on its silhouette
+        c += cSignal * (0.006 + 0.040 * day + 0.010 * term) * pow(1.0 - ndv, 10.0) * uReveal;
         // once the detail has landed: the sun on the sea, a faint lift along the coasts, the day and night line, the cities
         if (uOcean > 0.001) {
-          vec3 o = normalize(vO);
           vec2 uv = vec2(fract(atan(o.z, -o.x) / 6.2831853 + 1.0), acos(clamp(o.y, -1.0, 1.0)) / 3.14159265);   // the world's pictures, row 0 = 90 N
           vec2 lm = texture2D(uLand, uv).rg;
           float sea = 1.0 - smoothstep(0.35, 0.65, lm.r);
+          /* THE LAND IS DRAWN WITH LINES, as an engraver would: its parallels, very fine. By night they are hardly there; as the Sun stands over it they turn white, over a breath of its light; on the line of day and night
+             they are gold. Where they would run closer than two or three pixels they are the tone they come to, so nothing beats against the pixels */
+          float per = min(${(180 / Math.PI / ENGRAVED.step).toFixed(3)}, uLens.z / ${ENGRAVED.least.toFixed(2)}), la = asin(clamp(o.y, -1.0, 1.0)) * per, wl = max(fwidth(la), 1e-4);   // per: lines to a radian
+          float hair = mix(clamp(0.95 - abs(fract(la) - 0.5) / wl, 0.0, 1.0), 0.9 * wl, smoothstep(0.30, 0.52, wl)) * min(1.0, ${ENGRAVED.ink.toFixed(3)} * uLens.z / per);   // a line is a pixel wide: where fewer pixels make the ball it has less ink
+          float sunny = smoothstep(0.0, 0.85, ndl), dusk = exp(-pow((ndl + 0.03) / ${TWILIGHT.width.toFixed(4)}, 2.0));
+          vec3 ink = mix(mix(${litGL(EARTH.land[0])}, ${litGL(EARTH.land[1])}, sunny), cEvent * 0.50, dusk * ${ENGRAVED.dusk.toFixed(2)});
+          c += (ink * hair + cIce * ${ENGRAVED.tone.toFixed(4)} * sunny) * (1.0 - sea) * uOcean * uReveal;
           // the sun is mirrored in the sea by day only, so the night's sea stays black; low over the water it is warm
           float sp = max(dot(reflect(-uSun, n), v), 0.0);
           float glint = (${lobe(GLINT.core)} + ${lobe(GLINT.patch)} + ${lobe(GLINT.sheen)}) * smoothstep(0.04, 0.34, ndv);
           vec3 glintC = mix(cEventHot, mix(cIce, vec3(1.0, 0.98, 0.94), smoothstep(0.9965, 0.9999, sp)), smoothstep(0.05, 0.45, ndl));   // white at its heart alone: the light round it is the sea's ice, or it reads as a brown smudge
-          c += (glintC * glint + cSignal * lm.g * 0.035) * sea * day * smoothstep(0.0, 0.25, ndl) * uOcean * uReveal;
+          c += (glintC * glint + cSignal * lm.g * 0.006) * sea * day * smoothstep(0.0, 0.25, ndl) * uOcean * uReveal;
           // the line the land's dots draw in amber runs on across the water, just on the night side of it (the afterglow)
           c += cEvent * ${TWILIGHT.sea.toFixed(4)} * exp(-pow((ndl + 0.05) / ${TWILIGHT.width.toFixed(4)}, 2.0)) * sea * uOcean * uReveal;
-          /* the cities as light: the night picture itself (stored level / 15; linear light is its square), from deep orange to
-             pale, the Japan picture in its box; the dots over it are its sparks */
-          vec2 j = vec2((uv.x * 360.0 - 302.0) / 24.0, (uv.y * 180.0 - 44.0) / 22.0);
-          float inJ = smoothstep(0.0, 0.05, min(min(j.x, 1.0 - j.x), min(j.y, 1.0 - j.y)));
-          float lv = mix(texture2D(uLightsW, uv).r, texture2D(uLightsJ, clamp(j, 0.0, 1.0)).r, inJ), L = lv * lv;
-          vec3 li = mix(vec3(1.0, 0.24, 0.035), vec3(1.0, 0.72, 0.42), smoothstep(0.22, 0.90, lv)) * (0.55 * L + 2.6 * L * L + 0.030 * smoothstep(0.08, 0.35, lv));
+          /* the cities as light: the night picture itself (stored level / 15; linear light is its square), from gold to
+             nearly white (look.mjs EARTH), the Japan picture in its box; the dots over it are its sparks.
+             NO SHIMMER (25 December 2026): Japan's picture is five times finer than the world's, and at the Earth four to seven of its cells lay under one pixel, one of them read: as the globe sways its
+             cities twinkled falsely, and a fifth of their light was lost. So each picture is read where its cells fit the pixels, at four places in the pixel, and what is read is averaged as light. */
+          vec2 ux = dFdx(uv), uy = dFdy(uv); ux.x -= floor(ux.x + 0.5); uy.x -= floor(uy.x + 0.5);   // (not across the picture's seam)
+          float fits = 1.0 - smoothstep(1.5, 3.0, max(length(dFdx(o)), length(dFdy(o))) * ${(480 / 24 * 180 / Math.PI).toFixed(1)}), L = 0.0;   // Japan's cells to a pixel
+          for (int i = 0; i < 4; i++) {
+            float a = float(i) * 0.25 - 0.375, c0 = i == 0 ? -0.125 : i == 1 ? 0.375 : i == 2 ? -0.375 : 0.125; vec2 q = uv + ux * a + uy * c0;   // four of a turned square
+            vec2 j = vec2((q.x * 360.0 - 302.0) / 24.0, (q.y * 180.0 - 44.0) / 22.0);
+            float inJ = smoothstep(0.0, 0.05, min(min(j.x, 1.0 - j.x), min(j.y, 1.0 - j.y))) * fits, v = textureLod(uLightsW, q, 0.0).r;
+            if (inJ > 0.0) v = mix(v, textureLod(uLightsJ, clamp(j, 0.0, 1.0), 0.0).r, inJ);
+            L += v * v * 0.25;
+          }
+          float lv = sqrt(L);
+          vec3 li = mix(mix(${litGL(EARTH.cities[0])}, ${litGL(EARTH.cities[1])}, smoothstep(${EARTH.over.slice(0, 2).map(v => v.toFixed(2)).join(', ')}, lv)), ${litGL(EARTH.cities[2])}, smoothstep(${EARTH.over.slice(2).map(v => v.toFixed(2)).join(', ')}, lv)) * (0.55 * L + 2.6 * L * L + 0.030 * smoothstep(0.08, 0.35, lv));
           li *= (1.0 - smoothstep(-0.16, 0.02, ndl)) * uOcean * uReveal;
           float lm0 = max(li.r, 1e-5); c += li * ((1.0 - exp(-lm0 * 1.5)) / lm0);   // rolled off by its red, the brightest: the hue is kept
         }
         vec3 outc = toSRGB(c);
         outc += VOID * (1.0 - outc) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
-        float a = ballCover() * min(1.0, uReveal * 1.2) * globeK();
+        float a = ballCover() * min(1.0, uReveal * 1.2) * holoK();
         gl_FragColor = vec4(outc * a, a);
       }`,
-    // over what is behind it (its light is already times a), and writing depth, so the far side of every line and marker is hidden
     transparent: false, depthWrite: true,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   const bodyMesh = add(new THREE.Mesh(new THREE.SphereGeometry(1, 160, 112), bodyMat), 2);
 
-  // ---------------------------------------------------------------- land lattice (Fibonacci sphere, dots on land)
   const N = Math.max(1000, Math.round(candidates));
   const land = makeLandLookup(), relief = makeReliefLookup();
   const spacing = Math.sqrt(4 * Math.PI / N);
-  /* The city table (data/cities.mjs, 9.8 KB gzipped) is not in the first view: the first frame draws the land
-     with no city lights, and setCities() lights the coarse dots once the table arrives (next.mjs: straight after
-     the first frame on the lite tier; on the others only if the detail, which carries the real night lights,
-     fails to load). The table sits in 10-degree buckets: a dot looks only at its own bucket and the eight around
-     it (the widest light, Tokyo's, reaches 2.3 degrees), so ~800 places cost about what ~100 did. */
   const BK = 10, BLON = 36, BLAT = 18;
   function cityLightAt(buckets, x, y, z, lat, lon) {
     let city = 0;
@@ -241,7 +221,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         const cell = buckets[j * BLON + ((bx + k + BLON) % BLON)];
         for (let c = 0; c < cell.length; c++) {
           const q = cell[c], dp = x * q[0] + y * q[1] + z * q[2];
-          if (dp <= q[5]) continue;                         // cheap reject before the acos
+          if (dp <= q[5]) continue;
           const f = 1 - Math.acos(Math.min(1, dp)) / q[4]; city += q[3] * f * f * f;
         }
       }
@@ -249,7 +229,6 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     return city > 0.02 ? 1 - Math.exp(-city * CITY_GAIN) : 0;
   }
   let citiesSet = false;
-  /** Light the coarse dots from the city table: list = [[name, lat, lon, weight], ...] (data/cities.mjs cities()). */
   function setCities(list) {
     const buckets = Array.from({ length: BLON * BLAT }, () => []);
     for (const [, la, lo, w] of list) {
@@ -283,7 +262,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
       const ca = Math.cos(a * Math.PI / 4), sa = Math.sin(a * Math.PI / 4);
       if (!isLand(lon + 1.2 * ca * k, lat + 1.2 * sa)) coast = true;
     }
-    const hill = relief(lon, lat);                          // inside a mountain range: a little larger and brighter
+    const hill = relief(lon, lat);
     tmpPos.set([x, y, z, spacing * (coast ? 0.52 : 0.43) * (hill ? 1.12 : 1)], count * 4);
     tmpAux[count * 3] = 0; tmpAux[count * 3 + 1] = (Math.sin(i * 12.9898) * 43758.5453 % 1) * 6.2832; tmpAux[count * 3 + 2] = hill;
     tmpGeo[count * 2] = (lon + 180) / 360; tmpGeo[count * 2 + 1] = (90 - lat) / 180;
@@ -300,23 +279,17 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
   dotGeo.setAttribute('aAux', new THREE.InstancedBufferAttribute(tmpAux.slice(0, count * 3), 3));
   dotGeo.setAttribute('aGeo', new THREE.InstancedBufferAttribute(tmpGeo.slice(0, count * 2), 2));
   dotGeo.instanceCount = count;
-  /* One dot shader for the coarse set (the first view: city-table lights in aAux.x) and the fine set (the detail:
-     lights from the two images, sizes from their own spacing). Both materials carry the same source, so three.js
-     links one program for the two; the fine set adds no compile when it lands.
-     Fine dots (uFine 1) are drawn at their true size (radius x device px per unit) but never under MIN_R device
-     px; below that the dot's light is scaled by (true / drawn)^2, so a field of sub-pixel dots reads as an even tone
-     at orbit instead of piling up into a blown-out blob, and becomes a halftone as the view comes closer. */
   const dotMaterial = fine => new THREE.ShaderMaterial({
     uniforms: {
-      ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uTime', 'uFocus', 'uZoom', 'uDotK', 'uObjPx', 'uFootN', 'uFootK'),
+      ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uTime', 'uFocus', 'uZoom', 'uDotK', 'uObjPx', 'uFootN', 'uFootK', 'uFront'),
       uLightsW: TX.lightsW, uLightsJ: TX.lightsJ, uDprD: U.uDpr, uFine: { value: fine ? 1 : 0 }, uMeshA: { value: fine ? 0 : 1 },
-      uFarK: { value: 5 },   // the tile's far dots at orbit: radius x the tile cells across a block (5, the phone 10)
-      cIce: col(C.ice), cTeal: col(C.teal), cDeep: col(C.deep), cEvent: col(C.event), cEventHot: col(C.eventHot), cHot: col(C.signalHot),
+      uFarK: { value: 5 },
+      cIce: col(C.ice), cTeal: col(C.teal), cDeep: col(C.deep), cEvent: col(C.spark), cEventHot: col(C.sparkHot), cHot: col(C.signalHot), cDusk: col(C.event),
     },
-    vertexShader: /* glsl */`
+    vertexShader: GLSL_BENT + `
       attribute vec4 aPos; attribute vec3 aAux;   // x city light (coarse), y flicker phase, z relief (0|1)
       attribute vec2 aGeo;                        // u, v on the world's equirectangular images (row 0 = 90N)
-      uniform vec3 uSun, cIce, cTeal, cDeep, cEvent, cHot, uFootN, uFootK; uniform float uTime, uReveal, uZoom, uDotK, uObjPx, uFine, uMeshA; uniform vec4 uFocus;
+      uniform vec3 uSun, cIce, cTeal, cDeep, cDusk, cHot, uFootN, uFootK; uniform float uTime, uReveal, uZoom, uDotK, uObjPx, uFine, uMeshA; uniform vec4 uFocus;
       uniform sampler2D uLightsW, uLightsJ; uniform float uDprD, uFarK;
       #ifdef GLOW
       uniform float uGlowPx;
@@ -346,6 +319,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         }
         float glow = far ? 0.0 : city * night * tw;
         float lit = uFocus.w * step(0.99972, dot(n, uFocus.xyz));
+        if (uFine > 0.5 && glow <= 0.002 && lit < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // the land is the ball's own fine lines: of the dots on the picture only the cities' stand, as its sparks
         float q = (glow > 0.002 || lit > 0.5) ? 2.2 : 1.0;
         float zk = uFine > 0.5 ? mix(1.0, 0.62, uZoom) : mix(1.0, 0.62, uZoom) * uDotK;
         float r = aPos.w * rev * (0.8 + 0.25 * glow * glow + (glow > 0.002 ? 0.0 : 0.2)) * (far ? 0.75 : 1.0) * (1.0 + 0.5 * lit) * zk;
@@ -369,7 +343,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
           // never larger than 1.7 css px: the coarser world beside the tile stays a halftone below orbit
           float rpx = min(r * uObjPx, 1.7 * uDprD), rd = max(rpx, 0.75);
           r = rpx / uObjPx;
-          vA *= min(1.0, 1.15 * (rpx * rpx) / (rd * rd));   // a sub-pixel dot keeps its light, not its size (2.2 as first built: too pale by day)
+          vA *= min(1.0, (rpx < 0.75 ? 1.15 : 1.0) * (rpx * rpx) / (rd * rd));   // a sub-pixel dot keeps its light, not its size (2.2 as first built: too pale by day)
           r *= rd / max(rpx, 1e-6);
           q = (glow > 0.002 && rd > 1.6) ? 2.2 : 1.0;     // a lit fine dot gets its halo only once it is a real halftone dot
         }
@@ -392,7 +366,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         vec3 base = mix(nightCol, dayCol, smoothstep(-0.10, 0.10, ndl));
         // the one sanctioned cyan->warm transition: a narrow dusk band at the terminator, on the land
         float dusk = exp(-pow((ndl + 0.03) / ${TWILIGHT.width.toFixed(4)}, 2.0));
-        base = mix(base, cEvent * 0.42, dusk * ${TWILIGHT.land.toFixed(3)});
+        base = mix(base, cDusk * 0.42, dusk * ${TWILIGHT.land.toFixed(3)});
         base *= 1.0 + 0.30 * aAux.z;                                                  // relief: the same dot, a little brighter
         base *= far ? 0.0 : mix(0.98, 0.80, pow(1.0 - clamp(ndv, 0.0, 1.0), 2.2));   // a ball: a little less toward its edge
         // F1a: full brightness inside the eye's footprint, falling off smoothly outside it (Japan is the brightest
@@ -404,9 +378,9 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         #ifndef GLOW
         if (uFine > 0.5) vGlow *= mix(0.30, 0.62, smoothstep(0.55, 0.95, glow));   // the light itself is the ball's (the night picture): the dots are its sparks. The coarse set has no picture under it and keeps its own
         #endif
-        gl_Position = (r < 1e-5 || vA < 0.002) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
+        gl_Position = (r < 1e-5 || vA < 0.002) ? vec4(2.0, 2.0, 2.0, 1.0) : bent(projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0));
       }`,
-    fragmentShader: GLSL_GLOBE + /* glsl */`
+    fragmentShader: GLSL_GLOBE + `
       uniform vec3 cEvent, cEventHot;
       varying vec2 vUv; varying vec3 vCol; varying float vGlow; varying float vQuad; varying float vA;
       void main(){
@@ -416,7 +390,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
         float e = vGlow;
         #ifdef GLOW
-        gl_FragColor = vec4((cEvent * e * 2.1 + cEventHot * e * e * e * 2.6 * (1.0 - smoothstep(0.0, 0.7, d))) * disc * vA * globeK() * uGlowGain, 1.0);
+        gl_FragColor = vec4((cEvent * e * 2.1 + cEventHot * e * e * e * 2.6 * (1.0 - smoothstep(0.0, 0.7, d))) * disc * vA * holoK() * uGlowGain, 1.0);
         return;
         #endif
         vec3 c = vCol * disc;
@@ -424,16 +398,14 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         c += cEventHot * e * e * e * 2.6 * (1.0 - smoothstep(0.0, 0.7, d));
         c += cEvent * e * e * 0.30 * exp(-d * d * 1.1) * (1.0 - smoothstep(vQuad * 0.6, vQuad, d));
         c += vCol * 0.10 * exp(-d * d * 1.5) * step(1.5, vQuad) * (1.0 - smoothstep(vQuad * 0.6, vQuad, d));
-        gl_FragColor = vec4(toSRGB(tonemap(c)) * vA * globeK(), 1.0);
+        gl_FragColor = vec4(toSRGB(tonemap(c)) * vA * holoK(), 1.0);
       }`,
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   });
   const dotMat = dotMaterial(false);
   const dotMesh = add(new THREE.Mesh(dotGeo, dotMat), 3, { screen: true });
-  let fineMesh = null, fineDots = null, detailK = 0, detailOn = false;   // the fine set, once it has landed
-  let litGeo = null, litCount = null;                                    // GP1: its dots that a night light can reach
-  /* GV4, the speed governor's dot density: under 1 the fine set is drawn from a thinned copy (every dot whose own
-     random phase is under the share, each a little larger so the land keeps its tone), built once per share. */
+  let fineMesh = null, fineDots = null, detailK = 0, detailOn = false;
+  let litGeo = null, litCount = null;
   let density = 1, fullGeo = null, thinGeo = null, thinK = 0;
   function applyDensity() {
     if (!fineMesh) return;
@@ -451,7 +423,6 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     }
     fineMesh.geometry = thinGeo;
   }
-  /** The share of the fine dots that is drawn, 0.3 to 1 (1: all of them). Holds for a detail that lands later. */
   function setDensity(k) { density = Math.max(0.3, Math.min(1, k)); applyDensity(); }
   const fineGeoOf = d => {
     const g = quad(new THREE.InstancedBufferGeometry());
@@ -462,54 +433,46 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     return g;
   };
 
-  // ---------------------------------------------------------------- atmosphere (back-face shell): cyan only, thin, edge-weighted
-  const atmoMat = new THREE.ShaderMaterial({
-    uniforms: { ...pick(U, 'uSun', 'uExposure', 'uReveal'), cSignal: col(C.signal), cHot: col(C.signalHot) },
-    vertexShader: /* glsl */`
-      varying vec3 vW;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: GLSL_GLOBE + /* glsl */`
-      uniform vec3 uSun, cSignal, cHot; uniform float uReveal;
-      varying vec3 vW;
+  const airMat = new THREE.ShaderMaterial({
+    uniforms: { ...pick(U, 'uSun', 'uExposure', 'uReveal', 'uDpr', 'uRise', 'uAirK', 'uWords', 'uFront'), cSignal: col(C.signal), cHot: col(C.signalHot), cDeep: col(C.deep), cEvent: col(C.event), cEventHot: col(C.eventHot) },
+    vertexShader: `
+      void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: GLSL_GLOBE + `
+      uniform vec3 uSun, cSignal, cHot, cDeep, cEvent, cEventHot, uRise; uniform float uReveal, uDpr, uAirK; uniform vec4 uWords;
       void main(){
-        vec3 dir = normalize(vW - cameraPosition);
-        vec3 cp = cameraPosition + dir * dot(-cameraPosition, dir);   // closest approach to the centre
-        float h = length(cp);
-        float a = clamp((1.045 - h) / 0.045, 0.0, 1.0);
-        float g = pow(a, 4.0) * 0.55 + pow(a, 14.0) * 0.55;           // short falloff + thin hot limb
-        float ndl = dot(cp / h, uSun);
-        float day = smoothstep(-0.06, 0.4, ndl);
-        float term = exp(-pow(ndl / 0.28, 2.0));
-        vec3 c = cSignal * g * (0.06 + 0.55 * day + 0.55 * term);
-        // F1a, the sun: a thin line of atmosphere on the sunlit edge (the last 0.4% of the radius, day side only)
-        c += cHot * smoothstep(0.990, 0.9985, h) * (1.0 - smoothstep(1.0, 1.004, h)) * smoothstep(0.05, 0.6, ndl) * 0.9;
-        gl_FragColor = vec4(toSRGB(tonemap(c * 0.55)) * uReveal * globeK() * (1.0 - ballCover()), 1.0);   // where the ball ends, by the ball's own smooth edge (its depth cut it in steps)
+        ${AIR_GLSL}
+        gl_FragColor = vec4(toSRGB(tonemap(c * uAirK)) * uReveal * holoK(), 1.0);
       }`,
     side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   });
-  add(new THREE.Mesh(new THREE.SphereGeometry(1.065, 128, 64), atmoMat), 4, { screen: true });
+  const airMesh = add(new THREE.Mesh(new THREE.SphereGeometry(1.065, 128, 64), airMat), 4, { screen: true });
+  const hazeMat = new THREE.ShaderMaterial({
+    uniforms: pick(U, 'uReveal', 'uDpr', 'uHazeK', 'uWords', 'uFront'),
+    vertexShader: `
+      void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: GLSL_GLOBE + `
+      uniform float uReveal, uDpr, uHazeK; uniform vec4 uWords;
+      void main(){
+        ${HAZE_GLSL}
+        hz *= uReveal * holoK(); gl_FragColor = vec4(${shownGL(HAZE.colour)} * hz, hz);
+      }`,
+    side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const hazeMesh = add(new THREE.Mesh(airMesh.geometry, hazeMat), 4);
 
-  // ---------------------------------------------------------------- markers (data)
   const v3 = (p, r = 1) => new THREE.Vector3(p[0] * r, p[1] * r, p[2] * r);
   const xyz = pl => latLonToXYZ(pl.lat, pl.lon);
   const TOKYO_OBJ = v3(xyz(TOKYO), 1.02);
 
-  // ---------------------------------------------------------------- surface markers (discs, one-shot pulse rings, area circles)
-  /* Types: 0 Tokyo core disc · 1 pulse ring · 2 the disc where the amber line starts · 3 a photo AREA: an open circle the size of
-     "about here" (its km radius, never under MARK_MIN_PX css px so it still reads as a circle), no pin,
-     no tick, nothing at a spot. Hover/focus (uHover = the mark's id) brightens it.
-     The orbit level draws the American areas only (plan, step 1b): the Japanese ones belong to the Japan
-     map (step 3), and at this scale they would sit on Tokyo's and Osaka's hot cores (a cyan line on an
-     amber core reads near-white) where Tokyo's own mark is the one mark on Japan. */
   const MARK_MIN_PX = 4;
-  let markMesh, arcMesh, spriteMesh;   // GP1: the glow's sources among the small pieces
+  let markMesh, arcMesh, spriteMesh;
   const marks = AREAS.filter(a => a.region === 'us').map((a, i) => ({ ...a, area: a.id, id: i + 2, obj: v3(xyz(a), 1.003) }));
   {
     const rows = [];
     const row = (p, size, c, type, phase, id) => rows.push([...p, size, c.x, c.y, c.z, type, phase, id]);
     const tk = xyz(TOKYO), dl = xyz(START);
-    row(tk, TOKYO_MARK, C.eventHot, 0, 0, 0);   // F1a: one small amber point (its quad, MARK_Q x, under 12 px across)
-    row(tk, 0.04, C.event, 1, 0, 0);            // the arrival's two one-shot pulses, kept inside the footprint
+    row(tk, TOKYO_MARK, C.eventHot, 0, 0, 0);
+    row(tk, 0.04, C.event, 1, 0, 0);
     row(tk, 0.04, C.event, 1, 0.35, 0);
     row(dl, 0.0085, C.event, 2, 0, 1);
     marks.forEach(mk => row(xyz(mk), mk.km / 6371, C.signal, 3, 0, mk.id));
@@ -518,30 +481,32 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     g.setAttribute('aPos', a(4, 0, 4)); g.setAttribute('aCol', a(4, 4, 8)); g.setAttribute('aMeta', a(2, 8, 10));
     g.instanceCount = rows.length;
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...pick(U, 'uTime', 'uExposure', 'uReveal', 'uHover', 'uPulse0', 'uZoom', 'uPx', 'uDpr', 'uMarkK'), uMinPx: { value: MARK_MIN_PX } },
-      vertexShader: /* glsl */`
+      uniforms: { ...pick(U, 'uTime', 'uExposure', 'uReveal', 'uHover', 'uPulse0', 'uRings', 'uZoom', 'uPx', 'uDpr', 'uMarkK'), uMinPx: { value: MARK_MIN_PX } },
+      vertexShader: GLSL_BENT + `
         attribute vec4 aPos; attribute vec4 aCol; attribute vec2 aMeta;
-        uniform float uTime, uReveal, uHover, uPulse0, uZoom, uPx, uMinPx, uMarkK;
+        uniform float uTime, uReveal, uHover, uPulse0, uRings, uZoom, uPx, uMinPx, uMarkK;
         varying vec2 vUv; varying vec3 vCol; varying float vType; varying float vA;
         void main(){
           vec3 n = aPos.xyz; float s = aPos.w * mix(1.0, 0.4, uZoom); float a = 1.0;
-          if (aCol.w == 1.0) {   // fires once per trigger (arrival, acquisition), never on a timer
-            float ph = (uTime - uPulse0) / 1.5 - aMeta.x;
-            a = ph < 0.0 || ph > 1.0 ? 0.0 : pow(1.0 - ph, 1.7);
+          float since = uTime - uPulse0;
+          if (aCol.w == 1.0) {   // Tokyo's rings, once a trigger, never on a timer: two at the arrival, one when the line's light lands
+            float ph = since / 1.5 - aMeta.x;
+            a = ph < 0.0 || ph > 1.0 || (aMeta.x > 0.0 && uRings < 1.5) ? 0.0 : pow(1.0 - ph, 1.7);
             s *= 0.12 + 0.88 * clamp(ph, 0.0, 1.0);
           }
           float hov = abs(aMeta.y - uHover) < 0.5 ? 1.0 : 0.0;
           if (aCol.w == 2.0) s *= 1.0 + 0.9 * hov;
           if (aCol.w == 3.0) s = max(s, uMinPx * uPx);
-          if (aCol.w == 0.0) s = aPos.w * uMarkK;   // F1a: Tokyo stays one small point below orbit too
+          float lit = aCol.w == 0.0 && since > 0.0 ? exp(-since * 2.6) : 0.0;   // Tokyo's own point brightens as it is reached
+          if (aCol.w == 0.0) s = aPos.w * uMarkK * (1.0 + 0.45 * lit);   // F1a: Tokyo stays one small point below orbit too
           vec3 ref = abs(n.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
           vec3 t = normalize(cross(ref, n)); vec3 b = cross(n, t);
           float q = aCol.w == 1.0 ? 1.0 : (aCol.w == 3.0 ? 1.35 : ${MARK_Q.toFixed(2)});
           vec3 p = n * 1.003 + (t * position.x + b * position.y) * s * q;
-          vUv = position.xy * q; vCol = aCol.rgb * (1.0 + (aCol.w == 3.0 ? 1.3 : 1.0) * hov); vType = aCol.w; vA = a * smoothstep(0.6, 1.0, uReveal);
-          gl_Position = a < 0.001 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
+          vUv = position.xy * q; vCol = aCol.rgb * (1.0 + (aCol.w == 3.0 ? 1.3 : 1.0) * hov + 1.2 * lit); vType = aCol.w; vA = a * smoothstep(0.6, 1.0, uReveal);
+          gl_Position = a < 0.001 ? vec4(2.0, 2.0, 2.0, 1.0) : bent(projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0));
         }`,
-      fragmentShader: GLSL_GLOBE + /* glsl */`
+      fragmentShader: GLSL_GLOBE + `
         uniform float uDpr;
         varying vec2 vUv; varying vec3 vCol; varying float vType; varying float vA;
         void main(){
@@ -568,12 +533,11 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         }`,
       transparent: true, depthWrite: false,
     });
-    markMesh = add(new THREE.Mesh(g, maxBlend(m)), 5);
+    markMesh = add(new THREE.Mesh(g, maxBlend(m)), 12);
   }
 
-  // ---------------------------------------------------------------- the amber line to Tokyo: draws on once, then rests as a faint line
   const ARC_A = v3(xyz(START)), ARC_B = v3(xyz(TOKYO));
-  const ARC_W = Math.acos(ARC_A.dot(ARC_B)), ARC_S = Math.sin(ARC_W), ARC_LIFT = 0.22 * Math.min(1, ARC_W / 1.6);   // as high as it is long: from Dallas and farther, 0.22 Earth radii
+  const ARC_W = Math.acos(ARC_A.dot(ARC_B)), ARC_S = Math.sin(ARC_W), ARC_LIFT = 0.22 * Math.min(1, ARC_W / 1.6);
   function arcPoint(t, out) {
     const ka = Math.sin((1 - t) * ARC_W) / ARC_S, kb = Math.sin(t * ARC_W) / ARC_S, lift = 1.003 + ARC_LIFT * Math.sin(Math.PI * t);
     return out.set((ARC_A.x * ka + ARC_B.x * kb) * lift, (ARC_A.y * ka + ARC_B.y * kb) * lift, (ARC_A.z * ka + ARC_B.z * kb) * lift);
@@ -596,20 +560,20 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     g.setIndex(idx);
     arcMat = new THREE.ShaderMaterial({
       uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uRes', 'uDpr'), uDraw: { value: 0 }, uHeadK: { value: 0 }, cEvent: col(C.event), cEventHot: col(C.eventHot) },
-      vertexShader: /* glsl */`
-        attribute vec3 aNext; attribute float aSide; attribute float aT; uniform vec2 uRes; uniform float uDpr;
+      vertexShader: GLSL_BENT + `
+        attribute vec3 aNext; attribute float aSide; attribute float aT; uniform float uDpr;
         varying float vSide; varying float vT;
         void main(){
           vec3 w = (modelMatrix * vec4(position, 1.0)).xyz, wn = (modelMatrix * vec4(aNext, 1.0)).xyz;
           vec3 tg = normalize(wn - w); vec3 sd = normalize(cross(tg, normalize(cameraPosition - w)));
           /* as wide as at the Earth's own size and never wider on the screen (3 css px): the camera comes down close by the line, and set in Earth radii alone it swelled into a bar across the ring */
-          float px = 2.0 * uDpr * -(viewMatrix * vec4(w, 1.0)).z / (projectionMatrix[1][1] * uRes.y);   // a css px here, in Earth radii
+          vec4 here = viewMatrix * vec4(w, 1.0); float px = 2.0 * uDpr * -here.z / (projectionMatrix[1][1] * uRes.y * swell(projectionMatrix * here));   // a css px here, in Earth radii
           w += sd * aSide * min(0.0042, 1.5 * px);
           vSide = aSide; vT = aT;
-          gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+          gl_Position = bent(projectionMatrix * viewMatrix * vec4(w, 1.0));
         }`,
-      fragmentShader: GLSL_GLOBE + /* glsl */`
-        uniform float uDraw, uHeadK, uReveal; uniform vec3 cEvent, cEventHot;
+      fragmentShader: GLSL_GLOBE + `
+        uniform float uDraw, uHeadK, uReveal; uniform vec2 uRun; uniform vec3 cEvent, cEventHot;   // uRun: where on the line its light is, and how strong
         varying float vSide; varying float vT;
         void main(){
           if (vT > uDraw) discard;
@@ -619,6 +583,10 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
           float d = uDraw - vT;
           float head = exp(-d * 9.0) * uHeadK;
           vec3 c = cEvent * (0.16 * ends * uReveal + 2.4 * head) * core + cEventHot * pow(head, 3.0) * 1.6 * core;
+          if (uRun.y > 0.0) {   // the light on its way: a small head and a short tail behind it
+            float b = (uRun.x - vT) * ${ARC_W.toFixed(4)}, run = (b > 0.0 ? exp(-b / ${RUN.tail.toFixed(3)}) : exp(-b * b / 2.0e-4)) * uRun.y;
+            c += (cEvent * 2.3 * run + cEventHot * pow(run, 3.0) * 2.4) * core;
+          }
           #ifdef GLOW
           gl_FragColor = vec4(c * globeK() * uGlowGain, 1.0);
           return;
@@ -627,11 +595,11 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    arcMesh = add(new THREE.Mesh(g, arcMat), 7);
+    arcMat.uniforms.uRun = { value: new THREE.Vector2(0, 0) };
+    arcMesh = add(new THREE.Mesh(g, arcMat), 13);
   }
 
-  // ---------------------------------------------------------------- additive halo sprites (the line's start, its head)
-  const headObj = new THREE.Vector3(), headAmp = { value: 0 };
+  const headObj = new THREE.Vector3(), headAmp = { value: 0 }, headSize = { value: 1 };
   {
     const rows = [
       [...v3(xyz(START), 1.004).toArray(), 0.05, C.event.x, C.event.y, C.event.z, 1],
@@ -642,20 +610,20 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     g.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(r => r.slice(4, 8))), 4));
     g.instanceCount = rows.length;
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uMarkK'), uHead: { value: headObj }, uHeadAmp: headAmp },
-      vertexShader: GLSL_COMMON + /* glsl */`
-        attribute vec4 aPos; attribute vec4 aCol; uniform vec3 uHead; uniform float uHeadAmp, uReveal, uMarkK;
+      uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uMarkK'), uHead: { value: headObj }, uHeadAmp: headAmp, uHeadSize: headSize },
+      vertexShader: GLSL_BENT + GLSL_COMMON + `
+        attribute vec4 aPos; attribute vec4 aCol; uniform vec3 uHead; uniform float uHeadAmp, uHeadSize, uReveal, uMarkK;
         varying vec2 vUv; varying vec3 vCol; varying float vA;
         void main(){
           vec3 c = aCol.w == 2.0 ? uHead : aPos.xyz;
           vec4 w = modelMatrix * vec4(c, 1.0);
           float vis = sphereVis(cameraPosition, w.xyz);
           float a = aCol.w == 2.0 ? uHeadAmp : (aCol.w == 0.0 ? 0.66 : 0.7);
-          vec4 mv = viewMatrix * w; mv.xy += position.xy * aPos.w * uMarkK;
+          vec4 mv = viewMatrix * w; mv.xy += position.xy * aPos.w * uMarkK * (aCol.w == 2.0 ? uHeadSize : 1.0);
           vUv = position.xy; vCol = aCol.rgb; vA = a * vis * smoothstep(0.5, 1.0, uReveal);
-          gl_Position = vA < 0.001 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+          gl_Position = vA < 0.001 ? vec4(2.0, 2.0, 2.0, 1.0) : bent(projectionMatrix * mv);
         }`,
-      fragmentShader: GLSL_GLOBE + /* glsl */`
+      fragmentShader: GLSL_GLOBE + `
         varying vec2 vUv; varying vec3 vCol; varying float vA;
         void main(){
           float d = length(vUv);
@@ -669,15 +637,9 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
         }`,
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     });
-    spriteMesh = add(new THREE.Mesh(g, maxBlend(m)), 8);
+    spriteMesh = add(new THREE.Mesh(g, maxBlend(m)), 14);
   }
 
-  // ---------------------------------------------------------------- F1a: thin lines on the surface: the eye's footprint and the coasts
-  /* One mesh, instanced segments drawn as screen-space ribbons of a fixed css width, depth-tested against the body so
-     the far side is hidden like the other lines. kind 0: the footprint (one thin cyan circle round Japan, no fill;
-     only while JAPAN is pointed at, and gone below orbit), 1: the world coast (Japan's width, at the strength the Japan coast falls to outside the
-     footprint, so the whole world's outline reads alike), 2: the Japan coast (brighter inside the footprint, falling
-     off to the world's strength outside it). The first view draws the footprint alone; the coasts join it when the detail lands (not on lite). */
   const FOOT_SEG = 120;
   const footSegs = new Float32Array(FOOT_SEG * 7);
   {
@@ -689,7 +651,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
   }
   const lineGeo = segs => {
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], 3));   // x: which end, y: which side
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], 3));
     g.setIndex([0, 2, 1, 1, 2, 3]);
     const buf = new THREE.InstancedInterleavedBuffer(segs, 7);
     g.setAttribute('aA', new THREE.InterleavedBufferAttribute(buf, 3, 0));
@@ -699,46 +661,44 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     return g;
   };
   const lineMat = new THREE.ShaderMaterial({
-    uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uRes', 'uDpr', 'uFootN', 'uFootK', 'uFootA', 'uFootP', 'uZoom'), cSignal: col(C.signal), cIce: col(C.ice) },
-    vertexShader: /* glsl */`
+    uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uRes', 'uDpr', 'uFootN', 'uFootK', 'uFootA', 'uFootP', 'uZoom', 'uFront'), cSignal: col(C.signal), cIce: col(C.ice) },
+    vertexShader: GLSL_BENT + `
       attribute vec3 aA, aB; attribute float aKind;
-      uniform vec2 uRes; uniform float uDpr, uFootA, uFootP, uReveal; uniform vec3 uFootN, uFootK;
+      uniform float uDpr, uFootA, uFootP, uReveal; uniform vec3 uFootN, uFootK;
       varying float vD; varying float vK; varying float vHw;
       float faceOf(vec3 q){ return smoothstep(0.0, 0.2, dot(normalize(mat3(modelMatrix) * q), normalize(cameraPosition - (modelMatrix * vec4(q, 1.0)).xyz))); }
       void main(){
-        vec4 ca = projectionMatrix * modelViewMatrix * vec4(aA, 1.0), cb = projectionMatrix * modelViewMatrix * vec4(aB, 1.0);
+        float low = 1.0 - 0.0013 * (2.0 - uRound.y);   // the lines stand 1.5 thousandths over the ball; in the rounder view they lie down on it, so that they meet the map's own at the front and not two pixels beside them
+        vec4 ca = bent(projectionMatrix * modelViewMatrix * vec4(aA * low, 1.0)), cb = bent(projectionMatrix * modelViewMatrix * vec4(aB * low, 1.0));
         vec2 sa = ca.xy / ca.w * uRes * 0.5, sb = cb.xy / cb.w * uRes * 0.5;
         vec2 d = sb - sa; vec2 dir = dot(d, d) > 1e-8 ? normalize(d) : vec2(1.0, 0.0); vec2 nrm = vec2(-dir.y, dir.x);
         vec4 c = position.x > 0.5 ? cb : ca;
         vec3 p = position.x > 0.5 ? aB : aA;
-        float core = aKind < 0.5 ? 0.55 : 0.45;       // half the line's width, css px
+        float core = aKind < 0.5 ? 0.50 : 0.32;       // half the line's width, css px
         float hw = core * uDpr + 1.0;                                          // device px, with room for the edge's AA
         c.xy += nrm * position.y * hw / (uRes * 0.5) * c.w;
         vD = position.y * hw; vHw = core * uDpr;
-        // brightness: the footprint (gone below orbit), the world coast, the Japan coast by the footprint's falloff down to the world's
+        // brightness (on a small ball, a phone's, the coasts stand closer together and are quieter): the footprint (gone below orbit), the world coast, the Japan coast by the footprint's falloff down to the world's
         float f = smoothstep(uFootK.y, uFootK.x, dot(normalize(p), uFootN));
         float fa = faceOf(aA), fb = faceOf(aB), on = (aKind < 0.5 ? uFootA * uFootP : 1.0) * smoothstep(0.6, 1.0, uReveal);
-        vK = (aKind < 0.5 ? 0.85 : (aKind < 1.5 ? 0.36 : mix(0.36, 0.66, f))) * (position.x > 0.5 ? fb : fa) * on;
+        vK = (aKind < 0.5 ? 0.85 : (aKind < 1.5 ? 0.42 : mix(0.42, 0.68, f)) * mix(0.62, 1.0, smoothstep(110.0, 230.0, uLens.z / uDpr))) * (position.x > 0.5 ? fb : fa) * on;
         /* a piece is drawn whole or not at all: decided for each end by itself, a piece across the Earth's edge kept its near
            end and had its far end sent out of the picture, and was drawn as a thin ray to the page's corner */
         gl_Position = max(fa, fb) < 0.003 || on < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : c;
       }`,
-    fragmentShader: GLSL_GLOBE + /* glsl */`
+    fragmentShader: GLSL_GLOBE + `
       uniform vec3 cSignal, cIce;
       varying float vD; varying float vK; varying float vHw;
       void main(){
         float a = 1.0 - smoothstep(vHw - 0.5, vHw + 0.5, abs(vD));
         vec3 c = mix(cSignal, cIce, 0.35) * a * vK;
-        gl_FragColor = vec4(toSRGB(tonemap(c)) * globeK(), 1.0);
+        gl_FragColor = vec4(toSRGB(tonemap(c)) * holoK(), 1.0);
       }`,
     transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
   });
   const lines = add(new THREE.Mesh(lineGeo(footSegs), lineMat), 5, { screen: true });
   let coastCount = 0;
 
-  // ---------------------------------------------------------------- orbit: a thin tilted ellipse at 1.45 R, screen-space neon ribbon, drawn by the satellite
-  /* Brightest just behind the satellite and falling away along the way it came (it goes round with a falling angle, eye.mjs), to
-     TRAIL_REST of its light: a trail, not a ring to be read. */
   const TRAIL_REST = 0.13, TRAIL_FALL = 1.15;
   let orbit;
   {
@@ -754,8 +714,8 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1));
     g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uRes', 'uDpr', 'uZoom', 'uEyeA'), cSignal: col(C.signal), cHot: col(C.signalHot) },
-      vertexShader: /* glsl */`
+      uniforms: { ...pick(U, 'uExposure', 'uReveal', 'uRes', 'uDpr', 'uZoom', 'uEyeA'), cSignal: col(C.orbit), cHot: col(C.orbit) },
+      vertexShader: `
         attribute vec3 aNext; attribute float aSide;
         uniform vec2 uRes; uniform float uDpr;
         varying float vD; varying float vNear; varying vec2 vAt;
@@ -771,32 +731,36 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
           vNear = (modelViewMatrix * vec4(position, 1.0)).z - (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z;
           gl_Position = c0;
         }`,
-      fragmentShader: GLSL_GLOBE + /* glsl */`
+      fragmentShader: GLSL_GLOBE + `
         uniform vec3 cSignal, cHot; uniform float uReveal, uZoom, uEyeA;
         varying float vD; varying float vNear; varying vec2 vAt;
         void main(){
           float d = abs(vD);
           float core = 1.0 - smoothstep(0.25, 0.85, d);           // ~1.1 css px hot line
-          float glow = exp(-d * 0.9) * 0.16 + exp(-d * 0.3) * 0.025;   // soft but short: no haze
+          float glow = (exp(-d * 0.9) * 0.16 + exp(-d * 0.3) * 0.025) * (1.0 - smoothstep(3.0, 6.6, d));   // soft but short: no haze; and out before the ribbon's edge (7 px), or that edge is a hard line in the dark
           float k = mix(0.55, 1.0, smoothstep(-1.2, 1.2, vNear)) * smoothstep(0.3, 1.0, uReveal) * (1.0 - smoothstep(0.0, 0.5, uZoom));
           float back = mod(atan(vAt.y, vAt.x) - uEyeA, 6.2831853);   // radians behind the satellite
-          k *= mix(${TRAIL_REST.toFixed(2)}, 1.0, exp(-back * ${TRAIL_FALL.toFixed(2)}));
-          vec3 c = (cSignal * (core * 0.55 + glow) + cHot * core * 0.12) * k;
+          k *= mix(${TRAIL_REST.toFixed(2)}, 1.0, exp(-back * ${TRAIL_FALL.toFixed(2)}) * smoothstep(0.0, 0.06, back));   // it comes up within the satellite's own width: a hard start showed beside its body
+          vec3 c = (cSignal * glow * 0.25 + cHot * core * 0.85) * k;   // a thin line, next to no glow
           gl_FragColor = vec4(toSRGB(tonemap(c)) * globeK(), 1.0);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    orbit = add(new THREE.Mesh(g, m), 10, { parent: root, screen: true });   // in the scene, not the earth: it does not spin with the land
-    orbit.rotation.set(0.075, 0, -0.06);           // nearly edge-on, a slight roll
+    orbit = add(new THREE.Mesh(g, m), 10, { parent: root, screen: true });
+    orbit.rotation.set(ORBIT_TILT, 0, -0.06);
   }
 
-  // ---------------------------------------------------------------- sun from the real date (or a fixed hour)
-  const sunObj = new THREE.Vector3();
+  const sunObj = new THREE.Vector3(), sunNow = new THREE.Vector3(), POLE = new THREE.Vector3(0, 1, 0);
+  let ahead = 0;
+  function putSun(p) { sunNow.set(p[0], p[1], p[2]).normalize(); turnSun(); }
+  function turnSun() { sunObj.copy(sunNow); if (ahead) sunObj.applyAxisAngle(POLE, -ahead * 15 * DEG); }
+  function setDay(hours) { if (hours !== ahead) { ahead = hours; turnSun(); } }
+  const when = (picked = null) => {
+    const now = Date.now(); if (!ahead) return now;
+    const from = picked == null ? now : (Math.floor((now + 9 * 3600000) / 86400000) * 24 - 9 + picked) * 3600000;
+    return Math.round((from + ahead * 3600000) / 600000) * 600000;
+  };
   const sunLive = sunHour == null;
-  /* The real sun is the almanac's (sky-math sunSubpoint, about 0.01 degree), in the frame the stars use, so the
-     day/night line, the eye's shadow and the sky agree. Until F1 this was a mean-time hour angle with a sine
-     declination and no equation of time: up to 4 degrees west or east of the true sun through the year (1.86
-     at the March 2024 equinox). A fixed hour (the ?sun= switch) keeps that simple form: it is a test dial. */
   function setSun(h) {
     let lat, lon;
     if (h == null) ({ lat, lon } = sunSubpoint(Date.now()));
@@ -806,38 +770,25 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
       lat = 23.44 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365.25);
       lon = 180 - (h * 60) / 4; lon = ((lon + 540) % 360) - 180;
     }
-    const p = latLonToXYZ(lat, lon); sunObj.set(p[0], p[1], p[2]).normalize();
+    putSun(latLonToXYZ(lat, lon));
   }
   setSun(sunLive ? null : ((sunHour % 24) + 24) % 24);
 
-  // ---------------------------------------------------------------- composition
-  /* F1a (design 14.2): at rest Japan faces the viewer at the centre of the disc. The idle turn is a slow sway of a
-     few degrees round that pose (SWAY_*), no longer a full turn every 180 s, so Japan never leaves the view. */
   const japanV = v3(xyz(JAPAN));
   const BASE_SPIN = Math.atan2(-japanV.x, japanV.z);
   const BASE_TILT = Math.max(-0.6, Math.min(1.0, JAPAN.lat * DEG));
   let spin = BASE_SPIN, tilt = BASE_TILT, vel = 0, swayT = 0;
   const L = { w: 1, h: 1, cx: 0, cy: 0, r: 1, dpr: 1 };
-  /* The descent. The orbit camera sits at D0, where the whole Earth fills the disc. Going down a level brings the
-     camera closer AND widens its lens, so the Earth's edge stays on the ring at every level and the Earth is always
-     seen as a ball: the ground under the viewer swells toward them and the rest curves away to the edge (a dolly
-     zoom). As first built (step 2) the camera came closer through the same narrow lens: the ring then showed a
-     patch about 13 degrees across, which has no visible curve, and Japan and Tokyo read as flat maps (the owner,
-     2026-11-26: "shouldn't it be spherical since the globe is for earth?").
-     Z stays what it was to every caller: the magnification of the ground under the viewer, 1 at orbit. Japan is
-     3.6 (the camera about 820 km up) and Tokyo 5.4 (about 350 km, the height of the space station): story.mjs.
-     baseCamera stays at orbit: the eye is drawn with it, so the satellite keeps its size and place over the view
-     while the Earth comes up under it. */
   const baseCamera = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
-  let D0 = 8, zoomZ = 1;
-  const ZOOM_FULL = 8;                  // the zoom at which the prototype's compensation (uZoom) is complete
+  let D0 = 8, zoomZ = 1; const rule = [1, 2, 1];
+  const ZOOM_FULL = 8;
+  let airShare = AIR_STRENGTH, hazeShare = AIR_STRENGTH;
+  function setAir(k, haze = k) { airShare = k; hazeShare = haze; placeCamera(); }
+  function airWords(b, by = 0) { if (b) U.uWords.value.set(b[0], L.h - b[3] + by, b[2], L.h - b[1] + by).multiplyScalar(L.dpr); else U.uWords.value.set(0, 0, 0, 0); }
   function placeCamera() {
-    /* On a lens that keeps the Earth's edge on the ring, the ground under the viewer is magnified by
-       sqrt((d + 1) / (d - 1)) at distance d (in Earth radii, from the centre). Relative to orbit that is Z, which
-       gives d for a Z. The lens is then the one that puts the edge (asin(1 / d) off the axis) on the ring, the same
-       formula resize() uses for the orbit view; the near plane follows the camera down. */
-    const m0 = Math.sqrt((D0 + 1) / (D0 - 1)), K = (m0 * zoomZ) * (m0 * zoomZ);
-    const dist = zoomZ <= 1.0001 ? D0 : (K + 1) / (K - 1);
+    const m0 = Math.sqrt((D0 + 1) / (D0 - 1)), K = (m0 * zoomZ) * (m0 * zoomZ); roundAt(zoomZ, m0 * zoomZ, rule); U.uRound.value.set(...rule);
+    const [, n, N] = rule, t = n / (2 * N * m0 * zoomZ) * Math.tan(Math.asin(N) / n);
+    const dist = zoomZ <= 1.0001 ? D0 : n > PLAIN ? (K + 1) / (K - 1) : (1 + t * t) / (1 - t * t);
     const ndcR = L.r / (L.h / 2);
     camera.position.set(0, 0, dist);
     camera.near = Math.max(0.002, (dist - 1) * 0.25);
@@ -853,13 +804,13 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     U.uDotK.value = Math.pow(zoomZ, -0.45);
     U.uMarkK.value = Math.pow(zoomZ, -0.85);
     U.uObjPx.value = L.r * L.dpr * zoomZ;
-    U.uFootA.value = 1 - Math.min(1, Math.max(0, (zoomZ - 1.05) / 0.75));   // below orbit the ring frames the view: the footprint fades out by 1.8x
+    U.uAirK.value = airAt(zoomZ) * airShare; airMesh.visible = U.uAirK.value > 0; U.uHazeK.value = airAt(zoomZ) * hazeShare; hazeMesh.visible = U.uHazeK.value > 0;
+    U.uFootA.value = 1 - Math.min(1, Math.max(0, (zoomZ - 1.05) / 0.75));
   }
-  /** Z = 1 at orbit. */
   function setZoom(z) { const v = Math.max(1, z); if (v !== zoomZ) { zoomZ = v; placeCamera(); } }
   function resize({ w, h, cx, cy, r, dpr }) {
     Object.assign(L, { w, h, cx, cy, r, dpr });
-    const ndcR = r / (h / 2), tanHalf = Math.tan(22 * DEG / 2);   // the whole-Earth lens
+    const ndcR = r / (h / 2), tanHalf = Math.tan(22 * DEG / 2);
     const dist = 1 / Math.sin(Math.atan(ndcR * tanHalf));
     D0 = dist;
     camera.aspect = w / h;
@@ -868,7 +819,7 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     const sx = (cx / w) * 2 - 1, sy = 1 - (cy / h) * 2;
-    camera.projectionMatrix.elements[8] = -sx; camera.projectionMatrix.elements[9] = -sy;   // off-axis: shift, no tilt
+    camera.projectionMatrix.elements[8] = -sx; camera.projectionMatrix.elements[9] = -sy;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
     baseCamera.copy(camera);
@@ -880,36 +831,26 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     placeCamera();
   }
 
-  // ---------------------------------------------------------------- a turn on request (the eye, a place button): face a point, hold, then idle again
-  const TURN_HOLD = 4;                  // s after the turn lands (or the hold is released) before the idle turn resumes
-  /* M3: a turn on request is a critically damped spring (spring.mjs): it starts from rest gently and lands in about a
-     second and a third, as the lerp it replaces (rate 4.2 a second) did, without that lerp's first-frame jerk. */
+  const TURN_HOLD = 4;
   const TURN_W = 6, turnSpin = spring(0), turnTilt = spring(0);
-  let turn = null;                      // { spin, tilt, lat, lon, landed, holdUntil }
+  let turn = null;
   let held = false;
   const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
-  /** Turn the Earth so the point at lat/lon faces the viewer. cut: at once (reduced motion). */
   function turnTo(lat, lon, { cut = false } = {}) {
     const p = latLonToXYZ(lat, lon);
     const s = Math.atan2(-p[0], p[2]);
     const t = Math.max(-0.6, Math.min(1.0, lat * DEG));
-    const flying = turn !== null;   // a turn already in flight keeps its speed: the new aim bends it, with no stop
+    const flying = turn !== null;
     turn = { spin: spin + wrapPi(s - spin), tilt: t, lat, lon, landed: false, holdUntil: Infinity };
     vel = 0;
     springSet(turnSpin, spin, flying ? turnSpin.v : 0); springSet(turnTilt, tilt, flying ? turnTilt.v : 0);
     if (cut) { spin = turn.spin; tilt = turn.tilt; springSet(turnSpin, spin); springSet(turnTilt, tilt); turn.landed = true; turn.holdUntil = clock + TURN_HOLD; pose(); }
   }
-  /** While held (a focused place button), the Earth stays where the last turn put it. */
   function hold(on) { held = on; if (!on && turn && turn.landed) turn.holdUntil = clock + TURN_HOLD; }
-  /* Step 2: the journey drives the pose. While driven, the requested turn and the idle turn stand down and
-     the story writes spin and tilt every frame; let go, the idle turn eases in again from where it is. */
   let driven = false;
   function drive(on) { if (on === driven) return; driven = on; if (on) turn = null; else vel = 0; }
   function setPose(s, t) { spin = s; tilt = t; }
-  /** T2a: the cursor follow, radians. yaw > 0 turns the face to the right on screen, pitch > 0 up. Applied at the
-      next pose(), every frame (update). */
   function setFollow(yaw, pitch) { followGroup.rotation.set(-pitch, yaw, 0, 'YXZ'); }
-  /** spin and tilt that face lat/lon to the viewer (spin unwrapped to the one nearest `near`). */
   function poseFor(lat, lon, near = spin) {
     const p = latLonToXYZ(lat, lon);
     const s = Math.atan2(-p[0], p[2]);
@@ -918,21 +859,38 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
   function pose() {
     earth.rotation.y = spin; tiltGroup.rotation.x = tilt;
     root.updateMatrixWorld(true);
-    U.uSun.value.copy(sunObj).applyMatrix3(nm3.setFromMatrix4(earth.matrixWorld)).normalize();   // world space
+    U.uSun.value.copy(sunObj).applyMatrix3(nm3.setFromMatrix4(earth.matrixWorld)).normalize();
+    if (U.uAirK.value > 0) { const m = earth.matrixWorld.elements; axis.x = m[4]; axis.y = m[5]; axis.z = m[6]; riseAt(U.uSun.value, axis, camera.position.z, U.uRise.value); }
   }
+  const axis = { x: 0, y: 1, z: 0 };
 
-  // ---------------------------------------------------------------- frame
-  let clock = 0, sunT = 0, introAt = null;     // introAt: clock time the Earth began assembling (null = settled)
+  let clock = 0, sunT = 0, introAt = null;
   const easeOut = x => 1 - Math.pow(1 - x, 3);
   const headTmp = new THREE.Vector3(), nm3 = new THREE.Matrix3();
-  /** Start the assembly now (the arrival): reveal 0 -> 1 over INTRO_S, then the arc and the Tokyo pulse, once. */
-  function assemble() { introAt = clock; U.uPulse0.value = clock + PULSE_AT; arcMat.uniforms.uDraw.value = 0; }
-  /** Settle at once: Earth revealed, arc at rest, no pulse. */
-  function settle() { introAt = null; U.uReveal.value = 1; U.uExposure.value = 1.45; arcMat.uniforms.uDraw.value = 1; arcMat.uniforms.uHeadK.value = 0; headAmp.value = 0; }
-  /** Hold unrevealed (the ring moment). */
+  function assemble() { introAt = clock; asked = null; U.uPulse0.value = clock + PULSE_AT; U.uRings.value = 2; headSize.value = 1; arcMat.uniforms.uDraw.value = 0; }
+  let asked = null, ride = null, rides = 0; const spot = { x: 0, y: 0 };
+  function send(to) { if (introAt == null) asked = { to, wait: 0 }; }
+  function comesOut() { let i = LN; while (i > 0 && lineAt((i - 1) / LN, spot)) i--; return i / LN; }
+  function carry(dt) {
+    const run = arcMat.uniforms.uRun.value;
+    if (introAt != null) { run.y = 0; ride = null; return; }
+    if (!(dt > 0)) { ride = null; if (asked?.to) asked = null; }
+    if (asked && U.uFade.value > 0.5) {
+      asked.wait += dt;
+      if (asked.wait >= 0 && lineAt(1, spot)) {
+        const from = Math.max(0, comesOut() - 0.02); ride = { t: 0, from, way: RUN[asked.to] ?? Math.max(RUN.calm[1], ARC_W * (1 - from) / RUN.calm[0]) }; asked = null; rides++;
+      } else if (asked.wait > RUN.wait) asked = null;
+    }
+    if (!ride) { run.y = 0; headAmp.value = 0; return; }
+    const before = ride.t; ride.t += dt;
+    if (before < ride.way && ride.t >= ride.way) { U.uPulse0.value = clock; U.uRings.value = 1; }
+    const u = Math.min(1, ride.t / ride.way), at = ride.from + (1 - ride.from) * (0.4 * u + 0.6 * u * u * (3 - 2 * u)), k = u < 1 ? smooth(0, 0.12, u) : 1 - (ride.t - ride.way) / 0.45;
+    if (k <= 0 && u >= 1) { ride = null; run.y = 0; headAmp.value = 0; return; }
+    run.set(at, k); headAmp.value = k; headSize.value = 0.4; headObj.copy(arcPoint(at, headTmp));
+  }
+  function settle() { introAt = null; asked = { to: null, wait: -RUN.first }; U.uReveal.value = 1; U.uExposure.value = 1.45; arcMat.uniforms.uDraw.value = 1; arcMat.uniforms.uHeadK.value = 0; headAmp.value = 0; }
   function hide() { introAt = -1; U.uReveal.value = 0; U.uExposure.value = 1.45 * 0.35; arcMat.uniforms.uDraw.value = 0; }
-  /** JAPAN is pointed at (controls.mjs: the pointer or the keyboard's focus is on its button): the circle round Japan comes up; and goes. */
-  let pointed = 0, pace = 0; const was = { spin, tilt };   // pace: how fast the pose turned in the last step, radians a second (the sway: under 0.03)
+  let pointed = 0, pace = 0; const was = { spin, tilt };
   function point(on) { pointed = on ? 1 : 0; }
   function update(dt) {
     clock += dt;
@@ -950,38 +908,32 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
       const hk = ph <= 0 ? 0 : ph <= 1 ? Math.min(1, ph * 6) : Math.max(0, 1 - (ph - 1) * ARC_DUR / 0.45);
       arcMat.uniforms.uHeadK.value = hk;
       if (hk > 0) { arcPoint(hs, headTmp); headObj.copy(headTmp); headAmp.value = hk * 0.9; } else headAmp.value = 0;
-      if (ph > 1 && hk <= 0) introAt = null;     // the arc has landed and rests: nothing left to drive
+      if (ph > 1 && hk <= 0) introAt = null;
     }
+    carry(dt);
     if (driven) {
-      // the story has set spin and tilt for this frame
     } else if (turn) {
-      // a requested turn: ease onto the point (about a second), hold while asked and TURN_HOLD after, then let go
       spin = springStep(turnSpin, turn.spin, TURN_W, dt).x; tilt = springStep(turnTilt, turn.tilt, TURN_W, dt).x;
       if (!turn.landed && Math.abs(turn.spin - spin) < 0.002 && Math.abs(turn.tilt - tilt) < 0.002) { turn.landed = true; turn.holdUntil = clock + TURN_HOLD; }
       if (turn.landed && !held && clock >= turn.holdUntil) turn = null;
     } else {
-      // F1a: the idle sway round the Japan-facing rest pose, eased in from wherever the Earth was left
       swayT += dt;
       const ts = BASE_SPIN + SWAY_SPIN * Math.sin((2 * Math.PI * swayT) / SWAY_S);
       const tt = BASE_TILT + SWAY_TILT * Math.sin((2 * Math.PI * swayT) / (SWAY_S * 1.37));
-      /* eased, and never faster than the old idle turn (2 degrees a second): a view left elsewhere (a take-over,
-         a double-click below orbit) drifts home no faster than it drifted before */
       const k = 1 - Math.exp(-dt * 0.6), cap = IDLE_MAX * dt;
       spin += Math.max(-cap, Math.min(cap, wrapPi(ts - spin) * k));
       tilt += Math.max(-cap, Math.min(cap, (tt - tilt) * k));
     }
     if (fineMesh && detailK < 1) {
-      // the detail's cross-fade: the fine set comes up as the coarse one goes down; then the coarse set is not drawn
       detailK = Math.min(1, detailK + dt / DETAIL_S);
       setDetailK(detailK);
     }
     pace = dt > 0 ? Math.hypot(spin - was.spin, tilt - was.tilt) / dt : 0; was.spin = spin; was.tilt = tilt;
     pose();
-    const visible = U.uReveal.value > 0.0005 && U.uFade.value > 0.002;
-    tiltGroup.visible = visible; orbit.visible = visible && U.uZoom.value < 0.5;   // the orbit ring is gone by uZoom 0.5
+    const byFront = U.uFront.value.w > 0.002 && frontAt(zoomZ) < FRONT.reach, visible = U.uReveal.value > 0.0005 && (U.uFade.value > 0.002 || byFront);
+    tiltGroup.visible = visible; orbit.visible = visible && U.uZoom.value < 0.5;
   }
 
-  // Tokyo on screen (css px) and how much it faces the viewer: the weather lights its amber strand with it
   const pv = new THREE.Vector3(), nv = new THREE.Vector3(), camW = new THREE.Vector3();
   function tokyo(out) {
     pv.copy(TOKYO_OBJ).applyMatrix4(earth.matrixWorld);
@@ -991,40 +943,32 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     out.wx = pv.x; out.wy = pv.y; out.wz = pv.z;
     pv.project(camera);
     out.x = (pv.x * 0.5 + 0.5) * L.w; out.y = (0.5 - pv.y * 0.5) * L.h;
-    return out;
+    return bend(out);
   }
 
-  // ---------------------------------------------------------------- for the eye and the labels
-  /* Night in Tokyo from the same sun the land is lit by: the sun below the horizon there (refraction's
-     0.833 deg included). */
   const SUNSET = Math.sin(-0.833 * DEG);
   const tokyoN = v3(xyz(TOKYO)).normalize();
   const tokyoIsNight = () => sunObj.dot(tokyoN) < SUNSET;
+  function bend(o) { const dx = o.x - L.cx, dy = o.y - L.cy, u = Math.hypot(dx, dy) / L.r; if (rule[1] > PLAIN || u >= 1 || u < 1e-9) return o; const k = lensAt(u, rule) / u; o.x = L.cx + dx * k; o.y = L.cy + dy * k; return o; }
   const inv = new THREE.Matrix4(), gv = new THREE.Vector3();
-  /** lat/lon of the point on the Earth under a world-space direction. */
   function geoOf(world) {
     inv.copy(earth.matrixWorld).invert();
     gv.copy(world).transformDirection(inv);
     return xyzToLatLon(gv.x, gv.y, gv.z);
   }
   const toCam = new THREE.Vector3();
-  /** The point of the Earth that faces the viewer. */
   const facing = () => geoOf(toCam.copy(camera.position).normalize());
-  /** A world point on screen (css px). */
   function project(world, out) {
     pv.copy(world).project(camera);
     out.x = (pv.x * 0.5 + 0.5) * L.w; out.y = (0.5 - pv.y * 0.5) * L.h;
-    return out;
+    return bend(out);
   }
-  /** A world point on screen (css px) as the orbit camera sees it (the eye). */
   function projectBase(world, out) {
     pv.copy(world).project(baseCamera);
     out.x = (pv.x * 0.5 + 0.5) * L.w; out.y = (0.5 - pv.y * 0.5) * L.h;
     return out;
   }
-  /** Inside the lens (always true at orbit). */
   const inLens = (x, y) => U.uLens.value.w < 0.5 || Math.hypot(x - L.cx, y - L.cy) <= L.r;
-  /** Every area mark on screen: x, y (css px), r (css px), facing (> 0 on the near side), inLens. */
   const markScreen = marks.map(mk => ({ id: mk.id, area: mk.area, x: 0, y: 0, r: 0, facing: 0, inLens: true }));
   const mw = new THREE.Vector3();
   function placeMarks() {
@@ -1040,12 +984,12 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     return markScreen;
   }
   const setHover = id => { U.uHover.value = id == null ? -1 : id; };
-  /** The point of the Earth under a screen point (css px), or null off the Earth or outside the lens. */
   const ray = new THREE.Vector3(), hit = new THREE.Vector3();
   let standIn = 0;
   const shown = () => Math.max(U.uFade.value, standIn);
   function pickAt(x, y) {
     if (!inLens(x, y) || shown() < 0.5) return null;
+    if (rule[1] <= PLAIN) return geoOf(hit.fromArray(placeUnder((x - L.cx) / L.r, (L.cy - y) / L.r, rule)));
     ray.set((x / L.w) * 2 - 1, 1 - (y / L.h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
     const o = camera.position, b = o.dot(ray), c = o.lengthSq() - 1, disc = b * b - c;
     if (disc < 0) return null;
@@ -1053,19 +997,15 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     return geoOf(hit);
   }
 
-  // ---------------------------------------------------------------- F1a: the detail, once it has landed
   function setDetailK(k) {
     dotMat.uniforms.uMeshA.value = 1 - k;
     fineMesh.material.uniforms.uMeshA.value = k;
     dotMesh.visible = k < 1;
     U.uOcean.value = k;
   }
-  /** Swap in the detail built by detail.mjs: { dots, landTex, coast, lightsW, lightsJ }. fade: cross-fade over DETAIL_S
-      (false: at once, for the still frame). The coarse set stays in memory, hidden, so a lost detail is never a hole. */
   function setDetail({ dots, landTex, coast, lightsW, lightsJ, lit = null }, { fade = true } = {}) {
     const dotGeoOf = fineGeoOf;
     const g = dotGeoOf(dots);
-    /* GP1: the glow's source draws only the dots a night light can reach (detail.mjs buildLitDots), where they are known */
     litGeo = lit && lit.count > 0 ? dotGeoOf(lit) : null; litCount = lit ? lit.count : null;
     const tex = (img, wrap) => {
       const t = new THREE.Texture(img);
@@ -1089,12 +1029,10 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     fineMat.uniforms.uFarK.value = dots.block ?? 5;
     fineMesh = add(new THREE.Mesh(g, fineMat), 3, { screen: true });
     fineDots = dots;
-    fullGeo = g; applyDensity();   // GV4: a density the governor chose before the detail landed
+    fullGeo = g; applyDensity();
     detailK = fade ? 0 : 1;
     setDetailK(detailK);
   }
-  /** The footprint on screen (css px): centre, radius (the largest distance of its circle from the centre), here (0..1: the Earth is
-      seen from orbit, whole), place (0..1: and that side of it is turned to the viewer: Tokyo's label stands by it) and alpha (as it is drawn: only while JAPAN is pointed at). */
   const fpC = new THREE.Vector3(), fpP = new THREE.Vector3(), fpOut = { x: 0, y: 0 }, fp = { x: 0, y: 0, r: 0, alpha: 0, place: 0, here: 0, facing: 0 };
   function footprint() {
     fpC.copy(japanV).multiplyScalar(Math.cos(FOOT_DEG * DEG) * 1.0015).applyMatrix4(earth.matrixWorld);
@@ -1113,15 +1051,10 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     return fp;
   }
   const smoothstep01 = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
-  /* ---- the amber line as the viewer has it, for its label (visitor.mjs) */
   const LN = 48, lnW = new THREE.Vector3(), lnD = new THREE.Vector3(), lnAll = Array.from({ length: LN + 1 }, () => ({ x: 0, y: 0 })), lnSeen = [];
-  /** The Earth stands between the viewer and this point (world space). */
   const behind = p => { lnD.copy(p).sub(camera.position); const a = lnD.lengthSq(), b = camera.position.dot(lnD), c = camera.position.lengthSq() - 1, q = b * b - a * c; return q > 0 && (-b - Math.sqrt(q)) / a < 0.9995; };
-  /** The line's point at t (0 the city, 1 Tokyo) on screen, into out; null where the Earth hides it. */
   function lineAt(t, out) { arcPoint(t, lnW).applyMatrix4(earth.matrixWorld); return behind(lnW) ? null : project(lnW, out); }
-  /** Its points that are seen, from the city to Tokyo (the same array and points every time). */
   function lineSeen() { lnSeen.length = 0; for (let i = 0; i <= LN; i++) { const p = lineAt(i / LN, lnAll[i]); if (p) lnSeen.push(p); } return lnSeen; }
-  /** Its outermost point on screen (outside the disc nothing hides it), found between the points, so that it moves as smoothly as the Earth; null where that is behind the Earth. */
   const outer = { x: 0, y: 0 };
   function lineOut() {
     const far = t => { project(arcPoint(t, lnW).applyMatrix4(earth.matrixWorld), outer); return Math.hypot(outer.x - L.cx, outer.y - L.cy); };
@@ -1130,32 +1063,23 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
     for (let i = 0; i < 12; i++) { const p = a + (b - a) * 0.382, q = a + (b - a) * 0.618; if (far(p) > far(q)) b = q; else a = p; }
     return lineAt((a + b) / 2, outer);
   }
-  /** The satellite's line where it passes before the Earth (the orbit does not turn with it), css px from the disc's centre in disc radii. */
   const orbitNear = [];
   function orbitSeen() {
     if (!orbitNear.length) { orbit.updateMatrixWorld(true); for (let i = 0; i <= 24; i++) { const a = Math.PI * i / 24, o = { x: 0, y: 0 }; lnW.set(Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R).applyMatrix4(orbit.matrixWorld); projectBase(lnW, o); orbitNear.push({ u: (o.x - L.cx) / L.r, v: (o.y - L.cy) / L.r, x: 0, y: 0 }); } }
     for (const p of orbitNear) { p.x = L.cx + p.u * L.r; p.y = L.cy + p.v * L.r; }
     return orbitNear;
   }
-  /** The city it starts from: on screen, and whether it is well on the near side. */
   const start = { x: 0, y: 0, near: false }, startN = ARC_A.clone();
   function lineStart() { lnW.copy(startN).multiplyScalar(1.003).applyMatrix4(earth.matrixWorld); project(lnW, start); start.near = !behind(lnW) && lnD.copy(camera.position).sub(lnW).normalize().dot(lnW.normalize()) > 0.3; return start; }
-  /** Land under a point of the page: 1, 0 on the sea and off the Earth (the coarse mask, about a degree). */
   function landAt(x, y) { const g = pickAt(x, y); return g ? isLand(g.lon, g.lat) : 0; }
-  /** Japan's centre on screen and its offset from the disc's centre in disc radii. */
   const jp = { x: 0, y: 0, off: 0 }, jw = new THREE.Vector3();
   function japan() {
     jw.copy(japanV).applyMatrix4(earth.matrixWorld); project(jw, jp);
     jp.off = Math.hypot(jp.x - L.cx, jp.y - L.cy) / Math.max(1, L.r);
     return jp;
   }
-  /** Tokyo's point across (css px): its quad's full reach at the current zoom. */
   const tokyoMarkPx = () => 2 * TOKYO_MARK * MARK_Q * U.uMarkK.value * L.r * zoomZ;
-  /** Land dots inside the Japan tile's box: the drawn set (coarse until the detail lands). */
   const japanBoxDots = () => (fineDots ? fineDots.boxCount : coarseBox);
-  /** How many of the tile's dots facing the viewer fall inside a screen rectangle (css px): the label test. */
-  /** The tile's three dot sets as the dot shader opens them now: each set's dot count and its opacity weight
-      (far always 1; near and zoom from sp, the css px between neighbouring tile cells). null before the detail lands. */
   let tileCounts = null;
   function tileSets() {
     if (!fineDots) return null;
@@ -1185,27 +1109,19 @@ export function createGlobe({ candidates, sunHour = null, footDim = 0, from = nu
   }
 
   return {
-    // F1a
     setDetail, footprint, point, lineSeen, lineAt, lineOut, lineStart, orbitSeen, landAt, japan, tokyoMarkPx, japanBoxDots, tileDotsIn, relief,
+    send,
+    carried: () => { const run = arcMat.uniforms.uRun.value, p = run.y > 0 ? lineAt(run.x, { x: 0, y: 0 }) : null; return { on: ride !== null, rides, at: +run.x.toFixed(4), k: +run.y.toFixed(3), x: p && +p.x.toFixed(1), y: p && +p.y.toFixed(1), t: ride && +ride.t.toFixed(3), way: ride && +ride.way.toFixed(3), answered: +(clock - U.uPulse0.value).toFixed(3) }; },
     detail: () => ({ landed: fineMesh !== null, k: +detailK.toFixed(3), dots: fineDots?.count ?? 0, coarse: coarseCount, coast: coastCount, tile: tileSets() }),
-    root, camera, baseCamera, meshes, U, setSun, count: coarseCount, dotsDrawn: () => (fineDots && detailK >= 1 ? (density < 1 && thinGeo ? thinGeo.instanceCount : fineDots.count) : coarseCount), setDensity, candidates: N, resize, update, assemble, settle, hide, tokyo, reveal: () => U.uReveal.value, layout: L,
+    root, camera, baseCamera, meshes, U, setSun, putSun, setDay, ahead: () => ahead, when, setAir, airWords, count: coarseCount, dotsDrawn: () => (fineDots && detailK >= 1 ? (density < 1 && thinGeo ? thinGeo.instanceCount : fineDots.count) : coarseCount), setDensity, candidates: N, resize, update, assemble, settle, hide, tokyo, reveal: () => U.uReveal.value, layout: L,
     setCities, citiesSet: () => citiesSet, orbit, earth, sun: sunObj, tokyoIsNight, geoOf, facing, project, projectBase, marks, placeMarks, setHover, turnTo, hold,
     turning: () => (turn ? { lat: turn.lat, lon: turn.lon, landed: turn.landed } : null),
-    // step 2: the journey
     drive, setPose, poseFor, setZoom, pick: pickAt, inLens, setFollow, earthPoint: latLonToXYZ,
-    /** The view, for the tests: the camera's distance from the Earth's centre (Earth radii), its lens (degrees,
-        vertical) and where the Earth's edge falls on screen (css px from the disc's centre: the ring's radius). */
     view: () => { const d = camera.position.z; return { dist: d, fov: camera.fov, limbPx: (Math.tan(Math.asin(1 / d)) / Math.tan(camera.fov * DEG / 2)) * (L.h / 2), ringPx: L.r }; },
-    pose: () => ({ spin, tilt }), rate: () => pace, zoom: () => zoomZ, hero: () => ({ spin: BASE_SPIN, tilt: BASE_TILT }),
+    pose: () => ({ spin, tilt }), rate: () => pace, zoom: () => zoomZ, round: () => rule, hero: () => ({ spin: BASE_SPIN, tilt: BASE_TILT }),
     setFade(a) { U.uFade.value = a; }, fade: () => U.uFade.value,
-    /** LV1: another level's drawing of this Earth (the Japan map) shows its face with this share; the hologram's own
-        share and it together are how much of the Earth can be picked and handled (shown()). */
     setStandIn(a) { standIn = a; }, shown,
-    /** LV1c: the detail's textures (the land texture, the two night-light pictures) as uniform slots: another level's
-        drawing of this Earth (the Japan level's ink globe) samples the same ones, blank until the detail lands. */
     tex: TX,
-    /* GP1 (glow.mjs): the body (its depth hides the far side) and the meshes that are light sources, as they stand
-       now (the fine dots arrive with the detail). blend: how the glow's source adds them. */
     glow: {
       body: bodyMesh, lit: () => litCount,
       sources: () => [

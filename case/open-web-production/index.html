@@ -6,8 +6,6 @@
 <title>Open-Web Campaign Production — Ishinuki Daikie</title>
 <meta name="description" content="Technical Producer at SeenThis Japan in Tokyo. I build and convert ad creative into display ads for the open web: more than 300 campaigns and mockups so far." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/open-web-production/" />
-<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
-     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Daikie.Work" />
@@ -24,12 +22,11 @@
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<link rel="stylesheet" href="../../css/site.css?v=3.60" />
-<link rel="stylesheet" href="../../css/case.css?v=11" />
+<link rel="preload" href="../../images/case/heads/open-web-production.avif" as="image" type="image/avif" fetchpriority="high" />
+<link rel="stylesheet" href="../../css/site.css?v=3.61" />
+<link rel="stylesheet" href="../../css/case.css?v=12" />
 <noscript><style>.motion-toggle { display: none !important; }</style></noscript>
-<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
-     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
-     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<noscript><style>.tc :is(h1, .packet-kicker, .packet-summary), .tc-credits { animation: none; }</style></noscript>
 <script id="case-lang">
 (function () {
   var ja = false;
@@ -37,11 +34,12 @@
     var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
     var r = document.referrer ? new URL(document.referrer) : null;
     if (r && r.origin === location.origin) {
+      document.documentElement.classList.add('within');
       if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
       else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
     } else if (r) sessionStorage.removeItem('case.lang');
     ja = sessionStorage.getItem('case.lang') === 'ja';
-  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  } catch (e) {  }
   if (ja) document.documentElement.setAttribute('data-from', 'ja');
 })();
 </script>
@@ -102,10 +100,14 @@
 
 <main class="packet" id="packet-main">
   <article>
-    <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 04</span><span class="packet-kicker-text">Practice case study — SeenThis Japan, Tokyo</span></p>
-      <h1>Open-Web Campaign Production</h1>
-      <p class="packet-summary">I build and convert ad creative into display ads for the open web, in HTML, CSS and JavaScript.</p>
+    <header class="packet-intro tc" style="--light: url('data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAAAQAgCdASoQAAoAAkA4JYwC7AERHxnmUR0AAP7+JQ+rAwiqGPFxVLCqzwWtLWX/Il50AA=='); --crop: 46% 50%">
+      <div class="tc-pic" aria-hidden="true"><picture><source type="image/avif" srcset="../../images/case/heads/open-web-production.avif" /><img src="../../images/gallery-02.jpg" width="1920" height="1080" alt="" decoding="sync" fetchpriority="high" /></picture></div>
+      <div class="tc-words">
+        <p class="packet-kicker"><span class="packet-idx" translate="no">Case 04</span><span class="f-state" data-lit="1"><i class="f-lamp" aria-hidden="true"></i>Ongoing</span><span class="f-date">Since Mar 2025</span></p>
+        <h1 style="--air: 0.062">Open-Web Campaign Production</h1>
+        <p class="packet-summary">I build and convert ad creative into display ads for the open web, in HTML, CSS and JavaScript.</p>
+      </div>
+      <dl class="tc-credits"><div><dt>Role</dt><dd>Technical Producer, Tokyo</dd></div><div><dt>Stack</dt><dd>HTML&nbsp;· CSS&nbsp;· JavaScript</dd></div><div><dt>Measured</dt><dd>300+ campaigns and mockups since March 2025</dd></div></dl>
     </header>
     <div class="packet-top">
     <section class="packet-brief" aria-labelledby="brief-title">
@@ -150,47 +152,39 @@
     </div>
     </div>
 
-    <!-- the contents: one row that stays under the header while the page is read (the script at the foot lights the
-         section being read; without scripting it is a plain row of links) -->
     <nav class="packet-contents" aria-label="Sections of this page">
       <ol>
         <li><a href="#the-work">The work</a></li>
         <li><a href="#what-the-limits-teach">The limits</a></li>
         <li><a href="#volume-changes-the-problem">Volume</a></li>
       </ol>
+      <i class="scale" aria-hidden="true"><i class="scale-needle"></i></i>
     </nav>
 
     <div class="packet-col">
-    <dl class="packet-meta">
-      <div><dt>Period</dt><dd>March 2025 — present</dd></div>
-      <div><dt>Role</dt><dd>Technical Producer, SeenThis Japan — Tokyo.</dd></div>
-      <div><dt>Stack</dt><dd>HTML · CSS · JavaScript · Premiere · Photoshop</dd></div>
-    </dl>
-
 
 
 
       <section class="packet-section" id="the-work">
-        <h2>The work</h2>
+        <h2><span class="ch-no" aria-hidden="true">1</span><span class="ch-name" style="--air: 0.022">The work</span></h2>
         <p>Ad creative arrives as design files and video. It has to leave as display ads that run on the open web: real HTML, CSS and JavaScript.</p>
         <p>Each ad must fit a strict file-size budget. It must also work across many placements and devices it was never designed for.</p>
         <p>Since March 2025 I have taken more than 300 campaigns and mockups through that process, from first build to launch.</p>
       </section>
 
       <section class="packet-section" id="what-the-limits-teach">
-        <h2>What the limits teach</h2>
+        <h2><span class="ch-no" aria-hidden="true">2</span><span class="ch-name" style="--air: 0.035">What the limits teach</span></h2>
         <p>Display ads are an honest test of performance. The size budget is small and fixed, the ad runs on someone else's page, and no visitor will wait for it. Every kilobyte has to earn its place.</p>
         <p>Working inside that budget at volume taught me to measure what a page actually sends. It also taught me that delivering files is its own job, separate from design.</p>
       </section>
 
       <section class="packet-section" id="volume-changes-the-problem">
-        <h2>Volume changes the problem</h2>
+        <h2><span class="ch-no" aria-hidden="true">3</span><span class="ch-name" style="--air: 0.028">Volume changes the problem</span></h2>
         <p>With one campaign, the interesting question is the creative. With a hundred, it is the process.</p>
         <p>Some work is truly different each time. Some is the same every time. And some only looks the same until it fails.</p>
         <p>That pressure pushed me to build tools for the repetitive parts. A production pipeline should make the correct result the easy one, so quality does not depend on care at every step.</p>
       </section>
 
-    <!-- what is and is not claimed: part of every study. It stood before the first section, in amber, until 2026-12-23. -->
     <aside class="packet-evidence">
       <h2>What this page shows, and what it leaves out</h2>
       <p>This page describes the practice, not individual campaigns. Client work is not mine to publish, so it names no client, ad, figure or campaign detail. The only number is the 300+ campaigns and mockups already stated on this site.</p>
@@ -198,15 +192,14 @@
     </div>
   </article>
 
+  <section class="end-credits" aria-label="Credits"><dl class="ec"><div><dt>Technical Producer</dt><dd>Ishinuki Daikie</dd></div><div><dt>At</dt><dd>SeenThis Japan, Tokyo</dd></div><div><dt>The three ads on this page</dt><dd>Own work, made for this site</dd></div><div><dt>Period</dt><dd>March 2025 — present</dd></div><div><dt>Stack</dt><dd>HTML, CSS, JavaScript, Premiere, Photoshop</dd></div></dl></section>
+
   <nav class="packet-pager" aria-label="More case studies">
-    <a class="pager-link pager-prev" href="../production-kit/" rel="prev">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/production-kit-thumb.avif" /><img src="../../images/case/production-kit-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 03</span><span class="pager-title">Production Kit</span></span>
+    <a class="pager-link pager-next" href="../daikie-work/" rel="next" data-head="still/earth-wide.avif" data-crop="70% 50%">
+      <span class="tc-pic" style="--light: url('data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACwAQCdASoQAAoAAkA4JYwCdAEKZGcAAP79YIMSzMO0j4sGqG9PwWyn+oF4RW/ollzNqbuk04QKBsopfMZTq+H0TJgkQAAA'); --crop: 70% 50%" aria-hidden="true"><picture><source type="image/avif" srcset="../../images/still/earth-wide.avif" /><img src="../../images/still/earth-wide.jpg" width="1800" height="1125" alt="" loading="lazy" decoding="async" /></picture></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 05</span><span class="pager-title" style="--air: 0.091">Daikie.Work</span></span>
     </a>
-    <a class="pager-link pager-next" href="../daikie-work/" rel="next">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/daikie-work-thumb.avif" /><img src="../../images/case/daikie-work-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 05</span><span class="pager-title">Daikie.Work</span></span>
-    </a>
+    <a class="pager-link pager-prev" href="../production-kit/" rel="prev"><span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 03</span><span class="pager-title" style="--air: 0.091">Production Kit</span></span></a>
   </nav>
 
   <p class="packet-foot">
@@ -219,19 +212,15 @@
   <div class="footer">
     <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
     <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
-    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
-         the sources' own and the licence text is a legal string. -->
     <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
   </div>
 </footer>
 <script>
-/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
 if (document.documentElement.getAttribute('data-from') === 'ja') {
   [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
 }
 </script>
 <script>
-/* The contents row lights the section being read and, on a phone, brings its name into view. */
 (function () {
   var row = document.querySelector('.packet-contents ol'), links = [].slice.call(row.querySelectorAll('a')), at = -1, queued = false;
   var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
@@ -251,8 +240,6 @@ if (document.documentElement.getAttribute('data-from') === 'ja') {
 })();
 </script>
 <script>
-/* An own ad's section link (data-go) asks the page that holds it to move to that section; this page has none of
-   them, so it opens the home page there (js/own-ads.mjs ignores a section it cannot find). */
 window.addEventListener('message', function (e) {
   var d = e.data, frames = document.querySelectorAll('#own-ads iframe'), ours = false;
   if (!d || d.ns !== 'own-ad' || d.type !== 'go' || ['#projects', '#work', '#gallery', '#contact'].indexOf(d.to) < 0) return;
@@ -261,5 +248,6 @@ window.addEventListener('message', function (e) {
 });
 </script>
 <script type="module" src="../../js/own-ads.mjs?v=3"></script>
+<script type="module" src="../../js/case.mjs?v=1"></script>
 </body>
 </html>

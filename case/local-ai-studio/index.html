@@ -6,8 +6,6 @@
 <title>A Local AI Studio on One AMD GPU — Ishinuki Daikie</title>
 <meta name="description" content="ComfyUI on one PC with a 16 GB AMD graphics card and no cloud: images, edits, video, lip-sync, voice, music and finished vertical Shorts, made fast enough to use and driven by AI agents." />
 <link rel="canonical" href="https://ishinuki-moncion.github.io/Personal-Website-3.0/case/local-ai-studio/" />
-<!-- The home page's theme colour. A case page is English only and has no Japanese version, so it claims no
-     hreflang pair (audit 2.5); its language is the html element's. -->
 <meta name="theme-color" content="#05060a" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Daikie.Work" />
@@ -24,13 +22,11 @@
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png" />
 <link rel="preload" href="../../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-<!-- the head film's poster frame early: it is the first thing on the page (the film itself loads when played) -->
-<link rel="preload" href="../../images/case/local-ai-studio/short-one-warm-light.jpg" as="image" fetchpriority="high" />
-<link rel="stylesheet" href="../../css/site.css?v=3.60" />
-<link rel="stylesheet" href="../../css/case.css?v=11" />
-<!-- The language memory: a reader who opened this page from the Japanese home page (/ja/) is sent back to it by
-     the home links, through any walk across the cases (sessionStorage 'case.lang'). Without scripting the links
-     lead to the English page; the 日本語 link in the header leads to the Japanese one either way. -->
+<link rel="preload" href="../../images/case/heads/local-ai-studio.avif" as="image" type="image/avif" fetchpriority="high" />
+<link rel="stylesheet" href="../../css/site.css?v=3.61" />
+<link rel="stylesheet" href="../../css/case.css?v=12" />
+<noscript><style>.tc :is(h1, .packet-kicker, .packet-summary), .tc-credits { animation: none; }</style></noscript>
+<noscript><style>.packet-video-head video { background: url(../../images/case/local-ai-studio/short-one-warm-light.jpg) 50% 50% / cover; }</style></noscript>
 <script id="case-lang">
 (function () {
   var ja = false;
@@ -38,11 +34,12 @@
     var root = location.pathname.replace(/case\/[^\/]+\/(index\.html)?$/, '');
     var r = document.referrer ? new URL(document.referrer) : null;
     if (r && r.origin === location.origin) {
+      document.documentElement.classList.add('within');
       if (r.pathname.indexOf(root + 'ja/') === 0) sessionStorage.setItem('case.lang', 'ja');
       else if (r.pathname.indexOf(root + 'case/') !== 0) sessionStorage.removeItem('case.lang');
     } else if (r) sessionStorage.removeItem('case.lang');
     ja = sessionStorage.getItem('case.lang') === 'ja';
-  } catch (e) { /* storage or URL unavailable: the English links stand */ }
+  } catch (e) {  }
   if (ja) document.documentElement.setAttribute('data-from', 'ja');
 })();
 </script>
@@ -102,27 +99,29 @@
 
 <main class="packet" id="packet-main">
   <article>
-    <header class="packet-intro">
-      <p class="packet-kicker"><span class="packet-idx" translate="no">Case 01</span><span class="packet-kicker-text">Engineering case study — personal project</span></p>
-      <h1>A Local AI Studio on One AMD GPU</h1>
-      <p class="packet-summary">Fully local on one 16 GB AMD GPU: from a prompt to a finished vertical Short in English or Japanese, with images, edits, video, lip-sync, voice and music.</p>
+    <header class="packet-intro tc" style="--light: url('data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAQAgCdASoQAAoAAkA4JQBOj+ADM5y4Pt8AAP7vo08IBCG5pPanBxbBLmHXC42S2TctXMTg+m0TzMPnG35w740MPbgAAA=='); --crop: 62% 50%">
+      <div class="tc-pic" aria-hidden="true"><picture><source type="image/avif" srcset="../../images/case/heads/local-ai-studio.avif" /><img src="../../images/case/local-ai-studio/share.jpg" width="1200" height="630" alt="" decoding="sync" fetchpriority="high" /></picture></div>
+      <div class="tc-words">
+        <p class="packet-kicker"><span class="packet-idx" translate="no">Case 01</span><span class="f-state" data-lit="0"><i class="f-lamp" aria-hidden="true"></i>Finished</span><span class="f-date">6 Oct – 6 Dec 2026</span></p>
+        <h1 style="--air: 0.03">A Local AI Studio on One AMD GPU</h1>
+        <p class="packet-summary">Fully local on one 16 GB AMD GPU: from a prompt to a finished vertical Short in English or Japanese, with images, edits, video, <span class="nb">lip-sync</span>, voice and music.</p>
+      </div>
+      <dl class="tc-credits"><div><dt>Role</dt><dd>Directed</dd></div><div><dt>Stack</dt><dd>ComfyUI&nbsp;· AMD ROCm&nbsp;· MCP&nbsp;· <span class="nb">Claude Code</span></dd></div><div><dt>Measured</dt><dd>Memory fix: 60 s to 1.15 s per step</dd></div></dl>
     </header>
     <div class="packet-top packet-top--side">
     <section class="packet-brief" aria-labelledby="brief-title">
       <h2 id="brief-title">In thirty seconds</h2>
       <dl class="brief-nums"><div><dt>a step, after one memory fix</dt><dd>60 → 1.15 s</dd></div><div><dt>from one request to the finished Short on this page</dt><dd>25 min</dd></div><div><dt>tested workflow recipes the agents start from</dt><dd>22</dd></div></dl>
-      <dl class="brief-lines"><div><dt>My part</dt><dd>I set it up and directed it. Claude Code wrote and ran the scripts, configuration and tests.</dd></div><div><dt>Hard part</dt><dd>Windows was quietly moving graphics memory into system memory. Two settings stopped it.</dd></div><div><dt>Agents</dt><dd>Two agent apps each finished a Short on their own from the same prompt, in 65 and 87 minutes.</dd></div><div><dt>Not solved</dt><dd>Some clips of about 7 seconds come out corrupted, so clips stop at 6.</dd></div></dl>
+      <dl class="brief-lines"><div><dt>My part</dt><dd>I set it up and directed it.</dd></div><div><dt>Hard part</dt><dd>Windows was quietly moving graphics memory into system memory. Two settings stopped it.</dd></div><div><dt>Agents</dt><dd>Two agent apps each finished a Short on their own from the same prompt, in 65 and 87 minutes.</dd></div><div><dt>Not solved</dt><dd>Some clips of about 7 seconds come out corrupted, so clips stop at 6.</dd></div></dl>
     </section>
     <figure class="packet-media packet-video-head">
-      <video controls preload="none" playsinline width="720" height="1280" poster="../../images/case/local-ai-studio/short-one-warm-light.jpg" aria-label="A 15-second vertical film: a woman in a yellow raincoat walks a rainy Tokyo back alley at night under paper lanterns, then sips from a cup inside a warm cafe, with an English voice-over and captions.">
+      <video controls preload="none" playsinline width="720" height="1280" data-poster="../../images/case/local-ai-studio/short-one-warm-light.jpg" aria-label="A 15-second vertical film: a woman in a yellow raincoat walks a rainy Tokyo back alley at night under paper lanterns, then sips from a cup inside a warm cafe, with an English voice-over and captions.">
               <source src="../../images/case/local-ai-studio/short-one-warm-light.mp4" type="video/mp4" />
             </video>
       <figcaption>&quot;One Warm Light&quot;, a 15.3-second Short. An AI agent (DeepSeek Harness) made it end to end in 25 minutes with one tool call: a shot plan, three video shots, a voice-over, music, captions and loudness set to -14 LUFS.</figcaption>
     </figure>
     </div>
 
-    <!-- the contents: one row that stays under the header while the page is read (the script at the foot lights the
-         section being read; without scripting it is a plain row of links) -->
     <nav class="packet-contents" aria-label="Sections of this page">
       <ol>
         <li><a href="#making-it-run-on-16-gb">Running on 16 GB</a></li>
@@ -133,20 +132,15 @@
         <li><a href="#what-did-not-work">What did not work</a></li>
         <li><a href="#check-it-yourself">Check it yourself</a></li>
       </ol>
+      <i class="scale" aria-hidden="true"><i class="scale-needle"></i></i>
     </nav>
 
     <div class="packet-col">
-    <dl class="packet-meta">
-      <div><dt>Period</dt><dd>October — December 2026</dd></div>
-      <div><dt>Role</dt><dd>Set up and directed by me; the scripts, configuration and tests were written and run by Claude Code at my direction. ComfyUI and all models are third-party.</dd></div>
-      <div><dt>Stack</dt><dd>ComfyUI · AMD ROCm · MCP · Claude Code</dd></div>
-    </dl>
-
 
 
 
       <section class="packet-section" id="making-it-run-on-16-gb">
-        <h2>Making it run on 16 GB</h2>
+        <h2><span class="ch-no" aria-hidden="true">1</span><span class="ch-name" style="--air: 0.091">Making it run on 16 GB</span></h2>
         <p>Most of the work was making it fast enough to use on one AMD card under Windows.</p>
         <p>Windows was quietly moving graphics memory into system memory. Images took 60 s per step with Qwen-Image and 106 s with Krea. Two ComfyUI settings (--reserve-vram 4 and --disable-smart-memory) stopped it: 1.15 s per step, about 57 s per image.</p>
         <p>Lip-sync was the heaviest job. InfiniteTalk first took 53 minutes for 6 seconds of video. Two fixes, keeping one part in fp16 and rendering in chained windows of 81 frames, brought it to 10 seconds in 15.7 minutes. LongCat-Video-Avatar did not fit at all until a smaller w4a8 file and two settings made room. It then made 9.8 seconds in 23 minutes, with clearer mouth shapes, and became the default.</p>
@@ -246,7 +240,7 @@
       </section>
 
       <section class="packet-section" id="pictures-and-edits-in-plain-words">
-        <h2>Pictures, and edits in plain words</h2>
+        <h2><span class="ch-no" aria-hidden="true">2</span><span class="ch-name" style="--air: 0.091">Pictures, and edits in plain words</span></h2>
         <p>The studio makes photoreal and illustrated pictures and edits them. A chat app running a local AI model is wired to it, so a picture or an edit can be asked for in plain words.</p>
         <p>The graphics card holds only one large model at a time. So a small bridge unloads the chat model, runs the picture job, and loads the chat model again.</p>
         <div class="packet-gallery packet-gallery--three">
@@ -303,7 +297,7 @@
       </section>
 
       <section class="packet-section" id="one-character-kept-the-same">
-        <h2>One character, kept the same</h2>
+        <h2><span class="ch-no" aria-hidden="true">3</span><span class="ch-name" style="--air: 0.062">One character, kept the same</span></h2>
         <p>The hard problem is keeping one invented person the same: from every angle, in new places, in other styles and in video.</p>
         <p>The turnaround first took 17 minutes for five imprecise views. Rebuilt as one graph that uses the angle model's own trained prompts, it made five precise views in 288 s.</p>
         <div class="packet-gallery packet-gallery--strip">
@@ -414,7 +408,7 @@
       </section>
 
       <section class="packet-section" id="from-a-still-to-a-finished-short">
-        <h2>From a still to a finished Short</h2>
+        <h2><span class="ch-no" aria-hidden="true">4</span><span class="ch-name" style="--air: 0.091">From a still to a finished Short</span></h2>
         <p>Stills become short clips: Wan 2.2 makes 81 frames at 480 by 848 in 185 s, and LTX-2.5 makes clips with their own sound. The Short pipeline then adds a voice-over, music, captions, sound effects and a colour look, and puts it together at 1080 by 1920, in English or Japanese.</p>
         <p>One assembly bug made a 40-second Short instead of a 15-second one. After the fix the Short measured 15.3 s and -14.3 LUFS, 25 minutes from start to end.</p>
         <div class="packet-gallery packet-gallery--two">
@@ -438,7 +432,7 @@
       </section>
 
       <section class="packet-section" id="ai-agents-drive-it">
-        <h2>AI agents drive it</h2>
+        <h2><span class="ch-no" aria-hidden="true">5</span><span class="ch-name" style="--air: 0.03">AI agents drive it</span></h2>
         <p>A small tool server (MCP) lets AI agents drive ComfyUI, and the bridge swaps the agent's model and ComfyUI on the one card. The setups became workflow recipes, 22 of them, so each new job starts from a tested graph instead of a blank one.</p>
         <p>Two agent apps, DeepSeek Harness and Qwen Code, ran the same local model on the same three tasks, each run fresh and unattended with the same prompt. For a photo edit, DeepSeek Harness finished in 9.7 minutes with one edit and no tool errors. Qwen Code made four passes and hit the 40-minute limit before its final answer. Both finished the Short: in 65 and in 87 minutes.</p>
         <p>The test found a fault in the setup. Qwen Code drops any tool call that is silent for 5 minutes. The limit went up to 1 hour, and the tool server now reports progress every minute.</p>
@@ -460,7 +454,7 @@
       </section>
 
       <section class="packet-section" id="what-did-not-work">
-        <h2>What did not work</h2>
+        <h2><span class="ch-no" aria-hidden="true">6</span><span class="ch-name" style="--air: 0.035">What did not work</span></h2>
         <p>Some LTX clip lengths, 7.0 to 7.7 s, came out corrupted with any prompt on this AMD setup. The cause was not found, so LTX clips are capped at 6 s.</p>
         <p>SeedVR2 video upscaling runs out of memory on 5-second clips.</p>
         <p>A 100-step character LoRA, trained on this PC, barely learned the character. A usable one needs 20 to 40 pictures and 1,000 to 2,000 steps.</p>
@@ -469,7 +463,7 @@
       </section>
 
       <section class="packet-section" id="check-it-yourself">
-        <h2>Check it yourself</h2>
+        <h2><span class="ch-no" aria-hidden="true">7</span><span class="ch-name" style="--air: 0.062">Check it yourself</span></h2>
         <p>ComfyUI writes the workflow that made a file into the file itself. A web copy loses it. These two originals keep it: drag one into ComfyUI and it rebuilds the exact graph and settings. The same workflows are here as JSON files too.</p>
         <ul class="packet-downloads">
           <li><a href="files/kissa-mikan_original.png" download>The KISSA MIKAN poster, original file</a> <span class="packet-downloads-size">PNG, 848 KB</span></li>
@@ -479,7 +473,6 @@
         </ul>
       </section>
 
-    <!-- what is and is not claimed: part of every study. It stood before the first section, in amber, until 2026-12-23. -->
     <aside class="packet-evidence">
       <h2>What this page shows, and what it leaves out</h2>
       <p>Everything here was made on one PC between 6 October and 6 December 2026, with no cloud service: an AMD Radeon RX 9070 XT with 16 GB, ROCm 7.2, Windows 11. It is test material, not client work. No client brand, logo or product appears, the people are AI-generated, and the shop names on the signs are invented. The numbers are as the project measured and recorded them.</p>
@@ -487,15 +480,14 @@
     </div>
   </article>
 
+  <section class="end-credits" aria-label="Credits"><dl class="ec"><div><dt>Set up and directed by</dt><dd>Ishinuki Daikie</dd></div><div><dt>The Short on this page</dt><dd>DeepSeek Harness, an AI agent</dd></div><div><dt>ComfyUI and all models</dt><dd>Third-party</dd></div><div><dt>Machine</dt><dd>One PC, AMD Radeon RX 9070 XT, 16 GB</dd></div><div><dt>Period</dt><dd>October — December 2026</dd></div><div><dt>Stack</dt><dd>ComfyUI, AMD ROCm, MCP, <span class="nb">Claude Code</span></dd></div></dl></section>
+
   <nav class="packet-pager" aria-label="More case studies">
-    <a class="pager-link pager-prev" href="../tokyo-apartment-hunt/" rel="prev">
-      <span class="pager-shot pager-shot--none" aria-hidden="true"></span>
-      <span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 07</span><span class="pager-title">Tokyo Apartment Hunt</span></span>
+    <a class="pager-link pager-next tc-drawn tc-night" href="../night-shift-studio/" rel="next">
+      <span class="tc-pic" aria-hidden="true"><i class="tc-arc"></i><i class="tc-moon"></i></span>
+      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 02</span><span class="pager-title" style="--air: 0.091">Night-Shift Studio</span></span>
     </a>
-    <a class="pager-link pager-next" href="../night-shift-studio/" rel="next">
-      <picture class="pager-shot"><source type="image/avif" srcset="../../images/case/night-shift-studio-thumb.avif" /><img src="../../images/case/night-shift-studio-thumb.jpg" width="480" height="300" alt="" loading="lazy" decoding="async" /></picture>
-      <span class="pager-text"><span class="pager-dir">Next case <span aria-hidden="true">→</span></span><span class="pager-idx" translate="no">Case 02</span><span class="pager-title">Night-Shift Studio</span></span>
-    </a>
+    <a class="pager-link pager-prev" href="../tokyo-apartment-hunt/" rel="prev"><span class="pager-text"><span class="pager-dir"><span aria-hidden="true">←</span> Previous case</span><span class="pager-idx" translate="no">Case 07</span><span class="pager-title" style="--air: 0.022">Tokyo Apartment Hunt</span></span></a>
   </nav>
 
   <p class="packet-foot">
@@ -508,19 +500,15 @@
   <div class="footer">
     <span>© 2026 Ishinuki Daikie — Daikie.Work</span>
     <span class="coord" translate="no" lang="ja">35.6762° N, 139.6503° E — 東京</span>
-    <!-- The home page's data credits (its scene, shown in pictures on these pages). English on purpose: the names are
-         the sources' own and the licence text is a legal string. -->
     <span class="footer-credit" lang="en">Star data: HYG database (CC BY-SA 4.0). Night lights: NASA Black Marble. Map: Natural Earth. Clouds: contains modified EUMETSAT data. Terrain: NOAA NCEI. Tokyo buildings: <span lang="ja">出典：国土交通省 PLATEAUウェブサイト（https://www.mlit.go.jp/plateau/）を加工して作成</span>. Tokyo map data © OpenStreetMap contributors.</span>
   </div>
 </footer>
 <script>
-/* The language memory's second half: the home links lead to the Japanese page for a reader who came from it. */
 if (document.documentElement.getAttribute('data-from') === 'ja') {
   [].forEach.call(document.querySelectorAll('a[data-home]'), function (a) { a.setAttribute('href', '../../ja/' + a.getAttribute('data-home')); });
 }
 </script>
 <script>
-/* The contents row lights the section being read and, on a phone, brings its name into view. */
 (function () {
   var row = document.querySelector('.packet-contents ol'), links = [].slice.call(row.querySelectorAll('a')), at = -1, queued = false;
   var sections = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
@@ -540,7 +528,6 @@ if (document.documentElement.getAttribute('data-from') === 'ja') {
 })();
 </script>
 <script>
-/* Poster frames load as their film comes near the screen; a film loads only when played. One film plays at a time. */
 (function () {
   var waiting = [].slice.call(document.querySelectorAll('video[data-poster]'));
   function show(v) { v.setAttribute('poster', v.getAttribute('data-poster')); v.removeAttribute('data-poster'); }
@@ -555,5 +542,6 @@ if (document.documentElement.getAttribute('data-from') === 'ja') {
   }, true);
 })();
 </script>
+<script type="module" src="../../js/case.mjs?v=1"></script>
 </body>
 </html>

@@ -1,5 +1,3 @@
-/* Cinematic boot: terminal decrypt lines + progress + scanline wipe reveal.
-   Since Q9 (2026-11-29) it plays only behind the deck's "Reboot sequence"; an arrival skips it. */
 (function () {
   const boot = document.getElementById('boot');
   const body = document.body;
@@ -7,14 +5,7 @@
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = matchMedia('(hover: none), (pointer: coarse)').matches;
-  /* v3.7b (2026-11-25): one pace for every pointer. Desktop used to run at 1.0,
-     about 2.5s of boot screen before any content; a visitor arriving
-     from a link waited for it. At 0.42 the whole sequence is about 1s everywhere. */
   const pace = 0.42;
-  /* v3.7b: desktop cap 9000 -> 2500ms. On a busy main thread (a weak GPU, or the
-     scene's first frames) the boot timers starve and the sequence only ended at
-     the cap: measured 9.4s on a GPU-less desktop. 2500ms bounds that, still well
-     inside index.html's 10000ms catastrophic watchdog. */
   const hardCap = coarse ? 1500 : 2500;
   const GLYPHS = 'ｱｲｳｴｵｶｷｸ01<>/\\#$%&*+=日本開発写真ABCDEF';
   const rand = s => s[Math.floor(Math.random() * s.length)];
@@ -63,7 +54,6 @@
     linesEl.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in'));
     if (item.scramble) {
-      // decrypt effect on a payload word
       let frames = 0; const total = 14;
       const iv = repeat(() => {
         frames++;
@@ -82,7 +72,6 @@
     const step = () => {
       if (done) return;
       if (i >= SEQ.length) {
-        // ramp progress to 100 then finish
         const iv = repeat(() => {
           pct = Math.min(100, pct + 7);
           barEl.style.width = pct + '%'; pctEl.textContent = String(pct).padStart(3, '0') + '% // SYSTEM ONLINE';
@@ -111,17 +100,12 @@
   skipEl && skipEl.addEventListener('click', finish);
   addEventListener('keydown', e => { if (e.key === 'Escape') finish(); }, { once: false });
 
-  // public reboot: the same as the deck's "Reboot sequence" (js/app.js)
   window.__reboot = function () {
     try { sessionStorage.setItem('daikie-reboot', '1'); } catch (e) {}
     document.body.setAttribute('data-booting', '');
     location.reload();
   };
 
-  /* Q9 (audit 2.1, the owner's word 2026-11-29): the sequence plays only when it was asked for, by "Reboot
-     sequence" (which leaves 'daikie-reboot' and reloads; index.html's #boot-ask shows the screen before the first
-     paint). An arrival takes the instant path that a returning visit always took, and is marked booted for the
-     session as a played sequence marks it. The ask is used once: a reload after it arrives as usual. */
   let asked = false;
   try {
     asked = sessionStorage.getItem('daikie-reboot') === '1';
@@ -134,17 +118,7 @@
   }
   else {
     run();
-    /* v3.4b: anchor BOTH caps to navigation start. The desktop branch used to be
-       `capDelay = hardCap`, i.e. 9000ms measured from whenever boot.js EVALUATES,
-       while index.html's catastrophic watchdog is `setTimeout(reveal, 10000)`
-       from HTML parse. Any load where boot.js evaluates more than ~1s in — an
-       ordinary cold cache — inverted their order: the watchdog fired first, set
-       its `fired` flag, and the later boot:done then skipped removing
-       `.revealed` (index.html only removes it `if (!fired)`), leaving the CSS
-       force-reveal latched on and permanently killing the scroll choreography,
-       with boot:done dispatched twice. Navigation-anchoring keeps finish() at
-       9000ms absolute, always inside the 10000ms watchdog. */
     const capDelay = Math.max(0, hardCap - performance.now());
     timers.push(setTimeout(finish, capDelay));
-  }   // hard cap — boot never hangs
+  }
 })();

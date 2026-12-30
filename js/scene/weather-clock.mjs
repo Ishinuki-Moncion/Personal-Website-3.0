@@ -1,27 +1,10 @@
-/* C6 (inspection 2026-11-29), the weather's clock (weather.mjs). Pure: no three.js, no DOM; tests/unit/weather-clock.test.mjs.
-
-   The clock used to wrap at 3600 s on the CPU (`if (time > 3600) time -= 3600`) while the shaders used it in
-   terms that are not periodic in 3600 s (a ripple cell's period of 0.85-1.35 s, the glints' sin(7t), the beam's mist drifting at
-   0.22 and 0.41 a second...), so once an hour the ripples, the glints and the mist jumped at once.
-
-   Now: the CPU keeps the time unwrapped (a float64: exact for centuries). The shaders are given
-   the time reduced to LOOP_S (a GLSL float: under 3600 it keeps a quarter of a millisecond, as before), and every term
-   that reads it runs at a rate moved to the nearest one with a whole number of cycles in LOOP_S (loopRate: under
-   0.5/LOOP_S a second of change, nothing anyone can see), so each is the same at t and t + LOOP_S: the reduction is
-   seamless. A term that needs a cycle index (the ripples re-rolled each cycle) takes it modulo its count (loopCount);
-   the beam's mist drifts through a value noise that tiles every loopCount cycles in its drift direction (vnoiseY). */
-
 export const LOOP_S = 3600;
 
-/** Whole cycles in LOOP_S at `rate` cycles a second (at least 1). */
 export function loopCount(rate) { return Math.max(1, Math.round(rate * LOOP_S)); }
-/** `rate` moved to the nearest one with a whole number of cycles in LOOP_S. */
 export function loopRate(rate) { return loopCount(rate) / LOOP_S; }
-/** What the shaders are given (uTime): the unwrapped time reduced to LOOP_S. */
 export function shaderTime(t) { const r = t % LOOP_S; return r < 0 ? r + LOOP_S : r; }
 
-/** The same reductions in GLSL, for COMMON (weather.mjs). Needs hash12 above it. */
-export const LOOP_GLSL = /* glsl */`
+export const LOOP_GLSL = `
 const float LOOP_S = ${LOOP_S.toFixed(1)};
 float loopCount(float rate) { return max(1.0, floor(rate * LOOP_S + 0.5)); }
 float loopRate(float rate) { return loopCount(rate) / LOOP_S; }
